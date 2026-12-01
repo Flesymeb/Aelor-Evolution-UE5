@@ -1,0 +1,10 @@
+Intermediate/
+Binaries/
+Saved/
+DerivedDataCache/
+.vs/
+__pycache__/
+node_modules/
+*.tmp
+*.log
+*.pdb
