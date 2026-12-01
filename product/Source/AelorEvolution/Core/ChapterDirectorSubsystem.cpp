@@ -1,6 +1,7 @@
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Chapters/Ch01_Village.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"

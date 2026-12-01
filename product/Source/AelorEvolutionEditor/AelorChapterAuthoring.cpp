@@ -30,12 +30,13 @@ bool UAelorChapterAuthoring::ClearReferenceLevelScript(UWorld* World)
         Partition->SetEnableStreaming(false);
         if (!UWorldPartition::RemoveWorldPartition(World->GetWorldSettings())) return false;
         Level->ConvertAllActorsToPackaging(false);
-        ForEachObjectWithOuter(Level, [Level](UObject* Object)
-        {
+        // Internalize external folder objects too. Packaging changes UObject hashes,
+        // so gather first rather than mutating from the hash traversal callback.
+        TArray<UObject*> LevelObjects;
+        GetObjectsWithOuter(Level, LevelObjects, EGetObjectsFlags::None);
+        for (UObject* Object : LevelObjects)
             if (Object->IsPackageExternal())
                 FExternalPackageHelper::SetPackagingMode(Object, Level, false);
-        }, false);
-        Level->SetUseActorFolders(false);
         UE_LOG(LogTemp, Display, TEXT("Aelor: reference map internalized actors_before=%d actors_after=%d"),
             Before, Level->Actors.Num());
     }

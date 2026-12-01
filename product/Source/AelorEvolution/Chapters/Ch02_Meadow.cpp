@@ -14,6 +14,7 @@
 #include "Materials/MaterialInterface.h"
 #include "NavigationSystem.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 #define LOCTEXT_NAMESPACE "AelorMeadow"
 namespace
