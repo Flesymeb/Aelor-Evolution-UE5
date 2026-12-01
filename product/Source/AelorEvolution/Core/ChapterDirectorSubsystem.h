@@ -1,0 +1,46 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "ChapterDirectorSubsystem.generated.h"
+
+class ULevelStreamingDynamic;
+class APlayerStart;
+class AAelorOpeningController;
+
+USTRUCT()
+struct FHoHChapterEntry
+{
+    GENERATED_BODY()
+    UPROPERTY() TSoftObjectPtr<UWorld> ChapterWorld;
+    UPROPERTY() FName StartTag;
+};
+
+UCLASS()
+class AELOREVOLUTION_API UChapterDirectorSubsystem : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+public:
+    static const FName VillageId;
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+    bool StreamToChapter(UObject* Context, FName ChapterId);
+    bool BootDirect(AAelorOpeningController& Controller);
+    FName GetActiveChapterId() const { return ActiveId; }
+    bool IsPending() const { return !PendingId.IsNone(); }
+
+private:
+    void PollTransition();
+    void Finish(bool bSuccess, const TCHAR* Diagnostic);
+    void ResetForWorld(UWorld* World);
+    APlayerStart* FindStart(ULevel* Level, FName Tag) const;
+
+    UPROPERTY() TMap<FName, FHoHChapterEntry> Chapters;
+    TWeakObjectPtr<UWorld> StreamWorld;
+    TWeakObjectPtr<ULevelStreamingDynamic> ActiveStream;
+    TWeakObjectPtr<ULevelStreamingDynamic> PendingStream;
+    FTimerHandle TransitionTimer;
+    FName ActiveId;
+    FName PendingId;
+    double Deadline = 0;
+};

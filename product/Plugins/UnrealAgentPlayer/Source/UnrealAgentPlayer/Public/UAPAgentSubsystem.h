@@ -1,0 +1,291 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "EditorSubsystem.h"
+#include "UAPAgentTypes.h"
+#include "UAPAgentSubsystem.generated.h"
+
+UCLASS()
+class UNREALAGENTPLAYER_API UUAPAgentSubsystem : public UEditorSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+    virtual void Deinitialize() override;
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Status")
+    FString GetPluginVersion() const;
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Status")
+    FString ExecuteConsoleCommand(FString Command);
+
+    // The RemoteControl HTTP port this editor's RC server actually bound. With two editors
+    // open, the second auto-moves off the default 30010 to a free port; an agent CLI calls
+    // this (over Python remote-exec, which is addressed per-editor) to learn the right port
+    // to use for RemoteControl, instead of guessing 30010.
+    UFUNCTION(BlueprintCallable, Category="Agent|Status")
+    int32 GetRemoteControlPort() const;
+
+    // Brings the editor's main window to the foreground. Works from inside the editor
+    // process (no cross-process foreground lock), so an external agent can make the
+    // editor frontmost before capturing screenshots or injecting clicks. Windows only.
+    UFUNCTION(BlueprintCallable, Category="Agent|Editor")
+    bool FocusEditorWindow();
+
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    EAgentPIEPhase GetPIEPhase() const;
+
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    double GetPIEElapsedSeconds() const;
+
+    // Starts Play-In-Editor. Wraps ULevelEditorSubsystem::EditorRequestBeginPlay so agents
+    // never touch the version-fragile raw engine API (the old PlayWorldEditorSubsystem path
+    // does not exist on UE 5.7). Returns false if no editor world is available. PIE comes up
+    // asynchronously -- poll IsInPIE() before reading game state or capturing a frame.
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    bool StartPIE();
+
+    // Starts PIE in a specific play mode. Mode: "flat" (default PIE window) or "vr"
+    // (the editor's VR Preview, i.e. the HMD code path -- OpenXR input, IsHeadMountedDisplay
+    // Enabled() branches). Returns a JSON status: {"ok":true,"mode":"vr"} or
+    // {"ok":false,"error":"..."}; "vr" fails cleanly when no HMD is connected instead of
+    // silently starting flat PIE and making an HMD-only bug look absent.
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    FString StartPIEMode(FString Mode);
+
+    // Stops Play-In-Editor. Cancels any QUEUED play-session request first, then requests end-play
+    // if a play world exists. Returns false only if the editor is unusable. It cannot report that
+    // PIE is GONE -- teardown happens on a later editor tick -- so poll IsPIEInProgress() to
+    // confirm. Prefer StopPIEEx(), which says what it actually did.
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    bool StopPIE();
+
+    // StopPIE with the detail a caller needs to trust the result:
+    // {"ok":true,"was_playing":bool,"cancelled_queued_start":bool,"in_progress":bool}.
+    // `cancelled_queued_start` is the serialisation that matters: a PIE start is QUEUED, and a
+    // stop arriving before the play world exists used to be a silent no-op that the queued start
+    // then overrode. `in_progress` is true while PIE is live OR still queued -- keep polling
+    // IsPIEInProgress() until it is false before treating the editor as free.
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    FString StopPIEEx();
+
+    // True while a PIE/game world is live. Wraps ULevelEditorSubsystem::IsInPlayInEditor;
+    // use it to wait for StartPIE() to take effect.
+    // NOT sufficient to confirm a STOP: it reads false while a start is queued but the play world
+    // has not been created yet. Use IsPIEInProgress() for that.
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    bool IsInPIE() const;
+
+    // True while a play session is live OR queued (UEditorEngine::IsPlaySessionInProgress).
+    // The authoritative "the editor is not free" signal, and the one to poll after a stop.
+    UFUNCTION(BlueprintCallable, Category="Agent|PIE")
+    bool IsPIEInProgress() const;
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Log")
+    int64 GetLogCursor() const;
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Log")
+    FString GetLogsSince(int64 AfterCursor, int32 MaxLines,
+                         FString CategoryFilter, EAgentLogVerbosity MinVerbosity) const;
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectKey(FString KeyName, bool bPressed, bool bRepeat);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectMouseMove(float X, float Y, bool bAbsolute);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectMouseButton(EAgentMouseButton Button, bool bPressed);
+
+    // The mouse position inside a CAPTURED viewport. Win32 SetCursorPos and
+    // FSlateApplication::SetCursorPos are both inert while PIE holds the mouse, so these do not
+    // move the pointer -- they stamp the position onto the injected pointer events, which is
+    // what Slate actually routes by. Both return JSON with a read-back of every layer and with
+    // the WIDGET FOUND UNDER THE POINT, because the failure this replaced was a click that
+    // reported ok:true from the top-left corner. X/Y on ClickMouse are strings so that
+    // "omitted" is distinguishable from 0,0. See AgentInput.h.
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString SetMousePosition(float X, float Y);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString ClickMouse(EAgentMouseButton Button, FString X, FString Y);
+
+    // SlateUser: "" (or omitted) resolves the target Slate user automatically; "0"/"1"/... targets
+    // one explicitly and REFUSES LOUDLY if Slate has no such user. It is a string because
+    // RemoteControl zero-initialises the argument struct: an omitted int32 would arrive as 0,
+    // a valid index, and would silently move every existing call onto the Slate route.
+    // Why it exists at all: Slate DISCARDS an event whose user index does not match the
+    // handler's owner (FAnalogCursor::IsRelevantInput -- engine AnalogCursor.cpp:192), with no
+    // error, so a mis-stamped injection looks exactly like a broken feature.
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectAxis(FString AxisName, float Value, FString SlateUser);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectGamepad(EAgentGamepadButton Button, bool bPressed, float AnalogValue, FString SlateUser);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectXRButton(EAgentXRHand Hand, FString ButtonKeyName, bool bPressed);
+
+    // --- Sustained input ------------------------------------------------------------------
+    // One injected event cannot drive sustained locomotion from outside the editor: the CLI
+    // round-trip is ~1s, and a latched key is silently dropped by any FlushPressedKeys. These
+    // re-assert the input every frame IN-ENGINE for Seconds, then release cleanly.
+    //
+    // All four return JSON so a refusal can say WHY. They validate fully BEFORE injecting, so
+    // a refusal has zero side effects ("pressed":false is part of the contract), and they
+    // unwind anything they pressed if a later step fails.
+
+    // Press KeyName and hold it for Seconds (IE_Repeat every frame), then release.
+    // {"ok":true,"key":..,"seconds":..,"pressed":true} | {"ok":false,"key":..,"error":..,"pressed":false}
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString HoldKey(FString KeyName, float Seconds);
+
+    // Drive an analog axis FKey at Value every frame for Seconds, then recentre to 0. This is
+    // the VR locomotion verb: thumbstick keys are axes, not buttons (e.g.
+    // OculusTouch_Left_Thumbstick_Y). A single sample is not what the game sees -- a real
+    // stick re-sends its value every frame.
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString HoldAxis(FString AxisKeyName, float Value, float Seconds, FString SlateUser);
+
+    // Release input, and the RECOVERY escape hatch. An empty KeyName releases every registry
+    // entry AND flushes every key the engine still has down, so a key the registry lost track
+    // of can always be cleared without restarting PIE. A named key is force-released whether
+    // or not the registry knows about it.
+    // {"ok":true,"released":N,"controllers_flushed":N,"flushed":bool}
+    // {"ok":true,"key":..,"released":N,"was_held":bool,"forced":bool,"down_before":bool}
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString ReleaseHeldInput(FString KeyName);
+
+    // JSON: {"ok":true,"held":[{key, analog, value, remaining_seconds, down}]}. `down` is
+    // engine ground truth; if it disagrees with the registry, use ReleaseHeldInput("").
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString GetHeldInput();
+
+    // Release a Slate POINTER capture, which ReleaseHeldInput does not touch -- it is a
+    // different thing from a held key. While a captor is held, every mouse event is routed to
+    // the captor instead of hit-tested under the cursor, so UI clicks report handled and do
+    // nothing; that is the state a click on a disabled widget used to leave behind
+    // [17tm466g0jf]. Deliberately NOT folded into ReleaseHeldInput: the game viewport holds
+    // this capture legitimately during normal play, so clearing it is an explicit recovery,
+    // not something a routine input reset should do.
+    // {"ok":true,"released":bool,"holder":str}
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    FString ReleaseSlatePointerCapture();
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool InjectXRControllerPose(EAgentXRHand Hand, FVector Position, FRotator Orientation, bool bTracked);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Input")
+    bool ClearXRControllerOverride(EAgentXRHand Hand);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Helpers")
+    TArray<FAgentHelperDescriptor> ListTestHelpers();
+
+    // Same list as ListTestHelpers, as a JSON string. Use THIS from an agent CLI: the
+    // RemoteControl preset-call route serializes a returned struct with a property filter
+    // that only admits the function's own out/return params, so every nested field of
+    // FAgentHelperDescriptor is dropped and ListTestHelpers comes back as [{},{},...].
+    // A JSON string return sidesteps the engine filter entirely (same shape as
+    // DumpViewportUI / GetLogsSince / CallTestHelper).
+    UFUNCTION(BlueprintCallable, Category="Agent|Helpers")
+    FString ListTestHelpersJson();
+
+    // --- Frame-rate sampling ---------------------------------------------------------------
+    // Records a property once per frame in-engine, so an agent can measure sub-second behaviour
+    // (judder, a 0.6s wind-up, a one-frame pop) that a ~1s exec round-trip cannot see.
+    UFUNCTION(BlueprintCallable, Category="Agent|Sample")
+    FString StartPropertySample(FString ObjectPath, FString PropertyPath, float Seconds, int32 MaxSamples);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Sample")
+    FString ReadPropertySample();
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Sample")
+    bool StopPropertySample();
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Helpers")
+    FString CallTestHelper(FString Name, FString JsonArgs);
+
+    UFUNCTION(BlueprintCallable, Category="Agent|Perf")
+    FString GetStatGroupText(FString GroupName);
+
+    // Reads the on-screen UMG layer of the running PIE game (visible text, screen
+    // position, focus) as a JSON string, so an agent can read prompts/labels instead
+    // of injecting input blind. Empty/`available:false` when not in PIE.
+    UFUNCTION(BlueprintCallable, Category="Agent|UI")
+    FString DumpViewportUI();
+
+    // Selects a CommonUI tab by its TabNameID on the live game's tab list (menus are
+    // tab-driven). Returns false if no game-world CommonTabListWidgetBase is found or the
+    // id doesn't exist. The #1 menu-navigation primitive an agent needs.
+    UFUNCTION(BlueprintCallable, Category="Agent|UI")
+    bool SelectTab(FString TabId);
+
+    // Drives UI focus navigation through Slate (the path menus actually use -- distinct from
+    // game input). Direction: up|down|left|right|accept|back. Returns whether Slate handled it.
+    UFUNCTION(BlueprintCallable, Category="Agent|UI")
+    bool NavigateUI(FString Direction);
+
+    // One unmodified press/release on the already-focused PIE Slate path. No focus change.
+    // JSON distinguishes refusal, delivery and handled flags; never a gameplay verdict.
+    UFUNCTION(BlueprintCallable, Category="Agent|UI")
+    FString TapUIKey(FString KeyName);
+
+    // Requests a screenshot of the composited game backbuffer INCLUDING the UMG/Slate
+    // overlay (unlike HighResShot, which captures only the 3D scene). The engine writes
+    // the PNG to Filename on the next rendered frame; poll for the file. Filename should
+    // be an absolute path ending in .png. Returns false if no request could be made.
+    UFUNCTION(BlueprintCallable, Category="Agent|Capture")
+    bool CaptureViewportWithUI(FString Filename);
+
+    // --- Python remote-exec hygiene --------------------------------------------------------
+    // Drops every global in the Python remote-exec interpreter that could root a UObject.
+    //
+    // WHY IT EXISTS: the interpreter keeps ONE globals dict for the whole editor session
+    // (FPythonScriptPlugin::PyConsoleGlobalDict -- every RunString shares it), so a
+    // `w = unreal...get_editor_world()` left behind by one `uap exec` is still rooted by
+    // FPyReferenceCollector when a LATER call loads a different level. The editor then dies on
+    // "Fatal error: ... World Memory Leaks: 1 leaks objects and packages". It is not an
+    // exception Python can catch, and the editor is shared with other agents.
+    //
+    // WHAT IT KEEPS: names starting with '_', scalars (bool/int/float/str/bytes/None),
+    // callables (functions, classes, builtins) and modules -- none of those can hold a UObject
+    // reference. Everything else is popped, which covers unreal.Object wrappers, unreal structs,
+    // and the lists/dicts/tuples that hide them.
+    //
+    // This runs automatically from FEditorDelegates::OnMapLoad; it is also a verb so an agent
+    // can sweep on demand before driving a level change itself.
+    // {"ok":true,"cleared":["w","pawn"],"count":2} | {"ok":false,"error":"..."}
+    UFUNCTION(BlueprintCallable, Category="Agent|Python")
+    FString ClearRemoteExecGlobals();
+
+private:
+    // Bound to FEditorDelegates::OnMapLoad, which UnrealEd broadcasts from
+    // FEditorFileUtils::LoadMap BEFORE anything is torn down. Deliberately does NOT touch the
+    // FCanLoadMap out-param: the level change the agent asked for still happens. See
+    // ClearRemoteExecGlobals.
+    void OnPreMapLoad(const FString& Filename, struct FCanLoadMap& OutCanLoadMap);
+
+    void OnPostPIEStarted(bool bSimulating);
+    void OnPrePIEEnded(bool bSimulating);
+    void OnEndPIE(bool bSimulating);
+    void OnPausePIE(bool bSimulating);
+    void OnResumePIE(bool bSimulating);
+    void OnCancelPIE();
+
+    EAgentPIEPhase CurrentPhase = EAgentPIEPhase::NotPlaying;
+    double PIEStartTimeSeconds = 0.0;
+
+    FDelegateHandle HPostPIEStarted;
+    FDelegateHandle HPrePIEEnded;
+    FDelegateHandle HEndPIE;
+    FDelegateHandle HPausePIE;
+    FDelegateHandle HResumePIE;
+    FDelegateHandle HCancelPIE;
+    FDelegateHandle HPreMapLoad;
+
+    TSharedPtr<class FAgentLogCapture> LogCapture;
+
+    TArray<FAgentHelperDescriptor> HelperCache;
+    void RefreshHelperCache();
+};
