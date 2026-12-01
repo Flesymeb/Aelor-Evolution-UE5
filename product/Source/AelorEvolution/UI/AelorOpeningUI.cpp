@@ -346,35 +346,75 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         return;
     }
     Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
-    const FVector Position = Target->GetMarkerPoint();
+    const FVector Position = PC->ObjectivePoint();
     FVector2D Screen;
     const FVector2D Size = Geometry.GetLocalSize();
     const FVector2D Center = Size * .5;
-    const FVector2D Half(FMath::Max(1., Center.X - 88), FMath::Max(1., Center.Y - 115));
+    const int32 Meters = FMath::RoundToInt(FVector::Dist(PC->GetPawn()->GetActorLocation(), Target->GetActorLocation()) / 100.f);
+    const auto SetLabel = [&](const FText& Arrow)
+    {
+        Marker->SetText(FText::Format(LOCTEXT("MarkerFormat", "{0}  {1}  {2} m"), Arrow,
+            PC->ObjectiveName(), FText::AsNumber(Meters)));
+        Marker->ForceLayoutPrepass();
+    };
+    SetLabel(LOCTEXT("TargetMark", "◇"));
+    const FVector2D LabelHalf = Marker->GetDesiredSize() * .5;
+    const FVector2D Half(FMath::Max(1., Center.X - LabelHalf.X - 32), FMath::Max(1., Center.Y - 116));
     const bool bProjected = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Position, Screen, false);
     const bool bInside = bProjected && FMath::Abs(Screen.X - Center.X) < Half.X &&
         FMath::Abs(Screen.Y - Center.Y) < Half.Y;
-    FText Arrow = LOCTEXT("TargetMark", "◇");
     if (!bInside)
     {
-        const FVector ToTarget = Position - PC->GetPawn()->GetActorLocation();
-        const FRotationMatrix Basis(FRotator(0, Yaw, 0));
         FVector2D Axis;
         if (bProjected && !Screen.Equals(Center, 1.f)) Axis = (Screen - Center).GetSafeNormal();
         else
         {
+            FVector Eye;
+            FRotator Look;
+            PC->GetPlayerViewPoint(Eye, Look);
+            const FVector ToTarget = (Position - Eye).GetSafeNormal();
+            const FRotationMatrix Basis(Look);
             const double Side = FVector::DotProduct(Basis.GetUnitAxis(EAxis::Y), ToTarget);
-            Axis = FVector2D(Side < 0 ? -1 : 1, .22);
+            Axis = FVector2D(Side, FMath::Abs(Side) < .28 ? 1. : .24);
         }
-        const double Fraction = 1. / FMath::Max(FMath::Abs(Axis.X) / Half.X, FMath::Abs(Axis.Y) / Half.Y);
-        Screen = Center + Axis * Fraction;
-        Arrow = FText::FromString(FMath::Abs(Axis.X) > FMath::Abs(Axis.Y)
-            ? (Axis.X < 0 ? TEXT("‹") : TEXT("›")) : (Axis.Y < 0 ? TEXT("⌃") : TEXT("⌄")));
+        const double Edge = 1. / FMath::Max(FMath::Abs(Axis.X) / Half.X, FMath::Abs(Axis.Y) / Half.Y);
+        Screen = Center + Axis * Edge;
+        SetLabel(FText::FromString(FMath::Abs(Axis.X) > FMath::Abs(Axis.Y)
+            ? (Axis.X < 0 ? TEXT("‹") : TEXT("›")) : (Axis.Y < 0 ? TEXT("⌃") : TEXT("⌄"))));
     }
-    const int32 Meters = FMath::RoundToInt(PC->GetPawn()->GetDistanceTo(Target) / 100.f);
-    Marker->SetText(FText::Format(LOCTEXT("MarkerFormat", "{0}  {1}  {2} m"), Arrow,
-        Target->Kind == EOpeningLandmark::Isha ? LOCTEXT("IshaName", "Isha") : LOCTEXT("ChestName", "Supply Chest"),
-        FText::AsNumber(Meters)));
+    else
+    {
+        // Reserve both the projected body and the combat center. Move the label,
+        // not the objective itself, and keep the offset as small as the viewport allows.
+        const FVector Origin = PC->GetPawn()->GetActorLocation();
+        FBox2D KeepClear(Center + FVector2D(-Size.X * .11, -Size.Y * .06),
+            Center + FVector2D(Size.X * .11, Size.Y * .24));
+        const FVector Right = FRotationMatrix(PC->GetControlRotation()).GetUnitAxis(EAxis::Y);
+        for (const double Height : {-94., 115.})
+            for (const double Side : {-50., 50.})
+            {
+                FVector2D Body;
+                if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+                    PC, Origin + FVector(0, 0, Height) + Right * Side, Body, false)) KeepClear += Body;
+            }
+        const FBox2D Unsafe(KeepClear.Min - LabelHalf - FVector2D(15, 12),
+            KeepClear.Max + LabelHalf + FVector2D(15, 12));
+        if (Unsafe.IsInside(Screen))
+        {
+            const FVector2D Candidate[] = {
+                {Unsafe.Min.X, Screen.Y}, {Unsafe.Max.X, Screen.Y}, {Screen.X, Unsafe.Min.Y}
+            };
+            double BestDist = TNumericLimits<double>::Max();
+            FVector2D Best(Screen.X, Center.Y - Half.Y);
+            for (const FVector2D& Point : Candidate)
+            {
+                if (FMath::Abs(Point.X - Center.X) > Half.X || FMath::Abs(Point.Y - Center.Y) > Half.Y) continue;
+                const double Dist = (Point - Screen).SizeSquared();
+                if (Dist < BestDist) { Best = Point; BestDist = Dist; }
+            }
+            Screen = Best;
+        }
+    }
     MarkerSlot->SetPosition(Screen);
 }
 #undef LOCTEXT_NAMESPACE

@@ -1,5 +1,6 @@
 #include "Chapters/Ch01_Village.h"
 #include "Core/ChapterDirectorSubsystem.h"
+#include "Chapters/Ch02_Meadow.h"
 #include "UI/AelorOpeningUI.h"
 
 #include "Camera/CameraComponent.h"
@@ -72,6 +73,8 @@ FVector AAelorOpeningLandmark::GetMarkerPoint() const
 AAelorOpeningPawn::AAelorOpeningPawn()
 {
     GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
+    GetCapsuleComponent()->SetCanEverAffectNavigation(false);
+    GetMesh()->SetCanEverAffectNavigation(false);
     GetCharacterMovement()->MaxWalkSpeed = 435.f;
     GetCharacterMovement()->JumpZVelocity = 420.f;
     GetCharacterMovement()->AirControl = .35f;
@@ -124,6 +127,9 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     Mapping->MapKey(InteractAction, EKeys::E);
     Mapping->MapKey(PauseAction, EKeys::Escape);
     Mapping->MapKey(PauseAction, EKeys::P);
+    StrikeAction = CreateDefaultSubobject<UInputAction>(TEXT("Strike"));
+    StrikeAction->ValueType = EInputActionValueType::Boolean;
+    Mapping->MapKey(StrikeAction, EKeys::LeftMouseButton);
 }
 
 void AAelorOpeningPawn::PawnClientRestart()
@@ -144,6 +150,12 @@ void AAelorOpeningPawn::BeginPlay()
     if (!GetMesh()->GetSkeletalMeshAsset())
     {
         GetMesh()->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, Greystone));
+        // Paragon's blade/shield are skinned into Greystone, not the PatrolSword component.
+        // Suppress the source gear in every pose; only the equipped prop represents inventory.
+        for (const FName Bone : {FName(TEXT("sword_top")), FName(TEXT("sword_bottom")),
+            FName(TEXT("shield_inner")), FName(TEXT("shield_outer"))})
+            if (GetMesh()->GetBoneIndex(Bone) != INDEX_NONE)
+                GetMesh()->HideBoneByName(Bone, PBO_None);
         for (int32 Index = 0; Index < GetMesh()->GetNumMaterials(); ++Index)
         {
             UMaterialInterface* Original = GetMesh()->GetMaterial(Index);
@@ -165,6 +177,7 @@ void AAelorOpeningPawn::UnPossessed()
     if (auto* Manager = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(MappingOwner.Get()))
         Manager->RemoveMappingContext(Mapping);
     MappingOwner.Reset();
+    CancelStrike();
     Super::UnPossessed();
 }
 
@@ -180,12 +193,13 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
         Input->BindAction(JumpAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::JumpReleased);
         Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Interact);
         Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Pause);
+        Input->BindAction(StrikeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Strike);
     }
 }
 
 void AAelorOpeningPawn::Move(const FInputActionValue& Value)
 {
-    if (!Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
+    if (bStriking || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
     const FVector2D Axis = Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
     const FRotationMatrix Yaw(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     AddMovementInput(Yaw.GetUnitAxis(EAxis::X), Axis.Y);
@@ -202,7 +216,7 @@ void AAelorOpeningPawn::Look(const FInputActionValue& Value)
 
 void AAelorOpeningPawn::Interact()
 {
-    if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
+    if (!bStriking) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
 }
 
 void AAelorOpeningPawn::Pause()
@@ -288,6 +302,8 @@ void AAelorOpeningController::ContinueGame() { EnterVillage(true); }
 void AAelorOpeningController::BeginArrival()
 {
     ModeBeforeArrival = Mode;
+    if (Mode != EMode::Title) bContinueRequested = false;
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->CancelStrike();
     Mode = EMode::Loading;
     OpenMenu();
 }
@@ -317,17 +333,27 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
             }
         if (!Arrival) return false;
     }
-    const FVector Anchor = Arrival->GetActorLocation();
+    if (!SpawnAt(*Arrival, ArrivalProgress, DestIsha, DestChest)) return false;
+    LockOldMeadow();
+    Isha = DestIsha;
+    Chest = DestChest;
+    return true;
+}
+
+bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
+    const AActor* IgnoreFirst, const AActor* IgnoreSecond)
+{
+    const FVector Anchor = Arrival.GetActorLocation();
     FHitResult Floor;
     FCollisionQueryParams FloorQuery(SCENE_QUERY_STAT(OpeningArrivalFloor), false, GetPawn());
     if (!GetWorld()->LineTraceSingleByChannel(Floor, Anchor - FVector(0, 0, 45),
         Anchor - FVector(0, 0, 155), ECC_Visibility, FloorQuery) ||
         Floor.bStartPenetrating || Floor.ImpactNormal.Z < .72f ||
         Anchor.Z - Floor.ImpactPoint.Z < 72. || Anchor.Z - Floor.ImpactPoint.Z > 120. ||
-        Floor.GetActor() == DestIsha || Floor.GetActor() == DestChest)
+        Floor.GetActor() == IgnoreFirst || Floor.GetActor() == IgnoreSecond)
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: arrival floor rejected anchor=%s support=%s hit=%s start_inside=%d"),
-            *Arrival->PlayerStartTag.ToString(), *GetNameSafe(Floor.GetActor()), *Floor.ImpactPoint.ToCompactString(),
+            *Arrival.PlayerStartTag.ToString(), *GetNameSafe(Floor.GetActor()), *Floor.ImpactPoint.ToCompactString(),
             Floor.bStartPenetrating);
         return false;
     }
@@ -336,21 +362,24 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     // The point trace validates support, not clearance for the entire capsule.
     // Preserve the authored capsule center so nearby higher planks don't penetrate the spawn.
     const FVector SpawnPoint = Anchor;
+    APawn* PreviousPawn = GetPawn();
+    const bool bPreviousCollision = IsValid(PreviousPawn) && PreviousPawn->GetActorEnableCollision();
+    if (bPreviousCollision) PreviousPawn->SetActorEnableCollision(false);
     auto* OpeningPawn = GetWorld()->SpawnActor<AAelorOpeningPawn>(
-        AAelorOpeningPawn::StaticClass(), SpawnPoint, Arrival->GetActorRotation(), Spawn);
+        AAelorOpeningPawn::StaticClass(), SpawnPoint, Arrival.GetActorRotation(), Spawn);
+    if (bPreviousCollision) PreviousPawn->SetActorEnableCollision(true);
     if (!OpeningPawn)
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: arrival capsule rejected at %s"), *SpawnPoint.ToCompactString());
         return false;
     }
     // The new pawn initializes presentation on BeginPlay. Restore before transferring focus.
-    if (ArrivalProgress.bSwordEquipped && !OpeningPawn->EquipSwordVisual())
+    if (Progress.bSwordEquipped && !OpeningPawn->EquipSwordVisual())
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: saved sword could not attach at chapter arrival"));
         OpeningPawn->Destroy();
         return false;
     }
-    APawn* PreviousPawn = GetPawn();
     Possess(OpeningPawn);
     if (GetPawn() != OpeningPawn)
     {
@@ -359,15 +388,14 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
         return false;
     }
     if (IsValid(PreviousPawn)) PreviousPawn->Destroy();
-    SetControlRotation(FRotator(-9, Arrival->GetActorRotation().Yaw, 0));
-    Isha = DestIsha;
-    Chest = DestChest;
+    SetControlRotation(FRotator(-9, Arrival.GetActorRotation().Yaw, 0));
     return true;
 }
 
 void AAelorOpeningController::CompleteArrival(bool bDirect)
 {
     State = ArrivalProgress;
+    ActiveChapter = ArrivalChapter;
     bCheckpointWritten = bContinueRequested;
     Feedback = FText::GetEmpty();
     Focus.Reset();
@@ -378,6 +406,14 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     if (HUD) HUD->AddToViewport(1);
     BindGameInput();
     OnStateChanged.Broadcast();
+    if (IsMeadow())
+    {
+        if (!bMeadowBeaconLit)
+            SetFeedback(LOCTEXT("MeadowArrival", "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."), 10.f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=1 direct=%d guard_defeated=%d beacons=%d/6 xp=%d"),
+            bDirect, bMeadowGuardDefeated, bMeadowBeaconLit, State.XP);
+        return;
+    }
     UE_LOG(LogTemp, Display, TEXT("Aelor: opening ready direct=%d continue=%d step=%d level=%d xp=%d points=%d sword=%d medicine=%d lamp=%d active_skills=%d"),
         bDirect, bContinueRequested, static_cast<int32>(State.Step), State.Level, State.XP, State.SkillPoints,
         State.bPatrolSword, State.Medicine, State.bOldLamp, State.ActiveSkills);
@@ -427,6 +463,7 @@ void AAelorOpeningController::OpenMenu()
 void AAelorOpeningController::TogglePause()
 {
     if (Mode != EMode::Playing || !SetPause(true)) return;
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->CancelStrike();
     Mode = EMode::Paused;
     if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
     OpenMenu();
@@ -454,14 +491,33 @@ void AAelorOpeningController::QuitGame()
         UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 
-AAelorOpeningLandmark* AAelorOpeningController::ObjectiveTarget() const
+AActor* AAelorOpeningController::ObjectiveTarget() const
 {
+    if (IsMeadow()) return bMeadowBeaconLit ? nullptr : Beacon.Get();
     if (State.Step == EOpeningStep::FindIsha) return Isha.Get();
     return State.Step == EOpeningStep::Checkpoint ? nullptr : Chest.Get();
 }
 
+FVector AAelorOpeningController::ObjectivePoint() const
+{
+    if (const auto* Target = Cast<AAelorOpeningLandmark>(ObjectiveTarget())) return Target->GetMarkerPoint();
+    return FVector::ZeroVector;
+}
+
+FText AAelorOpeningController::ObjectiveName() const
+{
+    if (IsMeadow()) return LOCTEXT("MeadowBeaconName", "Slope Beacon");
+    return State.Step == EOpeningStep::FindIsha ? LOCTEXT("IshaName", "Isha") : LOCTEXT("ChestName", "Supply Chest");
+}
+
 FText AAelorOpeningController::ObjectiveText() const
 {
+    if (IsMeadow())
+    {
+        if (bMeadowBeaconLit) return LOCTEXT("MeadowLit", "Lamps rekindled  1/6");
+        if (bMeadowGuardDefeated) return LOCTEXT("MeadowLight", "Light the slope beacon  ·  0/6");
+        return LOCTEXT("MeadowClear", "Clear the slope camp  ·  0/1  ·  Lamps 0/6");
+    }
     switch (State.Step)
     {
         case EOpeningStep::FindIsha: return LOCTEXT("FindIsha", "Speak with Isha");
@@ -475,6 +531,12 @@ FText AAelorOpeningController::ObjectiveText() const
 FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
+    if (IsMeadow())
+    {
+        if (!bMeadowGuardDefeated) return LOCTEXT("BeaconLocked", "The camp guard bars the beacon");
+        if (!bMeadowBeaconLit) return LOCTEXT("UseLamp", "E   Rekindle with the Old Lamp");
+        return bMeadowCheckpointWritten ? FText::GetEmpty() : LOCTEXT("RetryMeadow", "E   Retry checkpoint");
+    }
     switch (State.Step)
     {
         case EOpeningStep::FindIsha: return LOCTEXT("TalkPrompt", "E   Speak with Isha");
@@ -501,7 +563,9 @@ bool AAelorOpeningController::CanUse(const AAelorOpeningLandmark& Target) const
 
 void AAelorOpeningController::UpdateFocus()
 {
-    auto* Candidate = (State.Step == EOpeningStep::Checkpoint && !bCheckpointWritten) ? Chest.Get() : ObjectiveTarget();
+    auto* Candidate = IsMeadow() ? (bMeadowCheckpointWritten ? nullptr : Cast<AAelorOpeningLandmark>(Beacon.Get())) :
+        ((State.Step == EOpeningStep::Checkpoint && !bCheckpointWritten) ? Chest.Get() :
+            Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
     AAelorOpeningLandmark* Next = Candidate && CanUse(*Candidate) ? Candidate : nullptr;
     if (Next != Focus.Get())
     {
@@ -530,6 +594,7 @@ void AAelorOpeningController::UseFocusedTarget()
 {
     auto* Target = Focus.Get();
     if (!IsPlaying() || !Target || !CanUse(*Target)) return;
+    if (IsMeadow()) { if (Target == Beacon.Get()) UseMeadowBeacon(); return; }
     if (State.Step != EOpeningStep::Checkpoint && Target != ObjectiveTarget()) return;
     switch (State.Step)
     {

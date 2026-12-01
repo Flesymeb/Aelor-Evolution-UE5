@@ -22,6 +22,7 @@ class AELOREVOLUTION_API UChapterDirectorSubsystem : public UGameInstanceSubsyst
     GENERATED_BODY()
 public:
     static const FName VillageId;
+    static const FName MeadowId;
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
     bool StreamToChapter(UObject* Context, FName ChapterId);
@@ -43,4 +44,7 @@ private:
     FName ActiveId;
     FName PendingId;
     double Deadline = 0;
+    double PrepareDeadline = 0;
+    bool bDirectActive = false;
+    bool bDirectPending = false;
 };

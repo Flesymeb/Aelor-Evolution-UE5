@@ -11,6 +11,7 @@
 #include "TimerManager.h"
 
 const FName UChapterDirectorSubsystem::VillageId(TEXT("Ch01_Village"));
+const FName UChapterDirectorSubsystem::MeadowId(TEXT("Ch02_Meadow"));
 
 static FAutoConsoleCommandWithWorldAndArgs AelorLoadChapter(
     TEXT("HoH.LoadChapter"), TEXT("HoH.LoadChapter <ChapterId> [stream]"),
@@ -30,6 +31,10 @@ void UChapterDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
         TEXT("/Game/Chapters/Ch01_Village/L_Ch01_Village.L_Ch01_Village")));
     Entry.StartTag = VillageId;
     Chapters.Add(VillageId, Entry);
+    Entry.ChapterWorld = TSoftObjectPtr<UWorld>(FSoftObjectPath(
+        TEXT("/Game/Chapters/Ch02_Meadow/L_Ch02_Meadow.L_Ch02_Meadow")));
+    Entry.StartTag = MeadowId;
+    Chapters.Add(MeadowId, Entry);
 }
 
 void UChapterDirectorSubsystem::Deinitialize()
@@ -47,6 +52,8 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     ActiveStream.Reset();
     PendingStream.Reset();
     PendingId = ActiveId = NAME_None;
+    bDirectActive = bDirectPending = false;
+    PrepareDeadline = 0.;
     StreamWorld = World;
 }
 
@@ -67,14 +74,12 @@ bool UChapterDirectorSubsystem::BootDirect(AAelorOpeningController& Controller)
         const FString Map = FPackageName::GetShortName(Entry.ChapterWorld.GetLongPackageName());
         if (!UGameplayStatics::GetCurrentLevelName(World, true).Equals(Map)) continue;
         ResetForWorld(World);
-        if (auto* Start = FindStart(World->PersistentLevel, Entry.StartTag);
-            Start && Controller.PrepareVillage(World->PersistentLevel, *Start))
-        {
-            ActiveId = Id;
-            Controller.CompleteArrival(true);
-            UE_LOG(LogTemp, Display, TEXT("Aelor: direct chapter boot %s"), *Id.ToString());
-        }
-        else Controller.ShowArrivalFailure();
+        PendingId = Id;
+        bDirectPending = true;
+        PrepareDeadline = 0.;
+        Controller.BeginArrival();
+        World->GetTimerManager().SetTimer(TransitionTimer, this,
+            &UChapterDirectorSubsystem::PollTransition, .08f, true);
         return true;
     }
     return false;
@@ -94,6 +99,12 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     }
     if (ActiveId == ChapterId || PendingId == ChapterId) return true;
     if (IsPending()) return false;
+    // A map opened directly is the persistent level and cannot be retired as a sublevel.
+    if (bDirectActive)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: cross-chapter diagnostics require the frontend streaming shell"));
+        return false;
+    }
     if (!FPackageName::DoesPackageExist(Entry->ChapterWorld.GetLongPackageName())) return false;
 
     bool bQueued = false;
@@ -103,6 +114,7 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     PendingId = ChapterId;
     PendingStream = Stream;
     Deadline = FPlatformTime::Seconds() + 300.;
+    PrepareDeadline = 0.;
     Controller->BeginArrival();
     World->GetTimerManager().SetTimer(TransitionTimer, this,
         &UChapterDirectorSubsystem::PollTransition, .05f, true);
@@ -114,18 +126,29 @@ void UChapterDirectorSubsystem::PollTransition()
     auto* Stream = PendingStream.Get();
     auto* World = StreamWorld.Get();
     if (!World) return;
-    if (!Stream || Stream->GetLevelStreamingState() == ELevelStreamingState::FailedToLoad ||
-        (!Stream->IsLevelVisible() && FPlatformTime::Seconds() >= Deadline))
+    if (!bDirectPending && (!Stream || Stream->GetLevelStreamingState() == ELevelStreamingState::FailedToLoad ||
+        (!Stream->IsLevelVisible() && FPlatformTime::Seconds() >= Deadline)))
     {
         Finish(false, TEXT("level did not become visible"));
         return;
     }
-    if (!Stream->IsLevelVisible()) return;
+    if (!bDirectPending && !Stream->IsLevelVisible()) return;
+    auto* Level = bDirectPending ? World->PersistentLevel.Get() : Stream->GetLoadedLevel();
     const auto* Entry = Chapters.Find(PendingId);
-    auto* Start = Entry ? FindStart(Stream->GetLoadedLevel(), Entry->StartTag) : nullptr;
+    auto* Start = Entry ? FindStart(Level, Entry->StartTag) : nullptr;
     auto* Controller = Cast<AAelorOpeningController>(World->GetFirstPlayerController());
-    const bool bArrived = Start && Controller && Controller->PrepareVillage(Stream->GetLoadedLevel(), *Start);
-    Finish(bArrived, bArrived ? TEXT("safe arrival") : TEXT("unsafe spawn or missing route actors"));
+    if (!Start || !Controller)
+    {
+        Finish(false, TEXT("chapter start or controller missing"));
+        return;
+    }
+    if (PrepareDeadline == 0.) PrepareDeadline = FPlatformTime::Seconds() + 20.;
+    using Result = AAelorOpeningController::EArrivalResult;
+    const Result State = Controller->PrepareChapter(PendingId, Level, *Start);
+    if (State == Result::Waiting && FPlatformTime::Seconds() < PrepareDeadline) return;
+    Finish(State == Result::Ready, State == Result::Ready ? TEXT("safe arrival") :
+        State == Result::Waiting ? TEXT("navigation did not become ready") : TEXT("unsafe spawn or missing route actors"));
+
 }
 
 void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
@@ -134,9 +157,17 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     if (!World) return;
     World->GetTimerManager().ClearTimer(TransitionTimer);
     UE_LOG(LogTemp, Display, TEXT("Aelor: chapter %s %s"), *PendingId.ToString(), Diagnostic);
+    const bool bWasDirect = bDirectPending;
+    bDirectPending = false;
     if (bSuccess)
     {
-        if (auto* Previous = ActiveStream.Get()) Previous->SetIsRequestingUnloadAndRemoval(true);
+        if (auto* Previous = ActiveStream.Get())
+        {
+            Previous->SetShouldBeVisible(false);
+            Previous->SetShouldBeLoaded(false);
+            Previous->SetIsRequestingUnloadAndRemoval(true);
+        }
+        bDirectActive = bWasDirect;
         ActiveStream = PendingStream;
         ActiveId = PendingId;
     }
@@ -145,7 +176,7 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     PendingId = NAME_None;
     if (auto* Controller = Cast<AAelorOpeningController>(World->GetFirstPlayerController()))
     {
-        if (bSuccess) Controller->CompleteArrival(false);
+        if (bSuccess) Controller->CompleteArrival(bWasDirect);
         else Controller->ShowArrivalFailure();
     }
 }
