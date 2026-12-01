@@ -299,8 +299,18 @@ void AAelorOpeningController::EnterVillage(bool bContinue)
 void AAelorOpeningController::StartNewGame() { EnterVillage(false); }
 void AAelorOpeningController::ContinueGame() { EnterVillage(true); }
 
-void AAelorOpeningController::BeginArrival()
+FText AAelorOpeningController::LoadingText() const
 {
+    if (ArrivalChapter == UChapterDirectorSubsystem::MeadowId)
+        return LOCTEXT("LoadingMeadow", "Opening the meadow road…");
+    if (ArrivalChapter == UChapterDirectorSubsystem::RiversideId)
+        return LOCTEXT("LoadingRiverside", "Opening the river valley…");
+    return LOCTEXT("LoadingVillage", "Entering the village…");
+}
+
+void AAelorOpeningController::BeginArrival(FName ChapterId)
+{
+    ArrivalChapter = ChapterId;
     ModeBeforeArrival = Mode;
     if (Mode != EMode::Title) bContinueRequested = false;
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->CancelStrike();
@@ -335,6 +345,7 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     }
     if (!SpawnAt(*Arrival, ArrivalProgress, DestIsha, DestChest)) return false;
     LockOldMeadow();
+    LockOldRiverside();
     Isha = DestIsha;
     Chest = DestChest;
     return true;
@@ -406,6 +417,11 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     if (HUD) HUD->AddToViewport(1);
     BindGameInput();
     OnStateChanged.Broadcast();
+    if (IsRiverside())
+    {
+        PresentRiversideArrival(bDirect);
+        return;
+    }
     if (IsMeadow())
     {
         if (!bMeadowBeaconLit)
@@ -431,7 +447,7 @@ void AAelorOpeningController::ShowArrivalFailure()
         SetFeedback(LOCTEXT("ArrivalRetryPlay", "The route is blocked. Try again."), 4.f);
         return;
     }
-    SetFeedback(LOCTEXT("ArrivalRetry", "The village could not open. Please try again."), 0.f);
+    SetFeedback(LOCTEXT("ArrivalRetry", "The route could not open. Please try again."), 0.f);
     OpenMenu();
 }
 
@@ -493,6 +509,7 @@ void AAelorOpeningController::QuitGame()
 
 AActor* AAelorOpeningController::ObjectiveTarget() const
 {
+    if (IsRiverside()) return bLookoutInspected ? nullptr : RiversideLookout.Get();
     if (IsMeadow()) return bMeadowBeaconLit ? nullptr : Beacon.Get();
     if (State.Step == EOpeningStep::FindIsha) return Isha.Get();
     return State.Step == EOpeningStep::Checkpoint ? nullptr : Chest.Get();
@@ -506,12 +523,16 @@ FVector AAelorOpeningController::ObjectivePoint() const
 
 FText AAelorOpeningController::ObjectiveName() const
 {
+    if (IsRiverside()) return LOCTEXT("RiversideLookoutName", "Riverside Lookout");
     if (IsMeadow()) return LOCTEXT("MeadowBeaconName", "Slope Beacon");
     return State.Step == EOpeningStep::FindIsha ? LOCTEXT("IshaName", "Isha") : LOCTEXT("ChestName", "Supply Chest");
 }
 
 FText AAelorOpeningController::ObjectiveText() const
 {
+    if (IsRiverside())
+        return bLookoutInspected ? LOCTEXT("LookoutComplete", "Lookout surveyed")
+            : LOCTEXT("ReachLookout", "Survey the riverside lookout");
     if (IsMeadow())
     {
         if (bMeadowBeaconLit) return LOCTEXT("MeadowLit", "Lamps rekindled  1/6");
@@ -531,6 +552,7 @@ FText AAelorOpeningController::ObjectiveText() const
 FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
+    if (IsRiverside()) return LOCTEXT("LookoutPrompt", "E   Survey the ruins");
     if (IsMeadow())
     {
         if (!bMeadowGuardDefeated) return LOCTEXT("BeaconLocked", "The camp guard bars the beacon");
@@ -563,7 +585,8 @@ bool AAelorOpeningController::CanUse(const AAelorOpeningLandmark& Target) const
 
 void AAelorOpeningController::UpdateFocus()
 {
-    auto* Candidate = IsMeadow() ? (bMeadowCheckpointWritten ? nullptr : Cast<AAelorOpeningLandmark>(Beacon.Get())) :
+    auto* Candidate = IsRiverside() ? Cast<AAelorOpeningLandmark>(ObjectiveTarget()) :
+        IsMeadow() ? (bMeadowCheckpointWritten ? nullptr : Cast<AAelorOpeningLandmark>(Beacon.Get())) :
         ((State.Step == EOpeningStep::Checkpoint && !bCheckpointWritten) ? Chest.Get() :
             Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
     AAelorOpeningLandmark* Next = Candidate && CanUse(*Candidate) ? Candidate : nullptr;
@@ -594,6 +617,7 @@ void AAelorOpeningController::UseFocusedTarget()
 {
     auto* Target = Focus.Get();
     if (!IsPlaying() || !Target || !CanUse(*Target)) return;
+    if (IsRiverside()) { if (Target == RiversideLookout.Get()) InspectRiversideLookout(); return; }
     if (IsMeadow()) { if (Target == Beacon.Get()) UseMeadowBeacon(); return; }
     if (State.Step != EOpeningStep::Checkpoint && Target != ObjectiveTarget()) return;
     switch (State.Step)
@@ -633,7 +657,8 @@ void AAelorOpeningController::UseFocusedTarget()
 }
 void AAelorOpeningController::WriteCheckpoint()
 {
-    if (bCheckpointWritten || State.Step != EOpeningStep::Checkpoint) return;
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || bCheckpointWritten ||
+        State.Step != EOpeningStep::Checkpoint) return;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Progress = State;
     bCheckpointWritten = UGameplayStatics::SaveGameToSlot(Save, OpeningSlot, 0);

@@ -59,7 +59,7 @@ public:
 };
 
 UENUM()
-enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon };
+enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout };
 
 UCLASS()
 class AELOREVOLUTION_API AAelorOpeningLandmark : public AActor
@@ -141,7 +141,9 @@ public:
     void TogglePause();
     void UseFocusedTarget();
 
-    void BeginArrival();
+    void BeginArrival(FName ChapterId);
+    bool CanBeginArrival() const { return Mode == EMode::Title || Mode == EMode::Playing; }
+    FText LoadingText() const;
     enum class EArrivalResult { Waiting, Rejected, Ready };
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);
     void ReloadMeadowCheckpoint();
@@ -150,6 +152,7 @@ public:
     bool IsMeadowGuardActive(const AAelorMeadowGuard& Candidate) const;
     FName GetActiveChapter() const { return ActiveChapter; }
     bool IsMeadow() const;
+    bool IsRiverside() const;
     bool IsCombatEnabled() const { return IsPlaying() && State.bSwordEquipped; }
     void CompleteArrival(bool bDirect);
     void ShowArrivalFailure();
@@ -178,6 +181,10 @@ private:
     void WriteCheckpoint();
     bool PrepareVillage(ULevel* Level, const APlayerStart& Start);
     EArrivalResult PrepareMeadow(ULevel* Level, const APlayerStart& Start);
+    EArrivalResult PrepareRiverside(ULevel* Level, const APlayerStart& Start);
+    void InspectRiversideLookout();
+    void LockOldRiverside();
+    void PresentRiversideArrival(bool bDirect);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond);
     void UseMeadowBeacon();
@@ -197,6 +204,8 @@ private:
     TWeakObjectPtr<AAelorMeadowGuard> Guard;
     TWeakObjectPtr<ULevel> MeadowLevel;
     TWeakObjectPtr<APlayerStart> MeadowArrival;
+    TWeakObjectPtr<AAelorOpeningLandmark> RiversideLookout;
+    bool bLookoutInspected = false;
     FName ActiveChapter;
     FName ArrivalChapter;
     bool bMeadowGuardDefeated = false;

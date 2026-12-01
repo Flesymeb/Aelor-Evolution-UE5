@@ -61,6 +61,11 @@
       "Name": "AelorEvolution",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    },
+    {
+      "Name": "AelorEvolutionEditor",
+      "Type": "Editor",
+      "LoadingPhase": "Default"
     }
   ]
 }

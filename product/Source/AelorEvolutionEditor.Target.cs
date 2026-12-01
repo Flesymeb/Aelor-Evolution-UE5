@@ -5,6 +5,6 @@ public class AelorEvolutionEditorTarget : TargetRules {
         Type = TargetType.Editor;
         DefaultBuildSettings = BuildSettingsVersion.V7;
         IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
-        ExtraModuleNames.Add("AelorEvolution");
+        ExtraModuleNames.AddRange(new string[] { "AelorEvolution", "AelorEvolutionEditor" });
     }
 }

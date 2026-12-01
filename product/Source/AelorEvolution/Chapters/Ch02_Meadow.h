@@ -40,6 +40,7 @@ private:
     UPROPERTY() TObjectPtr<USoundBase> RekindleSound;
 };
 
+UENUM()
 enum class EMeadowGuardBranch : uint8 { Recover, Engage, Search, Patrol };
 
 UCLASS()
@@ -50,7 +51,8 @@ public:
     virtual EBTNodeResult::Type ExecuteTask(UBehaviorTreeComponent& Owner, uint8* Memory) override;
     void SetBranch(EMeadowGuardBranch Branch);
 private:
-    EMeadowGuardBranch Action = EMeadowGuardBranch::Patrol;
+    // BehaviorTreeManager duplicates the task template through reflection.
+    UPROPERTY() EMeadowGuardBranch Action = EMeadowGuardBranch::Patrol;
 };
 
 UCLASS()
@@ -76,6 +78,8 @@ private:
     FVector LastMove = FVector::ZeroVector;
     double SearchUntil = 0.;
     double HeardUntil = 0.;
+    TOptional<EMeadowGuardBranch> LastBranch;
+    void NoteBranch(EMeadowGuardBranch Branch);
     bool bPatrolFar = false;
 };
 

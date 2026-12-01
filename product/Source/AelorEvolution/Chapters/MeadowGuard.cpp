@@ -209,6 +209,14 @@ void AAelorMeadowGuardBrain::MoveOnNav(const FVector& Destination, float Radius,
     }
 }
 
+void AAelorMeadowGuardBrain::NoteBranch(EMeadowGuardBranch Branch)
+{
+    if (LastBranch.IsSet() && LastBranch.GetValue() == Branch) return;
+    LastBranch = Branch;
+    const TCHAR* Names[] = {TEXT("recover"), TEXT("engage"), TEXT("search"), TEXT("patrol")};
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow sentry branch=%s"), Names[static_cast<int32>(Branch)]);
+}
+
 bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
 {
     auto* G = Cast<AAelorMeadowGuard>(GetPawn());
@@ -221,11 +229,13 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
         case EMeadowGuardBranch::Recover:
             if (!G->IsRecovering()) return false;
             StopMovement();
+            NoteBranch(Action);
             return true;
         case EMeadowGuardBranch::Engage:
             if (auto* Target = Cast<APawn>(BB->GetValueAsObject(TargetKey)); IsValid(Target) &&
                 BB->GetValueAsBool(SightKey) && ClearSight(*G, *Target))
             {
+                NoteBranch(Action);
                 if (FVector::DistSquared2D(Position, Target->GetActorLocation()) <= FMath::Square(HitReach - 12.f))
                 {
                     StopMovement();
@@ -239,6 +249,7 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
             if (!BB->GetValueAsBool(SearchKey)) return false;
             if (const FVector Last = BB->GetValueAsVector(LastKey); FAISystem::IsValidLocation(Last))
             {
+                NoteBranch(Action);
                 if (FVector::DistSquared2D(Position, Last) > FMath::Square(88.f))
                     MoveOnNav(Last, 72.f, 245.f);
                 else
@@ -252,6 +263,7 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
             return false;
         case EMeadowGuardBranch::Patrol:
         {
+            NoteBranch(Action);
             const FVector Other = Home + FVector(0, 260, 0);
             const FVector Goal = bPatrolFar ? Other : Home;
             if (FVector::DistSquared2D(Position, Goal) < FMath::Square(92.f)) bPatrolFar = !bPatrolFar;
@@ -338,6 +350,8 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
     AttackAfter = Now + 1.75;
     RecoveryEnd = Now + 1.18;
     AttackTarget = &Target;
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow sentry tell reach_cm=%.1f windup_s=0.56 recovery_end_s=1.18"),
+        FVector::Dist2D(Target.GetActorLocation(), GetActorLocation()));
     PlayingClip = nullptr;
     PlayClip(Attack, false);
     if (Attack) GetMesh()->SetPlayRate(Attack->GetPlayLength() / 1.18f);
@@ -353,11 +367,17 @@ void AAelorMeadowGuard::HitWindow()
     SetTelegraph(false);
     auto* Target = AttackTarget.Get();
     auto* PC = LocalController(*this);
+    AttackTarget.Reset();
     if (!IsValid(Target) || !PC || !PC->IsMeadowGuardActive(*this) || PC->GetPawn() != Target) return;
     const FVector Offset = Target->GetActorLocation() - GetActorLocation();
-    if (Offset.SizeSquared2D() > FMath::Square(HitReach) || FMath::Abs(Offset.Z) > 92 ||
-        FVector::DotProduct(Offset.GetSafeNormal2D(), GetActorForwardVector()) < .55f || !ClearSight(*this, *Target))
+    const TCHAR* Miss = Offset.SizeSquared2D() > FMath::Square(HitReach) || FMath::Abs(Offset.Z) > 92
+        ? TEXT("reach") : FVector::DotProduct(Offset.GetSafeNormal2D(), GetActorForwardVector()) < .55f
+        ? TEXT("arc") : !ClearSight(*this, *Target) ? TEXT("cover") : nullptr;
+    if (Miss)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow sentry contact missed reason=%s"), Miss);
         return;
+    }
     if (PC->TakeMeadowHit(14))
         if (auto* Hero = Cast<AAelorOpeningPawn>(Target)) Hero->PlayContact(Target->GetActorLocation(), false);
 }
@@ -369,6 +389,7 @@ bool AAelorMeadowGuard::ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage)
     Health = FMath::Max(0, Health - Damage);
     UE_LOG(LogTemp, Display, TEXT("Aelor: slope sentry contact health=%d"), Health);
     GetWorldTimerManager().ClearTimer(HitTimer);
+    AttackTarget.Reset();
     SetTelegraph(false);
     if (auto* Brain = Cast<AAelorMeadowGuardBrain>(GetController())) Brain->StopMovement();
     GetCharacterMovement()->StopMovementImmediately();

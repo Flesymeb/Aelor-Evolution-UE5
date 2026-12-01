@@ -177,7 +177,7 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
 
         auto* PC = GetOwningPlayer<AAelorOpeningController>();
         if (bLoading)
-            AddLine(*Column, *Text(*WidgetTree, LOCTEXT("Loading", "Entering the village…"), 23.f), 25, HAlign_Center);
+            AddLine(*Column, *Text(*WidgetTree, PC ? PC->LoadingText() : LOCTEXT("Loading", "Preparing the route…"), 23.f), 25, HAlign_Center);
         else if (bPause)
         {
             AddButton(3, LOCTEXT("Resume", "Resume"))->OnClicked.AddDynamic(this, &ThisClass::OnResume);

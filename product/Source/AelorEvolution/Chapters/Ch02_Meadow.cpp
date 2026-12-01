@@ -119,6 +119,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareChapter(
     if (!Level) return EArrivalResult::Rejected;
     ArrivalChapter = ChapterId;
     if (ChapterId == UChapterDirectorSubsystem::MeadowId) return PrepareMeadow(Level, Start);
+    if (ChapterId == UChapterDirectorSubsystem::RiversideId) return PrepareRiverside(Level, Start);
     if (ChapterId != UChapterDirectorSubsystem::VillageId) return EArrivalResult::Rejected;
     if (!bContinueRequested) ArrivalProgress = FOpeningState{};
     return PrepareVillage(Level, Start) ? EArrivalResult::Ready : EArrivalResult::Rejected;
@@ -148,6 +149,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
         if (!Bounds) return EArrivalResult::Rejected;
         Bounds->Tags.Add(NavId);
         Nav->OnNavigationBoundsUpdated(Bounds);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow navigation bounds requested for camp"));
     }
     FNavLocation NavArrival, NavGuard;
     if (!Nav->ProjectPointToNavigation(Start.GetActorLocation(), NavArrival, FVector(85, 85, 180)) ||
@@ -168,6 +170,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
         return EArrivalResult::Rejected;
     }
     LockOldMeadow();
+    LockOldRiverside();
     NewBeacon->Tags.Add(BeaconId);
     NewGuard->Tags.Add(GuardId);
     MeadowLevel = Level;

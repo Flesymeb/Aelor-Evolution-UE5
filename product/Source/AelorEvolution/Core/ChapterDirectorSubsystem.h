@@ -23,6 +23,7 @@ class AELOREVOLUTION_API UChapterDirectorSubsystem : public UGameInstanceSubsyst
 public:
     static const FName VillageId;
     static const FName MeadowId;
+    static const FName RiversideId;
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
     bool StreamToChapter(UObject* Context, FName ChapterId);
@@ -43,8 +44,10 @@ private:
     FTimerHandle TransitionTimer;
     FName ActiveId;
     FName PendingId;
-    double Deadline = 0;
+    double RequestTime = 0.;
+    double Deadline = 0.;
     double PrepareDeadline = 0;
+    bool bReportedLoaded = false;
     bool bDirectActive = false;
     bool bDirectPending = false;
 };
