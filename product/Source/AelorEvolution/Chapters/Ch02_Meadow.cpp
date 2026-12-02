@@ -803,11 +803,6 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
     if (MeadowPillar.Get() == &Target)
     {
         if (!bMeadowPillarUnlocked || Director()->IsPending()) return;
-        if (!WriteMeadowCheckpoint())
-        {
-            SetFeedback(LOCTEXT("PillarSaveError", "Checkpoint unavailable. Try crossing again."), 4.f);
-            return;
-        }
         bMeadowRiversideTravel = true;
         if (!Director()->StreamToChapter(GetWorld(), UChapterDirectorSubsystem::RiversideId)) ShowArrivalFailure();
         return;
@@ -1288,6 +1283,14 @@ void AAelorOpeningController::UpdateMeadowPillar()
         Pillar->SetActorHiddenInGame(!bOpen);
         Pillar->SetLit(bOpen, false);
     }
+}
+
+bool AAelorOpeningController::HasRiversideBeaconHistory(const TSet<FName>& Lit)
+{
+    if (Lit.Num() != BeaconTotal) return false;
+    for (const auto& Site : Sites)
+        if (!Lit.Contains(Site.Beacon)) return false;
+    return true;
 }
 
 bool AAelorOpeningController::WriteMeadowCheckpoint()

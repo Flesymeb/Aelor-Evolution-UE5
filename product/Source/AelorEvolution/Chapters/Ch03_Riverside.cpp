@@ -5,6 +5,7 @@
 #include "Engine/Level.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
 
 #define LOCTEXT_NAMESPACE "AelorRiverside"
 
@@ -51,18 +52,38 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     FOpeningState Diagnostic;
     Diagnostic.Step = EOpeningStep::Checkpoint;
     Diagnostic.Inventory = FAelorInventory::DiagnosticKit();
-    const bool bFromPillar = IsMeadow() && bMeadowRiversideTravel;
-    if (bFromPillar) Diagnostic = State;
+    const bool bFromPillar = IsMeadow() && bMeadowRiversideTravel && HasRiversideBeaconHistory(MeadowLit);
+    const bool bFromContinue = bContinueRequested;
+    TSet<FName> Lit, Defeated, Claimed;
+    if (bFromPillar)
+    {
+        Diagnostic = State;
+        Lit = MeadowLit;
+        Defeated = MeadowDefeated;
+        Claimed = MeadowClaimed;
+    }
+    else if (bFromContinue)
+    {
+        int32 Slot;
+        const auto* Save = ReadCampaignJournal(Slot, Diagnostic);
+        if (!Save || Save->ChapterId != UChapterDirectorSubsystem::RiversideId)
+            return EArrivalResult::Rejected;
+        Lit = Save->LitBeaconIds;
+        Defeated = Save->DefeatedIds;
+        Claimed = Save->MeadowRewardClaims;
+    }
     if (!SpawnAt(Start, Diagnostic, Destination, nullptr)) return EArrivalResult::Rejected;
 
     LockOldMeadow();
-    bMeadowRiversideTravel = bFromPillar;
     LockOldRiverside();
+    bRiversideCampaign = bFromPillar || bFromContinue;
+    RiversideMeadowLit = MoveTemp(Lit);
+    RiversideMeadowDefeated = MoveTemp(Defeated);
+    RiversideMeadowClaimed = MoveTemp(Claimed);
     Isha.Reset();
     Chest.Reset();
     RiversideLookout = Destination;
     ArrivalProgress = Diagnostic;
-    bContinueRequested = false;
     return EArrivalResult::Ready;
 }
 
@@ -70,13 +91,36 @@ void AAelorOpeningController::LockOldRiverside()
 {
     RiversideLookout.Reset();
     bLookoutInspected = false;
+    bRiversideCampaign = bRiversideSavePending = false;
+    RiversideMeadowLit.Reset();
+    RiversideMeadowDefeated.Reset();
+    RiversideMeadowClaimed.Reset();
 }
 
 void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
 {
-    SetFeedback(LOCTEXT("LookoutArrival", "Follow the bank to the lookout. The old lamp is pulling toward the ruins."), 7.f);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside ready diagnostic_seed=%d direct=%d campaign_write=0 xp=%d"),
-        !bMeadowRiversideTravel, bDirect, State.XP);
+    if (bRiversideCampaign && !bContinueRequested)
+        bRiversideSavePending = !SaveRiversideProgress();
+    if (bRiversideSavePending)
+        SetFeedback(LOCTEXT("ArrivalSaveRetry", "Checkpoint unavailable. Press E to retry."), 0.f);
+    else
+        SetFeedback(LOCTEXT("LookoutArrival", "Follow the bank to the lookout. The old lamp is pulling toward the ruins."), 7.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside ready diagnostic_seed=%d direct=%d campaign_saved=%d xp=%d"),
+        !bRiversideCampaign, bDirect, bRiversideCampaign && !bRiversideSavePending, State.XP);
+}
+
+bool AAelorOpeningController::SaveRiversideProgress()
+{
+    if (!IsRiverside() || !IsPlaying() || !bRiversideCampaign) return false;
+    auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
+    Save->Version = UAelorOpeningSave::CurrentVersion;
+    Save->ChapterId = UChapterDirectorSubsystem::RiversideId;
+    Save->CheckpointId = UChapterDirectorSubsystem::RiversideId;
+    Save->Progress = State;
+    Save->DefeatedIds = RiversideMeadowDefeated;
+    Save->LitBeaconIds = RiversideMeadowLit;
+    Save->MeadowRewardClaims = RiversideMeadowClaimed;
+    return WriteCampaignJournal(*Save);
 }
 
 void AAelorOpeningController::InspectRiversideLookout()

@@ -327,7 +327,9 @@ void AAelorOpeningController::RestoreOutpostCheckpoint()
 {
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth != 0) return;
     FOpeningState Saved;
-    if (!ReadCheckpoint(Saved) || !VillageSwordCheckpoint.IsValid()) return;
+    FName SavedChapter;
+    if (!ReadCheckpoint(Saved, SavedChapter) || SavedChapter != UChapterDirectorSubsystem::VillageId ||
+        !VillageSwordCheckpoint.IsValid()) return;
     auto* Anchor = Saved.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required) && OutpostCheckpoint.IsValid()
         ? OutpostCheckpoint.Get() : VillageSwordCheckpoint.Get();
     Saved.CurrentHealth = Saved.MaxHealth;

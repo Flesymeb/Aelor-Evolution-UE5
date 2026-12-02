@@ -35,6 +35,7 @@
 namespace
 {
 const FString OpeningSlot(TEXT("Aelor_Opening_Auto_v1"));
+const FString CampaignSlots[] = { TEXT("Aelor_Campaign_Auto_A"), TEXT("Aelor_Campaign_Auto_B") };
 const FName SwordSocket(TEXT("hand_r"));
 constexpr float Reach = 215.f;
 
@@ -382,11 +383,23 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
     return true;
 }
 
-bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out) const
+bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& Data, FOpeningState& Out)
 {
-    const auto* Save = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(OpeningSlot, 0));
+    const auto* Save = &Data;
     FOpeningState P;
-    if (!Save || !Save->ResolveProgress(1, P)) return false;
+    if (Save->ChapterId == UChapterDirectorSubsystem::RiversideId)
+    {
+        if (Save->CheckpointId != UChapterDirectorSubsystem::RiversideId ||
+            !Save->ResolveProgress(2, P) || P.Step != EOpeningStep::Checkpoint ||
+            !HasRiversideBeaconHistory(Save->LitBeaconIds) ||
+            P.Inventory.Count(FAelorInventory::OldLamp) != 1 || !P.Inventory.HasSwordEquipped() ||
+            P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
+            P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0)
+            return false;
+        Out = MoveTemp(P);
+        return true;
+    }
+    if (!Save->ResolveProgress(1, P)) return false;
     const FName ExpectedAnchor = P.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
     if (Save->Version >= 3 &&
         (Save->ChapterId != UChapterDirectorSubsystem::VillageId || Save->CheckpointId != ExpectedAnchor))
@@ -402,11 +415,62 @@ bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out) const
     Out = MoveTemp(P);
     return true;
 }
-bool AAelorOpeningController::HasCheckpoint() const { FOpeningState P; return ReadCheckpoint(P); }
+const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(int32& Slot, FOpeningState& Out) const
+{
+    Slot = INDEX_NONE;
+    const UAelorOpeningSave* Latest = nullptr;
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(CampaignSlots); ++Index)
+    {
+        const auto* Save = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(CampaignSlots[Index], 0));
+        FOpeningState Decoded;
+        if (!Save || Save->CampaignGeneration <= 0 ||
+            (Latest && Save->CampaignGeneration <= Latest->CampaignGeneration) ||
+            !DecodeCampaignCheckpoint(*Save, Decoded)) continue;
+        Latest = Save;
+        Out = MoveTemp(Decoded);
+        Slot = Index;
+    }
+    return Latest;
+}
+
+bool AAelorOpeningController::WriteCampaignJournal(UAelorOpeningSave& Save) const
+{
+    FOpeningState Decoded;
+    if (!DecodeCampaignCheckpoint(Save, Decoded)) return false;
+    int32 LatestSlot;
+    const auto* Latest = ReadCampaignJournal(LatestSlot, Decoded);
+    if (Latest && Latest->CampaignGeneration == MAX_int64) return false;
+    Save.CampaignGeneration = Latest ? Latest->CampaignGeneration + 1 : 1;
+    const FString& Slot = CampaignSlots[LatestSlot == 0 ? 1 : 0];
+    // Rotate writes so a failed or interrupted write leaves the last valid entry readable.
+    return UGameplayStatics::SaveGameToSlot(&Save, Slot, 0);
+}
+
+bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter) const
+{
+    int32 Slot;
+    if (const auto* Save = ReadCampaignJournal(Slot, Out))
+    {
+        Chapter = Save->ChapterId;
+        return true;
+    }
+    const auto* Legacy = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(OpeningSlot, 0));
+    Chapter = UChapterDirectorSubsystem::VillageId;
+    return Legacy && DecodeCampaignCheckpoint(*Legacy, Out);
+}
+
+bool AAelorOpeningController::HasCheckpoint() const
+{
+    FOpeningState Progress;
+    FName Chapter;
+    return ReadCheckpoint(Progress, Chapter);
+}
 
 FText AAelorOpeningController::ContinueReason() const
 {
-    if (UGameplayStatics::DoesSaveGameExist(OpeningSlot, 0))
+    if (UGameplayStatics::DoesSaveGameExist(OpeningSlot, 0) ||
+        UGameplayStatics::DoesSaveGameExist(CampaignSlots[0], 0) ||
+        UGameplayStatics::DoesSaveGameExist(CampaignSlots[1], 0))
         return LOCTEXT("InvalidSave", "The checkpoint could not be read.");
     return LOCTEXT("NoSave", "No checkpoint yet.");
 }
@@ -414,9 +478,10 @@ FText AAelorOpeningController::ContinueReason() const
 void AAelorOpeningController::EnterVillage(bool bContinue)
 {
     if (Mode != EMode::Title || Director()->IsPending()) return;
+    FName Destination = UChapterDirectorSubsystem::VillageId;
     if (bContinue)
     {
-        if (!ReadCheckpoint(ArrivalProgress))
+        if (!ReadCheckpoint(ArrivalProgress, Destination))
         {
             OpenMenu();
             return;
@@ -426,7 +491,7 @@ void AAelorOpeningController::EnterVillage(bool bContinue)
     UE_LOG(LogTemp, Display, TEXT("Aelor: Village frontend action=%s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
     CSV_EVENT_GLOBAL(TEXT("AelorVillageFrontend %s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
     bContinueRequested = bContinue;
-    if (!Director()->StreamToChapter(GetWorld(), UChapterDirectorSubsystem::VillageId))
+    if (!Director()->StreamToChapter(GetWorld(), Destination))
         ShowArrivalFailure();
 }
 
@@ -864,6 +929,13 @@ void AAelorOpeningController::UseFocusedTarget()
     }
     auto* Target = Focus.Get();
     if (!IsPlaying()) return;
+    if (IsRiverside() && bRiversideSavePending)
+    {
+        bRiversideSavePending = !SaveRiversideProgress();
+        SetFeedback(bRiversideSavePending ? LOCTEXT("RiversideSaveRetry", "Checkpoint unavailable. Press E to retry.")
+            : LOCTEXT("RiversideSaved", "Riverside checkpoint saved."), bRiversideSavePending ? 0.f : 4.f);
+        return;
+    }
     if (!Target || !CanUse(*Target)) return;
     if (IsRiverside()) { if (Target == RiversideLookout.Get()) InspectRiversideLookout(); return; }
     if (IsMeadow()) { UseMeadowTarget(*Target); return; }
@@ -968,6 +1040,6 @@ bool AAelorOpeningController::SaveVillageProgress()
     Save->ChapterId = ActiveChapter;
     Save->CheckpointId = State.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
     Save->Progress = State;
-    return UGameplayStatics::SaveGameToSlot(Save, OpeningSlot, 0);
+    return WriteCampaignJournal(*Save);
 }
 #undef LOCTEXT_NAMESPACE

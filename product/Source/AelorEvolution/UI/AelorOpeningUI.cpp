@@ -384,6 +384,16 @@ void UAelorOpeningHUD::RefreshState()
         PromptSlot->SetAnchors(FAnchors(.5f, Row));
     }
     Message->SetText(PC->FeedbackText());
+    if (auto* MessageFrame = Cast<USizeBox>(Message->GetParent()))
+        if (auto* MessageSlot = Cast<UCanvasPanelSlot>(MessageFrame->Slot))
+        {
+            const bool bRiverside = PC->IsRiverside();
+            MessageFrame->SetWidthOverride(bRiverside ? 320.f : 590.f);
+            Message->SetJustification(bRiverside ? ETextJustify::Right : ETextJustify::Center);
+            MessageSlot->SetAnchors(bRiverside ? FAnchors(1.f, 0.f) : FAnchors(.5f, 1.f));
+            MessageSlot->SetAlignment(bRiverside ? FVector2D(1, 0) : FVector2D(.5, 1));
+            MessageSlot->SetPosition(bRiverside ? FVector2D(-37, 192) : FVector2D(0, -116));
+        }
     const auto& State = PC->GetOpeningState();
     const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
     const bool bBow = Hero && Hero->IsBowActive();

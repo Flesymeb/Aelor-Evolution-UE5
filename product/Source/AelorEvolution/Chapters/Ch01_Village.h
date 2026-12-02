@@ -80,6 +80,7 @@ public:
     UPROPERTY() TSet<FName> DefeatedIds;
     UPROPERTY() TSet<FName> LitBeaconIds;
     UPROPERTY() TSet<FName> MeadowRewardClaims;
+    UPROPERTY() int64 CampaignGeneration = 0;
 };
 
 UENUM()
@@ -297,7 +298,10 @@ public:
 
 private:
     enum class EMode { Title, Loading, Playing, Paused, Inventory };
-    bool ReadCheckpoint(FOpeningState& Out) const;
+    bool ReadCheckpoint(FOpeningState& Out, FName& Chapter) const;
+    static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
+    const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out) const;
+    bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();
     void SetFeedback(FText Text, float Seconds);
@@ -312,6 +316,8 @@ private:
     void InspectRiversideLookout();
     void LockOldRiverside();
     void PresentRiversideArrival(bool bDirect);
+    bool SaveRiversideProgress();
+    static bool HasRiversideBeaconHistory(const TSet<FName>& Lit);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond);
     friend class AAelorOpeningPawn;
@@ -463,6 +469,11 @@ private:
     TWeakObjectPtr<APlayerStart> MeadowArrival;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideLookout;
     bool bLookoutInspected = false;
+    bool bRiversideCampaign = false;
+    bool bRiversideSavePending = false;
+    TSet<FName> RiversideMeadowDefeated;
+    TSet<FName> RiversideMeadowLit;
+    TSet<FName> RiversideMeadowClaimed;
     FName ActiveChapter;
     FName ArrivalChapter;
 #if WITH_EDITOR
