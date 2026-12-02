@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `src/hoh/e2e/unreal_build_source.py`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_unreal_editor_build.py`
+  - The stale connection pin prevented managed iterate dispatch in Cycles 15–17. The supported fresh-binding route reached the worker twice in Cycle 17, then rejected the source preimage. Both archived controller manifests contain all nine generated outputs from the settled Cycle 16 Editor build. Existing Windows adoption reads the worker build projection. Shared prepare now uses that same authenticated projection when the worker session is available through the owned mount.
 
 </details>
 
