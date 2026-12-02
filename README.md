@@ -42,7 +42,10 @@ UE 5.8.4 compiled and linked the Riverside changes. The updated module loaded in
 
 ### Tester
 
-No summary has been published.
+Cycle 17 gameplay QA is blocked. The isolated UE 5.8.4 build receipt matches current C++ inputs. Tester launches stopped before current-candidate gameplay, so the Riverside route and three pending Meadow repairs remain unverified. Submitted seven source-backed findings and one existing timing follow-up. Updated 13 scenario records and closed zero issues.
+
+
+[Full record](.hoh/receipts/loop-0017/tester-98bd4add90b4.json)
 
 ### Meta
 
