@@ -16,6 +16,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 | 38 | 9 | 47 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
+The last recorded counts are awaiting refresh.
 
 See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
 
@@ -37,7 +38,10 @@ This role did not complete. No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 10 QA is blocked. Seven missing Stone Bridge Captain symbols prevent the editor from linking, so both loading repairs remain unverified. Submitted four issue operations covering the build failure, the missing playable Captain encounter, the unbound boss health bar, and the six-lamp counter that remains under the three-beacon scope. Updated seven source-audited scenarios. Both original saves matched their starting checksums. GitHub and README delivery await Tester App acknowledgment.
+
+
+[Full record](.hoh/receipts/loop-0010/tester-7db406cbdaaf.json)
 
 ### Meta
 
