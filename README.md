@@ -40,7 +40,10 @@ Cycle 12 built and loaded the four-member Meadow Slope Camp, Captain shield coun
 
 ### Tester
 
-No summary has been published.
+Cycle 12 QA is partial. Six repairs were independently verified, including the four-enemy Slope gate, group alert, hurt recovery, Captain encounter and both health-bar repairs. Assisted combat reached 2/3 and 300 XP, and a reload preserved the Captain reward. Fresh Meadow took 47.21 s to return movement against a 10.31 s target. Warm 1080p took 6.15 s. Seven new findings and eight follow-ups were submitted for Tester App transport. Both original saves passed checksum verification.
+
+
+[Full record](.hoh/receipts/loop-0012/tester-40c368bcbd7c.json)
 
 ### Meta
 
