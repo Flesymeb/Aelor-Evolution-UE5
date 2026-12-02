@@ -34,6 +34,7 @@ public:
     void PrefetchVillage(UWorld* World);
     void ScheduleMeadowPrefetch(UWorld* World);
     void PrefetchRiverside();
+    void ObserveTravelFrame();
     FName GetActiveChapterId() const { return ActiveId; }
     bool IsPending() const { return !PendingId.IsNone(); }
 
@@ -42,6 +43,8 @@ private:
     ULevelStreamingDynamic* QueueHiddenLevel(UWorld& World, FName ChapterId);
     void PrefetchMeadow();
     void ClearPrefetch();
+    void RecordTravelStage(const TCHAR* Stage, FName ChapterId, uint64 TravelId, double Began) const;
+    void RecordPrefetchQueued(FName ChapterId);
     void QueueArrivalAssets(FName ChapterId, bool bNeedsSword);
     void RestoreLoadingPriority(UWorld& World);
     bool bRestoreLoadingPriority = false;
@@ -59,6 +62,16 @@ private:
     TWeakObjectPtr<ULevelStreamingDynamic> PrefetchedStream;
     FName PrefetchedId;
     TSharedPtr<FStreamableHandle> PrefetchedArrivalAssets;
+    TSharedPtr<FStreamableHandle> PendingLookaheadAssets;
+    uint64 TravelSerial = 0;
+    uint64 PrefetchTravelId = 0;
+    uint64 PendingTravelId = 0;
+    double PrefetchStartedAt = 0.;
+    double TravelStartedAt = 0.;
+    double LastFrameAt = 0.;
+    double LargestFrame = 0.;
+    bool bPrefetchReported = false;
+    bool bPendingPrefetchIncomplete = false;
     TArray<FSoftObjectPath> RequiredArrivalPaths;
     TSharedPtr<FStreamableHandle> PendingArrivalAssets;
     TSharedPtr<FStreamableHandle> ActiveArrivalAssets;

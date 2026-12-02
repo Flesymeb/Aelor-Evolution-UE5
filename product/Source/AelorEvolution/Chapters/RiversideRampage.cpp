@@ -1,6 +1,9 @@
 #include "Chapters/RiversideRampage.h"
 
 #include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
 #include "BehaviorTree/BehaviorTree.h"
 #include "BehaviorTree/BehaviorTreeComponent.h"
 #include "BehaviorTree/BlackboardComponent.h"
@@ -48,6 +51,14 @@ constexpr auto Effort = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Effort_Abil
 constexpr auto Snarl = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Ability_LMB_Engage_010.Rampage_Ability_LMB_Engage_010");
 constexpr auto RockMesh = RAMPAGE_PATH TEXT("FX/Meshes/Debris/SM_Rampage_Rock_FragA.SM_Rampage_Rock_FragA");
 constexpr auto ContactFX = RAMPAGE_PATH TEXT("FX/Particles/Abilities/Primary/FX/P_Rampage_Melee_Impact.P_Rampage_Melee_Impact");
+#define RAMPAGE_DONOR TEXT("/Game/ParagonRampage/Characters/Heroes/Rampage/")
+constexpr auto Enrage = RAMPAGE_DONOR TEXT("Animations/Ability_Enrage_Start.Ability_Enrage_Start");
+constexpr auto Death = RAMPAGE_DONOR TEXT("Animations/Death_A.Death_A");
+constexpr auto EnrageRoar = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_Ability_Ultimate_Grow_01.Rampage_Effort_Ability_Ultimate_Grow_01");
+constexpr auto DeathVoice = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_Death_06.Rampage_Effort_Death_06");
+#undef RAMPAGE_DONOR
+constexpr float ClawReach = 306.f;
+constexpr float ClawHeight = 205.f;
 constexpr auto Telegraph = TEXT("/Game/Aelor/Chapters/CH03/M_RiverSlamWarning210.M_RiverSlamWarning210");
 #undef RAMPAGE_HERO
 #undef RAMPAGE_PATH
@@ -188,16 +199,11 @@ bool AAelorRampageBrain::RunDecision(ERampageDecision Decision)
     if (Decision == ERampageDecision::Fight)
     {
         if (!bVisible) return false;
-        const double Distance = FVector::Dist2D(Boss->GetActorLocation(), Target->GetActorLocation());
-        if (Distance <= 1500.)
-        {
-            StopMovement();
-            Boss->BeginAttack(*Target, Distance);
-        }
+        if (Boss->TryBeginAttack(*Target)) StopMovement();
         else
         {
             Boss->GetCharacterMovement()->MaxWalkSpeed = 375.f;
-            MoveToActor(Target, 760.f, false, true, false, nullptr, false);
+            MoveToActor(Target, 255.f, false, true, false, nullptr, false);
         }
         return true;
     }
@@ -212,7 +218,8 @@ TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
 {
     return {FSoftObjectPath(RampageMesh), FSoftObjectPath(Idle), FSoftObjectPath(Run), FSoftObjectPath(Claw),
         FSoftObjectPath(Rip), FSoftObjectPath(Effort), FSoftObjectPath(Snarl), FSoftObjectPath(ContactFX),
-        FSoftObjectPath(Telegraph), FSoftObjectPath(RockMesh)};
+        FSoftObjectPath(Telegraph), FSoftObjectPath(RockMesh), FSoftObjectPath(Enrage),
+        FSoftObjectPath(EnrageRoar), FSoftObjectPath(Death), FSoftObjectPath(DeathVoice)};
 }
 
 bool AAelorRiversideRampage::AssetsReady()
@@ -290,7 +297,8 @@ bool AAelorRiversideRampage::ReceiveStrike(APawn& Source, int32 Damage)
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage hit hp=%d previous=%d phase=%d"), Health, Previous, Phase());
     if (Health == 0)
     {
-        HoldForScene();
+        PlayDefeat();
+        GetCharacterMovement()->DisableMovement();
         GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         PC->OnRiversideRampageDefeated(*this);
     }
@@ -308,33 +316,71 @@ void AAelorRiversideRampage::PlayPose(const TCHAR* Path, float Duration, bool bL
     if (CurrentPose == Pose && bLoop) return;
     if (auto* Anim = AelorArrivalAssets::FindLoaded<UAnimSequence>(Path))
     {
+        const auto* SkeletalAsset = GetMesh()->GetSkeletalMeshAsset();
+        if (!SkeletalAsset || !Anim->GetSkeleton() ||
+            (Anim->GetSkeleton() != SkeletalAsset->GetSkeleton() &&
+                !Anim->GetSkeleton()->IsCompatibleMesh(SkeletalAsset))) return;
         CurrentPose = Pose;
         GetMesh()->PlayAnimation(Anim, bLoop);
         if (Duration > 0.f) GetMesh()->SetPlayRate(Anim->GetPlayLength() / Duration);
     }
 }
 
-void AAelorRiversideRampage::HoldForScene()
+void AAelorRiversideRampage::StopCombatMotion()
 {
     CancelAttack();
     if (auto* AI = Cast<AAIController>(GetController())) AI->StopMovement();
     GetCharacterMovement()->StopMovementImmediately();
-    PlayPose(Rip, 2.3f);
-    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(Effort))
-        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+    if (SceneVoice) SceneVoice->Stop();
+    SceneVoice = nullptr;
+}
+
+void AAelorRiversideRampage::HoldForScene(bool bPhaseTwo)
+{
+    StopCombatMotion();
+    PlayPose(bPhaseTwo ? Enrage : Rip, bPhaseTwo ? 4.6f : 2.3f);
+    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(bPhaseTwo ? EnrageRoar : Effort))
+        SceneVoice = UGameplayStatics::SpawnSoundAttached(Sound, GetMesh());
+    if (bPhaseTwo && !EnrageLight)
+    {
+        EnrageLight = NewObject<UPointLightComponent>(this);
+        EnrageLight->SetupAttachment(GetRootComponent());
+        EnrageLight->SetRelativeLocation(FVector(0, 0, 90));
+        EnrageLight->SetLightColor(FLinearColor(1.f, .20f, .055f));
+        EnrageLight->SetIntensity(4300.f);
+        EnrageLight->SetAttenuationRadius(880.f);
+        EnrageLight->SetCastShadows(false);
+        EnrageLight->RegisterComponent();
+        Impact(GetActorLocation() - FVector(0, 0, HalfHeight - 15.f));
+    }
+}
+
+void AAelorRiversideRampage::PlayDefeat()
+{
+    StopCombatMotion();
+    if (EnrageLight) { EnrageLight->DestroyComponent(); EnrageLight = nullptr; }
+    PlayPose(Death, 0.f);
+    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(DeathVoice))
+        UGameplayStatics::SpawnSoundAttached(Sound, GetMesh());
 }
 
 void AAelorRiversideRampage::ArmAfterScene()
 {
+    if (SceneVoice) SceneVoice->Stop();
+    SceneVoice = nullptr;
     RecoverUntil = GetWorld()->GetTimeSeconds() + 1.25;
     MarkEngaged();
 }
 
-void AAelorRiversideRampage::BeginAttack(APawn& Target, double Distance)
+bool AAelorRiversideRampage::TryBeginAttack(APawn& Target)
 {
-    if (IsBusy() || !CanAct()) return;
+    if (IsBusy() || !CanAct() || !HasClearLine(*this, Target)) return false;
+    const FVector Offset = Target.GetActorLocation() - GetActorLocation();
+    const double Distance = Offset.Size2D();
+    if (Distance > 1500. || (Distance < 340. &&
+        (Distance > ClawReach || FMath::Abs(Offset.Z) >= ClawHeight))) return false;
     ++AttackCount;
-    if (Distance < 340.) Attack = bEnraged ? EAttack::Rake : EAttack::Claw;
+    if (Distance <= ClawReach) Attack = bEnraged ? EAttack::Rake : EAttack::Claw;
     else if (bEnraged && Distance < 580. && AttackCount % 3 == 0) Attack = EAttack::Quake;
     else Attack = Distance < 830. ? EAttack::Pounce : EAttack::Rock;
     Aim = Target.GetActorLocation();
@@ -361,6 +407,7 @@ void AAelorRiversideRampage::BeginAttack(APawn& Target, double Distance)
     }
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage windup phase=%d attack=%d range=%.0f"),
         Phase(), static_cast<int32>(Attack), Distance);
+    return true;
 }
 
 void AAelorRiversideRampage::Tick(float DeltaSeconds)
@@ -399,10 +446,10 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
         const int32 MaxHits = Attack == EAttack::Claw ? 1 : Attack == EAttack::Rake ? 2 : 3;
         if (Elapsed < Windup + HitsResolved * .58f) return;
         const bool bWave = Attack == EAttack::Quake;
-        const float Reach = bWave ? 270.f + 125.f * HitsResolved : 306.f;
+        const float Reach = bWave ? 270.f + 125.f * HitsResolved : ClawReach;
         const FVector Offset = Target.GetActorLocation() - GetActorLocation();
         const bool bInArc = bWave || FVector::DotProduct(Offset.GetSafeNormal2D(), AttackDirection) >= .30;
-        if (bInArc && Offset.SizeSquared2D() <= FMath::Square(Reach) && FMath::Abs(Offset.Z) < 205. &&
+        if (bInArc && Offset.SizeSquared2D() <= FMath::Square(Reach) && FMath::Abs(Offset.Z) < ClawHeight &&
             HasClearLine(*this, Target))
         {
             if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, bWave ? 18 : 22))

@@ -52,6 +52,14 @@ inline constexpr TCHAR SparrowHit[] = TEXT("/Game/ParagonSparrow/Characters/Hero
 inline constexpr TCHAR SparrowDeath[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/Death_Bwd.Death_Bwd");
 inline constexpr TCHAR FieldArrow[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/StaticMeshes/Arrow_32_inch_Arrows_0.Arrow_32_inch_Arrows_0");
 
+inline constexpr TCHAR OrenMesh[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Meshes/FengMao_GDC.FengMao_GDC");
+inline constexpr TCHAR OrenBound[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_Loop.Stunned_Loop");
+inline constexpr TCHAR OrenRelease[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_End.Stunned_End");
+inline constexpr TCHAR OrenIdle[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Idle.Idle");
+inline constexpr TCHAR OrenChains[] = TEXT("/Game/CustomAssets/Spike/SM_SpikeChains_01_N1.SM_SpikeChains_01_N1");
+
+inline constexpr const TCHAR* RiversideRescue[] = {OrenMesh, OrenBound, OrenRelease, OrenIdle, OrenChains};
+
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim};
 
 inline constexpr const TCHAR* Meadow[] = {

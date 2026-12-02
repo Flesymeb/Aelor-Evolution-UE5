@@ -388,6 +388,16 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
 {
     const auto* Save = &Data;
     FOpeningState P;
+    if (Save->ChapterId == UChapterDirectorSubsystem::MeadowId)
+    {
+        if (!Save->bMeadowCampaignEligible || !Save->ResolveProgress(2, P) ||
+            !CanUseVillagePortal(P) || !DecodeMeadowHistory(*Save, 3) ||
+            P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
+            P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0)
+            return false;
+        Out = MoveTemp(P);
+        return true;
+    }
     if (Save->ChapterId == UChapterDirectorSubsystem::RiversideId)
     {
         if (Save->CheckpointId != UChapterDirectorSubsystem::RiversideId ||
@@ -569,7 +579,7 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
 }
 
 bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
-    const AActor* IgnoreFirst, const AActor* IgnoreSecond)
+    const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit)
 {
     const FVector Anchor = Arrival.GetActorLocation();
     FHitResult Floor;
@@ -609,7 +619,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
         return false;
     }
     Possess(OpeningPawn);
-    if (GetPawn() != OpeningPawn)
+    if (GetPawn() != OpeningPawn || !Commit())
     {
         OpeningPawn->Destroy();
         if (IsValid(PreviousPawn)) Possess(PreviousPawn);
@@ -824,7 +834,8 @@ FText AAelorOpeningController::ObjectiveName() const
     if (IsRiverside()) return RiversideObjectiveName();
     if (IsMeadow()) return MeadowObjectiveName();
     if (State.Step == EOpeningStep::Checkpoint)
-        return State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
+        return CanUseVillagePortal(State) && RidgeMarker.IsValid() ? LOCTEXT("PortalName", "Meadow Gate") :
+            State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
             State.bBowChestClaimed ? LOCTEXT("RidgeName", "Watch Ridge") : LOCTEXT("BowChestName", "Bow Chest");
     return State.Step == EOpeningStep::FindIsha ? LOCTEXT("IshaName", "Isha") : LOCTEXT("ChestName", "Supply Chest");
 }
@@ -846,6 +857,9 @@ FText AAelorOpeningController::ObjectiveText() const
 FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
+    if (Focus.Get() == RidgeMarker.Get() && CanUseVillagePortal(State))
+        return bVillagePortalRestored ? LOCTEXT("EnterGate", "E   Enter Meadow")
+            : LOCTEXT("RestoreGate", "E   Restore with the Old Lamp");
     if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
     if (IsRiverside()) return Focus.Get() == RiversideSupply.Get()
         ? LOCTEXT("RiversideSupplyPrompt", "E   Take 2 healing draughts")
@@ -877,7 +891,7 @@ bool AAelorOpeningController::CanUse(const AAelorOpeningLandmark& Target) const
 
 void AAelorOpeningController::UpdateFocus()
 {
-    auto* Candidate = IsRiverside() ? Cast<AAelorOpeningLandmark>(ObjectiveTarget()) :
+    auto* Candidate = IsRiverside() ? (bRiversideRampageDefeated ? nullptr : Cast<AAelorOpeningLandmark>(ObjectiveTarget())) :
         IsMeadow() ? FindMeadowFocus() :
         (State.Step == EOpeningStep::Checkpoint ? FindOutpostFocus() :
             Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
@@ -899,6 +913,7 @@ void AAelorOpeningController::NoteArrivalMoveInput()
 void AAelorOpeningController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
+    if (IsLocalController()) Director()->ObserveTravelFrame();
     if (Mode != EMode::Playing) return;
     if (bMeadowCinematic)
     {
@@ -955,6 +970,7 @@ void AAelorOpeningController::UseFocusedTarget()
         return;
     }
     if (IsMeadow()) { UseMeadowTarget(*Target); return; }
+    if (Target == RidgeMarker.Get() && CanUseVillagePortal(State)) { UseVillagePortal(); return; }
     if (HasOutpostFocus()) { UseOutpostTarget(*Target); return; }
     if (State.Step != EOpeningStep::Checkpoint && Target != ObjectiveTarget()) return;
     switch (State.Step)

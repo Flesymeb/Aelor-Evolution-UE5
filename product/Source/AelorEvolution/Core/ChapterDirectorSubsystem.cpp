@@ -3,6 +3,7 @@
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Chapters/Ch01_Village.h"
+#include "Chapters/RiversideRampage.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
@@ -73,11 +74,13 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
     RequiredArrivalPaths.Reset();
     PendingArrivalAssets.Reset();
+    PendingLookaheadAssets.Reset();
     ActiveArrivalAssets.Reset();
     PendingId = ActiveId = NAME_None;
     bDirectActive = bDirectPending = false;
     RequestTime = PrepareDeadline = 0.;
     bReportedLoaded = false;
+    LastFrameAt = LargestFrame = 0.;
     StreamWorld = World;
 }
 
@@ -105,7 +108,10 @@ bool UChapterDirectorSubsystem::BootDirect(AAelorOpeningController& Controller)
         PendingId = Id;
         bDirectPending = true;
         PrepareDeadline = 0.;
-        RequestTime = FPlatformTime::Seconds();
+        RequestTime = TravelStartedAt = FPlatformTime::Seconds();
+        PendingTravelId = ++TravelSerial;
+        LargestFrame = 0.;
+        RecordTravelStage(TEXT("direct_entry"), Id, PendingTravelId, TravelStartedAt);
         Deadline = RequestTime + 300.;
         Controller.BeginArrival(Id, RequestTime, true);
         QueueArrivalAssets(Id, false);
@@ -134,6 +140,39 @@ void UChapterDirectorSubsystem::ClearPrefetch()
     PrefetchedStream.Reset();
     PrefetchedId = NAME_None;
     PrefetchedArrivalAssets.Reset();
+    PrefetchTravelId = 0;
+    bPrefetchReported = false;
+}
+
+void UChapterDirectorSubsystem::RecordTravelStage(const TCHAR* Stage, FName ChapterId,
+    uint64 TravelId, double Began) const
+{
+    const double Now = FPlatformTime::Seconds();
+    UE_LOG(LogTemp, Display, TEXT("AelorTravel id=%llu chapter=%s stage=%s now=%.6f total_ms=%.1f"),
+        static_cast<unsigned long long>(TravelId), *ChapterId.ToString(), Stage, Now, (Now - Began) * 1000.);
+}
+
+void UChapterDirectorSubsystem::RecordPrefetchQueued(FName ChapterId)
+{
+    PrefetchTravelId = ++TravelSerial;
+    PrefetchStartedAt = FPlatformTime::Seconds();
+    bPrefetchReported = false;
+    LargestFrame = 0.;
+    RecordTravelStage(TEXT("prefetch_queued"), ChapterId, PrefetchTravelId, PrefetchStartedAt);
+}
+
+void UChapterDirectorSubsystem::ObserveTravelFrame()
+{
+    const double Now = FPlatformTime::Seconds();
+    if (LastFrameAt > 0. && (IsPending() || PrefetchedStream.IsValid()))
+        LargestFrame = FMath::Max(LargestFrame, Now - LastFrameAt);
+    LastFrameAt = Now;
+    if (const auto* Stream = PrefetchedStream.Get();
+        Stream && !bPrefetchReported && Stream->GetLoadedLevel())
+    {
+        bPrefetchReported = true;
+        RecordTravelStage(TEXT("prefetch_done"), PrefetchedId, PrefetchTravelId, PrefetchStartedAt);
+    }
 }
 
 void UChapterDirectorSubsystem::PrefetchVillage(UWorld* World)
@@ -144,6 +183,7 @@ void UChapterDirectorSubsystem::PrefetchVillage(UWorld* World)
     PrefetchedStream = QueueHiddenLevel(*World, VillageId);
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = VillageId;
+    RecordPrefetchQueued(VillageId);
     TArray<FSoftObjectPath> HeroPaths;
     for (const TCHAR* Path : AelorArrivalAssets::Hero) HeroPaths.Emplace(Path);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(HeroPaths));
@@ -166,6 +206,7 @@ void UChapterDirectorSubsystem::PrefetchMeadow()
     PrefetchedStream = QueueHiddenLevel(*World, MeadowId);
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = MeadowId;
+    RecordPrefetchQueued(MeadowId);
     PrefetchedStream->SetPriority(-5);
     // Prime the largest first-encounter rig while the player still controls Village.
     TArray<FSoftObjectPath> ScoutMeshPath = { FSoftObjectPath(AelorArrivalAssets::SparrowMesh) };
@@ -182,7 +223,12 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     PrefetchedStream = QueueHiddenLevel(*World, RiversideId);
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = RiversideId;
+    RecordPrefetchQueued(RiversideId);
     PrefetchedStream->SetPriority(-5);
+    auto Paths = AAelorRiversideRampage::AssetPaths();
+    for (const TCHAR* Path : AelorArrivalAssets::RiversideRescue) Paths.Emplace(Path);
+    PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        MoveTemp(Paths), FStreamableDelegate(), -5);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));
     CSV_EVENT_GLOBAL(TEXT("AelorRiversidePrefetchQueued"));
 }
@@ -226,12 +272,21 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     {
         UE_LOG(LogTemp, Display, TEXT("Aelor: chapter prefetch promoted id=%s package_already_loaded=%d"),
             *ChapterId.ToString(), Stream->GetLoadedLevel() != nullptr);
+        ObserveTravelFrame();
+        PendingTravelId = PrefetchTravelId;
+        TravelStartedAt = PrefetchStartedAt;
+        bPendingPrefetchIncomplete = !bPrefetchReported;
+        PendingLookaheadAssets = MoveTemp(PrefetchedArrivalAssets);
         PrefetchedStream.Reset();
         PrefetchedId = NAME_None;
     }
     else
     {
         ClearPrefetch();
+        PendingTravelId = ++TravelSerial;
+        TravelStartedAt = QueuedAt;
+        LargestFrame = 0.;
+        bPendingPrefetchIncomplete = false;
         Stream = QueueHiddenLevel(*World, ChapterId);
     }
     if (!Stream) return false;
@@ -249,6 +304,7 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
         }
     }
     RequestTime = QueuedAt;
+    RecordTravelStage(TEXT("player_trigger"), ChapterId, PendingTravelId, TravelStartedAt);
     Deadline = RequestTime + 300.;
     PrepareDeadline = 0.;
     bReportedLoaded = false;
@@ -272,7 +328,11 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
         for (const TCHAR* Path : AelorArrivalAssets::Hero) RequiredArrivalPaths.Emplace(Path);
         if (bNeedsSword || ChapterId == RiversideId)
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::PatrolSword);
-        if (ChapterId == RiversideId) RequiredArrivalPaths.Emplace(AelorArrivalAssets::DraughtPickup);
+        if (ChapterId == RiversideId)
+        {
+            RequiredArrivalPaths.Emplace(AelorArrivalAssets::DraughtPickup);
+            RequiredArrivalPaths.Emplace(TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal"));
+        }
     }
     // Only the requested destination and equipment are required at handback.
     PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(RequiredArrivalPaths);
@@ -295,6 +355,9 @@ void UChapterDirectorSubsystem::PollTransition()
     if (!bDirectPending && !bReportedLoaded && Stream->GetLoadedLevel())
     {
         bReportedLoaded = true;
+        if (bPendingPrefetchIncomplete)
+            RecordTravelStage(TEXT("prefetch_done"), PendingId, PendingTravelId, TravelStartedAt);
+        RecordTravelStage(TEXT("level_loaded"), PendingId, PendingTravelId, TravelStartedAt);
         UE_LOG(LogTemp, Display, TEXT("Aelor: chapter package loaded id=%s ms=%.1f"),
             *PendingId.ToString(), (FPlatformTime::Seconds() - RequestTime) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorChapterPackageLoaded %s"), *PendingId.ToString());
@@ -340,6 +403,7 @@ void UChapterDirectorSubsystem::PollTransition()
     {
         const double Now = FPlatformTime::Seconds();
         PrepareDeadline = -1.;
+        RecordTravelStage(TEXT("level_shown"), PendingId, PendingTravelId, TravelStartedAt);
         UE_LOG(LogTemp, Display, TEXT("Aelor: chapter visible id=%s ms=%.1f"),
             *PendingId.ToString(), (Now - RequestTime) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorChapterVisible %s"), *PendingId.ToString());
@@ -404,10 +468,23 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     PendingId = NAME_None;
     if (auto* Controller = Cast<AAelorOpeningController>(World->GetFirstPlayerController()))
     {
-        if (bSuccess) Controller->CompleteArrival(bWasDirect);
-        else Controller->ShowArrivalFailure();
+        if (bSuccess)
+        {
+            RecordTravelStage(TEXT("collision_ready"), TransitionId, PendingTravelId, TravelStartedAt);
+            Controller->CompleteArrival(bWasDirect);
+            RecordTravelStage(TEXT("input_unlocked"), TransitionId, PendingTravelId, TravelStartedAt);
+        }
+        else
+        {
+            Controller->ShowArrivalFailure();
+            RecordTravelStage(TEXT("failed"), TransitionId, PendingTravelId, TravelStartedAt);
+        }
+        if (LastFrameAt > 0.) LargestFrame = FMath::Max(LargestFrame, FPlatformTime::Seconds() - LastFrameAt);
+        UE_LOG(LogTemp, Display, TEXT("AelorTravel id=%llu peak_frame_gap_ms=%.1f"),
+            static_cast<unsigned long long>(PendingTravelId), LargestFrame * 1000.);
         UE_LOG(LogTemp, Display, TEXT("Aelor: chapter settled id=%s ready=%d control_ms=%.1f direct=%d"),
             *TransitionId.ToString(), bSuccess, (FPlatformTime::Seconds() - StartTime) * 1000., bWasDirect);
         CSV_EVENT_GLOBAL(TEXT("AelorChapterSettled %s %d"), *TransitionId.ToString(), bSuccess);
     }
+    PendingLookaheadAssets.Reset();
 }

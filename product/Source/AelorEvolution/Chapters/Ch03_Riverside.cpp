@@ -2,8 +2,16 @@
 
 #include "Chapters/Ch02_Meadow.h"
 #include "Chapters/RiversideRampage.h"
+#include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Sound/SoundBase.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/ChapterArrivalAssets.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Level.h"
@@ -22,6 +30,7 @@ const FName LookoutTag(TEXT("Riverside_Lookout"));
 const FName SupplyTag(TEXT("Riverside_PreparationSupply"));
 const FName ArenaTag(TEXT("Riverside_RampageHome"));
 constexpr int32 SupplyDraughts = 2;
+constexpr TCHAR CoreEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 
 bool FindArenaFloor(const ULevel& Level, const APlayerStart& Start,
     const AAelorRiversideLookout& Lookout, FVector& Center)
@@ -144,6 +153,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     bool bSurveyed = false;
     bool bClaimedSupply = false;
     bool bDefeatedRampage = false;
+    bool bRescued = false;
     TSet<FName> Lit, Defeated, Claimed;
     if (bFromPillar)
     {
@@ -164,13 +174,26 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
         bSurveyed = Save->bRiversideLookoutSurveyed;
         bClaimedSupply = Save->bRiversideSupplyClaimed;
         bDefeatedRampage = Save->bRiversideRampageDefeated;
+        bRescued = bDefeatedRampage && Save->bRiversideOrenRescued;
     }
     if (!bFromContinue && !bFromPillar)
     {
         Diagnostic.bBowChestOpened = Diagnostic.bBowChestClaimed = Diagnostic.Inventory.TryClaimBowChest();
         Diagnostic.Inventory.TrySetEquipment(FAelorInventory::PatrolBow, EAelorEquipmentSlot::Ranged, true);
     }
-    if (!SpawnAt(Start, Diagnostic, Destination, nullptr)) return EArrivalResult::Rejected;
+    auto CommitEntry = [&]
+    {
+        if (!bEligiblePillar) return true;
+        auto* Save = NewObject<UAelorOpeningSave>();
+        Save->Version = UAelorOpeningSave::CurrentVersion;
+        Save->ChapterId = Save->CheckpointId = UChapterDirectorSubsystem::RiversideId;
+        Save->Progress = Diagnostic;
+        Save->LitBeaconIds = Lit;
+        Save->DefeatedIds = Defeated;
+        Save->MeadowRewardClaims = Claimed;
+        return WriteCampaignJournal(*Save);
+    };
+    if (!SpawnAt(Start, Diagnostic, Destination, nullptr, CommitEntry)) return EArrivalResult::Rejected;
 
     LockOldMeadow();
     LockOldRiverside();
@@ -180,8 +203,9 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     bRiversideRampageDefeated = bDefeatedRampage;
     RiversideArrival = const_cast<APlayerStart*>(&Start);
     RiversideRecoveryState = Diagnostic;
-    bRiversideArenaReady = !bDefeatedRampage && FindArenaFloor(*Level, Start, *Destination, RiversideArenaCenter);
-    if (bRiversideArenaReady)
+    bRiversideOrenRescued = bRescued;
+    bRiversideArenaReady = FindArenaFloor(*Level, Start, *Destination, RiversideArenaCenter);
+    if (bRiversideArenaReady && !bDefeatedRampage)
     {
         if (auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
         {
@@ -203,6 +227,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     Isha.Reset();
     Chest.Reset();
     RiversideLookout = Destination;
+    BuildRiversideRescueProps(*Level);
     ArrivalProgress = Diagnostic;
     return EArrivalResult::Ready;
 }
@@ -214,6 +239,14 @@ void AAelorOpeningController::LockOldRiverside()
     RiversideNavBounds.Reset();
     RiversideBossAssets.Reset();
     RiversideArrival.Reset();
+    RiversideCore.Reset();
+    RiversideOren.Reset();
+    RiversideBindings.Reset();
+    RiversideOrenChains.Reset();
+    RiversideCoreEffect.Reset();
+    RiversideRescueAssets.Reset();
+    RiversideRescueAfter = 0.;
+    bRiversideOrenRescued = false;
     RiversideLookout.Reset();
     bRiversideArenaReady = bRiversideRampageDefeated = bRiversidePackChanged = false;
     if (auto* Supply = RiversideSupply.Get()) Supply->Destroy();
@@ -227,11 +260,17 @@ void AAelorOpeningController::LockOldRiverside()
 
 void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
 {
-    if (bRiversideCampaign && !bContinueRequested)
-        CommitRiversideState();
-    if (bRiversideArenaReady)
+    if (bRiversideArenaReady && !bRiversideRampageDefeated)
         RiversideBossAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
             AAelorRiversideRampage::AssetPaths(), FStreamableDelegate(), -5);
+    TArray<FSoftObjectPath> RescuePaths;
+    for (const TCHAR* Path : AelorArrivalAssets::RiversideRescue) RescuePaths.Emplace(Path);
+    RiversideRescueAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(RescuePaths),
+        FStreamableDelegate::CreateWeakLambda(this, [this]
+        {
+            if (const auto* Arrival = RiversideArrival.Get(); IsRiverside() && Arrival)
+                BuildRiversideRescueProps(*Arrival->GetLevel());
+        }), -5);
     if (bRiversideSavePending)
         SetFeedback(LOCTEXT("ArrivalSaveRetry", "Checkpoint unavailable. Press E to retry."), 0.f);
     else if (!bLookoutInspected)
@@ -254,6 +293,7 @@ bool AAelorOpeningController::SaveRiversideProgress()
     Save->bRiversideLookoutSurveyed = bLookoutInspected;
     Save->bRiversideSupplyClaimed = bRiversideSupplyClaimed;
     Save->bRiversideRampageDefeated = bRiversideRampageDefeated;
+    Save->bRiversideOrenRescued = bRiversideOrenRescued;
     return WriteCampaignJournal(*Save);
 }
 
@@ -302,6 +342,12 @@ void AAelorOpeningController::ClaimRiversideSupply()
 
 AActor* AAelorOpeningController::RiversideObjective() const
 {
+    if (bRiversideRampageDefeated)
+    {
+        if (bRiversideOrenRescued && RiversideOren.IsValid()) return RiversideOren.Get();
+        if (RiversideCore.IsValid()) return RiversideCore.Get();
+        return RiversideLookout.Get();
+    }
     if (!bLookoutInspected) return RiversideLookout.Get();
     if (!bRiversideSupplyClaimed && RiversideSupply.IsValid()) return RiversideSupply.Get();
     return ActiveRiversideBoss();
@@ -309,6 +355,8 @@ AActor* AAelorOpeningController::RiversideObjective() const
 
 FText AAelorOpeningController::RiversideObjectiveName() const
 {
+    if (bRiversideRampageDefeated) return bRiversideOrenRescued ? LOCTEXT("Aftermath", "Riverside Refuge")
+        : LOCTEXT("Core", "Corrupted Core");
     if (!bLookoutInspected) return LOCTEXT("LookoutName", "Riverside Lookout");
     if (!bRiversideSupplyClaimed && RiversideSupply.IsValid()) return LOCTEXT("Preparation", "Riverside Supplies");
     if (const auto* Boss = ActiveRiversideBoss()) return Boss->EncounterName();
@@ -317,8 +365,10 @@ FText AAelorOpeningController::RiversideObjectiveName() const
 
 FText AAelorOpeningController::RiversideObjectiveText() const
 {
+    if (bRiversideRampageDefeated) return bRiversideOrenRescued
+        ? LOCTEXT("Rescued", "Oren is safe. The rift is closed.")
+        : LOCTEXT("PurifyCore", "Purify the core with the Old Lamp");
     if (!bLookoutInspected) return LOCTEXT("ReachLookout", "Survey the riverside lookout");
-    if (bRiversideRampageDefeated) return LOCTEXT("RampageDefeated", "The Rift Rampage is defeated");
     if (ActiveRiversideBoss()) return LOCTEXT("DefeatRampage", "Defeat the Rift Rampage");
     if (!bRiversideSupplyClaimed && RiversideSupply.IsValid()) return LOCTEXT("CollectPreparation", "Prepare with the riverside supplies");
     return bRiversideArenaReady ? LOCTEXT("ReachArena", "Approach the ruins beyond the lookout")
@@ -347,8 +397,17 @@ AAelorRiversideRampage* AAelorOpeningController::ActiveRiversideBoss() const
 void AAelorOpeningController::TickRiverside()
 {
     const APawn* Hero = GetPawn();
-    if (!IsPlaying() || !Hero || !bLookoutInspected || bRiversideRampageDefeated ||
-        bRiversideSavePending || !bRiversideArenaReady) return;
+    if (!IsPlaying() || !Hero || bRiversideSavePending) return;
+    if (bRiversideRampageDefeated)
+    {
+        if (!bRiversideOrenRescued && GetWorld()->GetTimeSeconds() >= RiversideRescueAfter)
+        {
+            RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 1.;
+            StartRiversideRescue();
+        }
+        return;
+    }
+    if (!bLookoutInspected || !bRiversideArenaReady) return;
     if (RiversideBoss.IsValid()) return;
     if (FVector::DistSquared2D(RiversideArenaCenter, Hero->GetActorLocation()) > FMath::Square(760.)) return;
     const double Now = GetWorld()->GetTimeSeconds();
@@ -374,7 +433,7 @@ void AAelorOpeningController::TickRiverside()
 void AAelorOpeningController::BeginRiversideBossScene(AAelorRiversideRampage& Boss, bool bPhaseTwo)
 {
     if (!IsPlaying() || RiversideBoss.Get() != &Boss || !GetPawn()) return;
-    Boss.HoldForScene();
+    Boss.HoldForScene(bPhaseTwo);
     const FVector At = Boss.GetActorLocation() + FVector(0, 0, 80);
     const FVector TowardPlayer = (GetPawn()->GetActorLocation() - At).GetSafeNormal2D();
     const FVector Side(-TowardPlayer.Y, TowardPlayer.X, 0);
@@ -460,6 +519,7 @@ void AAelorOpeningController::OnRiversideRampageDefeated(AAelorRiversideRampage&
 {
     if (!IsRiverside() || RiversideBoss.Get() != &Boss || bRiversideRampageDefeated) return;
     bRiversideRampageDefeated = true;
+    RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 2.5;
     State.XP = FMath::Min(State.XP, MAX_int32 - 1300) + 1300;
     CommitRiversideState();
     SetFeedback(bRiversideSavePending
@@ -468,6 +528,167 @@ void AAelorOpeningController::OnRiversideRampageDefeated(AAelorRiversideRampage&
         bRiversideSavePending ? 0.f : 9.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage defeated xp=%d save_pending=%d"),
         State.XP, bRiversideSavePending);
+}
+
+void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
+{
+    for (AActor* Actor : Level.Actors)
+    {
+        if (!IsValid(Actor)) continue;
+        if (Actor->ActorHasTag(TEXT("CH03Core"))) RiversideCore = Actor;
+        if (Actor->ActorHasTag(TEXT("CH03Oren"))) RiversideOren = Actor;
+        if (Actor->ActorHasTag(TEXT("CH03OrenBindings"))) RiversideBindings = Actor;
+    }
+    if (!RiversideCore.IsValid() && bRiversideArenaReady)
+    {
+        FActorSpawnParameters Spawn;
+        Spawn.OverrideLevel = &Level;
+        const FVector Point = RiversideArenaCenter + FVector(0, 0, 30);
+        if (auto* Core = GetWorld()->SpawnActor<AActor>(Point, FRotator::ZeroRotator, Spawn))
+        {
+            auto* Anchor = NewObject<USceneComponent>(Core);
+            Core->SetRootComponent(Anchor);
+            Anchor->RegisterComponent();
+            Core->SetActorLocation(Point);
+            Core->Tags.Add(TEXT("CH03Core"));
+            RiversideCore = Core;
+            if (auto* Effect = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(CoreEffect))
+            {
+                auto* Rift = NewObject<UNiagaraComponent>(Core);
+                Rift->SetupAttachment(Anchor);
+                Rift->SetAsset(Effect);
+                Rift->SetSystemFixedBounds(FBox(FVector(-550), FVector(550)));
+                Rift->RegisterComponent();
+                RiversideCoreEffect = Rift;
+            }
+        }
+    }
+    auto* OrenVisual = AelorArrivalAssets::FindLoaded<USkeletalMesh>(AelorArrivalAssets::OrenMesh);
+    auto* Bound = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::OrenBound);
+    auto* OrenIdle = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::OrenIdle);
+    if (bRiversideArenaReady && !RiversideOren.IsValid() && OrenVisual && Bound && OrenIdle &&
+        OrenVisual->GetSkeleton() == Bound->GetSkeleton() && OrenVisual->GetSkeleton() == OrenIdle->GetSkeleton())
+    {
+        const auto* Arrival = RiversideArrival.Get();
+        if (Arrival)
+        {
+            const FVector Forward = (RiversideArenaCenter - Arrival->GetActorLocation()).GetSafeNormal2D();
+            const FVector Side(-Forward.Y, Forward.X, 0);
+            FHitResult Floor;
+            for (const FVector Offset : {Side * 300., -Side * 300., Forward * 320.})
+            {
+                const FVector Site = RiversideArenaCenter + Offset;
+                FCollisionQueryParams Query(SCENE_QUERY_STAT(OrenStand), false, GetPawn());
+                if (!GetWorld()->LineTraceSingleByChannel(Floor, Site + FVector(0, 0, 130),
+                    Site - FVector(0, 0, 400), ECC_Visibility, Query) || !Floor.GetActor() ||
+                    Floor.GetActor()->GetLevel() != &Level || Floor.ImpactNormal.Z < .72f) continue;
+                FActorSpawnParameters Spawn;
+                Spawn.OverrideLevel = &Level;
+                Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+                auto* Oren = GetWorld()->SpawnActor<AAelorOpeningLandmark>(
+                    Floor.ImpactPoint + FVector(0, 0, 86), (-Forward).Rotation(), Spawn);
+                if (!Oren) continue;
+                Oren->Tags.Add(TEXT("CH03Oren"));
+                Oren->Person->SetSkeletalMesh(OrenVisual);
+                Oren->Person->SetRelativeLocation(FVector(0, 0, -86));
+                Oren->Person->PlayAnimation(bRiversideOrenRescued ? OrenIdle : Bound, true);
+                RiversideOren = Oren;
+                if (!bRiversideOrenRescued)
+                {
+                    Oren->Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                    Oren->Prop->SetStaticMesh(AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::OrenChains));
+                    Oren->Prop->SetRelativeLocation(FVector(0, 0, -37));
+                    RiversideOrenChains = Oren->Prop;
+                }
+                break;
+            }
+        }
+    }
+    if (bRiversideOrenRescued) PresentOrenRescue(false);
+}
+
+bool AAelorOpeningController::StartRiversideRescue()
+{
+    auto* Core = RiversideCore.Get();
+    auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Core || !Hero || !RiversideOren.IsValid()) return false;
+
+    const FVector At = Core->GetActorLocation();
+    const FVector TowardHero = (Hero->GetActorLocation() - At).GetSafeNormal2D();
+    const FVector Side(-TowardHero.Y, TowardHero.X, 0);
+    MeadowCameraStart = At + TowardHero * 490. + Side * 150. + FVector(0, 0, 145);
+    MeadowCameraEnd = At + TowardHero * 310. + Side * 95. + FVector(0, 0, 85);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideRescueCamera), false, Core);
+    FHitResult Hit;
+    for (FVector* CameraPoint : {&MeadowCameraStart, &MeadowCameraEnd})
+        if (GetWorld()->SweepSingleByChannel(Hit, At, *CameraPoint, FQuat::Identity,
+            ECC_Visibility, FCollisionShape::MakeSphere(26.f), Query))
+            *CameraPoint = Hit.Location + (At - *CameraPoint).GetSafeNormal() * 32.;
+    MeadowCameraAim = At;
+    MeadowCameraEndAim = RiversideOren.IsValid() ? RiversideOren->GetActorLocation() + FVector(0, 0, 105) : At;
+    bRiversideRescueScene = BeginMeadowCinematic(*Core->GetLevel(), 52.f);
+    if (bRiversideRescueScene)
+    {
+        bRiversideRescueRevealed = false;
+        bRiversideRescueLamp = Hero->BeginLampLift();
+        SetFeedback(LOCTEXT("RescueInProgress", "The Old Lamp burns away the rift."), 0.f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG09 started oren_binding=%d"), RiversideOren.IsValid());
+    }
+    else RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 1.;
+    return bRiversideRescueScene;
+}
+
+void AAelorOpeningController::FinishRiversideRescue()
+{
+    if (!bRiversideRampageDefeated || bRiversideOrenRescued) return;
+    bRiversideOrenRescued = true;
+    if (!bRiversideRescueRevealed) PresentOrenRescue(true);
+    CommitRiversideState();
+    SetFeedback(bRiversideSavePending
+        ? LOCTEXT("RescueRetry", "The rift is sealed. Checkpoint unavailable. Press E to retry.")
+        : LOCTEXT("RescueComplete", "The rift is sealed. Oren is free."),
+        bRiversideSavePending ? 0.f : 8.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG09 completed checkpoint_pending=%d"), bRiversideSavePending);
+}
+
+void AAelorOpeningController::PresentOrenRescue(bool bAnimate)
+{
+    if (auto* Effect = RiversideCoreEffect.Get()) Effect->DeactivateImmediate();
+    if (auto* Core = RiversideCore.Get())
+    {
+        Core->SetActorHiddenInGame(true);
+        Core->SetActorEnableCollision(false);
+        if (bAnimate)
+            if (auto* Cue = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::BeaconChime))
+                UGameplayStatics::PlaySoundAtLocation(this, Cue, Core->GetActorLocation());
+    }
+    if (auto* Bindings = RiversideBindings.Get())
+    {
+        Bindings->SetActorHiddenInGame(true);
+        Bindings->SetActorEnableCollision(false);
+    }
+    if (auto* Chains = RiversideOrenChains.Get()) Chains->SetVisibility(false);
+    auto* Oren = Cast<AAelorOpeningLandmark>(RiversideOren.Get());
+    if (!Oren) return;
+    Oren->SetActorHiddenInGame(false);
+    auto* Idle = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::OrenIdle);
+    const auto* Mesh = Oren->Person->GetSkeletalMeshAsset();
+    if (!Idle || !Mesh || Idle->GetSkeleton() != Mesh->GetSkeleton()) return;
+    auto* Release = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::OrenRelease);
+    if (!bAnimate || !Release || Release->GetSkeleton() != Mesh->GetSkeleton())
+    {
+        Oren->Person->PlayAnimation(Idle, true);
+        return;
+    }
+    Oren->Person->PlayAnimation(Release, false);
+    const TWeakObjectPtr<AAelorOpeningLandmark> Actor = Oren;
+    FTimerHandle ReleaseTimer;
+    GetWorldTimerManager().SetTimer(ReleaseTimer, FTimerDelegate::CreateWeakLambda(Oren, [Actor]
+    {
+        if (auto* Freed = Actor.Get())
+            if (auto* Loop = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::OrenIdle))
+                Freed->Person->PlayAnimation(Loop, true);
+    }), Release->GetPlayLength(), false);
 }
 
 #undef LOCTEXT_NAMESPACE

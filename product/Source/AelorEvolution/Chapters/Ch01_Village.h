@@ -87,6 +87,7 @@ public:
     UPROPERTY() bool bRiversideLookoutSurveyed = false;
     UPROPERTY() bool bRiversideSupplyClaimed = false;
     UPROPERTY() bool bRiversideRampageDefeated = false;
+    UPROPERTY() bool bRiversideOrenRescued = false;
 };
 
 UENUM()
@@ -329,6 +330,9 @@ private:
     void RetryRiversideFight();
     void RetireRiversideBoss();
     void ArmRiversideBoss();
+    bool StartRiversideRescue();
+    void FinishRiversideRescue();
+    void BuildRiversideRescueProps(ULevel& Level);
     void CommitRiversideState();
     void ClaimRiversideSupply();
     void UpdateRiversideSupply();
@@ -340,7 +344,7 @@ private:
     bool SaveRiversideProgress();
     static bool HasRiversideBeaconHistory(const TSet<FName>& Lit);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
-        const AActor* IgnoreFirst, const AActor* IgnoreSecond);
+        const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit = [] { return true; });
     friend class AAelorOpeningPawn;
     void UseMeadowTarget(AAelorOpeningLandmark& Target);
     AActor* MeadowObjective() const;
@@ -386,6 +390,8 @@ private:
     bool BindOutpost(ULevel& Level);
     void ClearOutpostRuntime(bool bClearSites);
     void PrimeOutpost();
+    static bool CanUseVillagePortal(const FOpeningState& Progress);
+    void UseVillagePortal();
     void BindRidge(ULevel& Level);
     void TickRidge();
     void ClearRidge(bool bClearSites);
@@ -412,6 +418,8 @@ private:
     TMap<FName, TWeakObjectPtr<AAelorOutpostLandmark>> OutpostDrops;
     TSharedPtr<FStreamableHandle> OutpostAssets;
     TWeakObjectPtr<AAelorOpeningLandmark> RidgeMarker;
+    bool bVillagePortalRestored = false;
+    TSharedPtr<FStreamableHandle> VillageGateAssets;
     TWeakObjectPtr<ATargetPoint> RidgeSite;
     TWeakObjectPtr<ATargetPoint> RidgePatrol;
     TWeakObjectPtr<AAelorMeadowGuard> RidgeGuard;
@@ -427,6 +435,7 @@ private:
     bool bOutpostActorsRestored = false;
     double NextOutpostAttempt = 0.;
     bool WriteMeadowCheckpoint();
+    static bool DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount);
     bool ReadMeadowCheckpoint(FOpeningState& Out, TSet<FName>& Defeated, TSet<FName>& Lit,
         TSet<FName>& Claimed, FName& Anchor) const;
     bool RestoreMeadow(const FOpeningState& Progress, const APlayerStart& Start,
@@ -499,9 +508,21 @@ private:
     FVector RiversideArenaCenter = FVector::ZeroVector;
     double RiversideHitRecoveryUntil = 0.;
     double RiversideSpawnAttemptAt = 0.;
+    double RiversideRescueAfter = 0.;
     bool bRiversideArenaReady = false;
     bool bRiversidePackChanged = false;
     bool bRiversideScene = false;
+    bool bRiversideRescueScene = false;
+    bool bRiversideOrenRescued = false;
+    bool bRiversideRescueLamp = false;
+    bool bRiversideRescueRevealed = false;
+    TWeakObjectPtr<AActor> RiversideCore;
+    TWeakObjectPtr<AActor> RiversideOren;
+    TWeakObjectPtr<AActor> RiversideBindings;
+    TWeakObjectPtr<UStaticMeshComponent> RiversideOrenChains;
+    TWeakObjectPtr<UNiagaraComponent> RiversideCoreEffect;
+    TSharedPtr<FStreamableHandle> RiversideRescueAssets;
+    void PresentOrenRescue(bool bAnimate);
     bool bRiversideBossRevealed = false;
     bool bRiversideRampageDefeated = false;
     bool bLookoutInspected = false;

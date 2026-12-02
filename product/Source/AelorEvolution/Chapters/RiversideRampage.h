@@ -10,6 +10,8 @@ class AAelorOpeningController;
 class UAIPerceptionComponent;
 class UBehaviorTree;
 class UDecalComponent;
+class UAudioComponent;
+class UPointLightComponent;
 
 UENUM()
 enum class ERampageDecision : uint8 { Hold, Fight, Investigate, Return };
@@ -60,8 +62,8 @@ public:
     void Tick(float DeltaSeconds) override;
     void EndPlay(EEndPlayReason::Type Reason) override;
     bool ReceiveStrike(APawn& Source, int32 Damage);
-    void BeginAttack(APawn& Target, double Distance);
-    void HoldForScene();
+    void HoldForScene(bool bPhaseTwo);
+    bool TryBeginAttack(APawn& Target);
     void ArmAfterScene();
     void CancelAttack();
     void MarkEngaged();
@@ -74,6 +76,8 @@ public:
     FText EncounterName() const;
 private:
     enum class EAttack : uint8 { None, Claw, Pounce, Rock, Rake, Quake };
+    void StopCombatMotion();
+    void PlayDefeat();
     void PlayPose(const TCHAR* Path, float Duration, bool bLoop = false);
     void ResolveAttack(APawn& Target, float DeltaSeconds);
     bool StepPounce(APawn& Target, float DeltaSeconds);
@@ -82,6 +86,8 @@ private:
     AAelorOpeningController* Opening() const;
 
     UPROPERTY() TObjectPtr<UDecalComponent> Warning;
+    UPROPERTY() TObjectPtr<UAudioComponent> SceneVoice;
+    UPROPERTY() TObjectPtr<UPointLightComponent> EnrageLight;
     UPROPERTY() TObjectPtr<UPrimitiveComponent> RockVisual;
     TWeakObjectPtr<APawn> AttackTarget;
     FName CurrentPose;

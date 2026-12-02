@@ -18,6 +18,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "BrainComponent.h"
 #include "Algo/Count.h"
@@ -35,6 +37,7 @@ constexpr int32 GuardXP = 55;
 constexpr int32 RidgeXP = 55;
 const FName RidgeId(TEXT("Village_WatchRidgeGuard"));
 constexpr int32 DropArrows = 3;
+constexpr TCHAR GateEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 constexpr TCHAR DropMesh[] = TEXT("/Game/Viking_Village_Pack/Meshes/SM_Box_1.SM_Box_1");
 
 template<class T>
@@ -385,9 +388,49 @@ void AAelorOpeningController::OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor
         *GuardActor.OutpostId.ToString(), State.OutpostDefeats.Num(), State.XP, bClear && bCheckpointWritten);
 }
 
+bool AAelorOpeningController::CanUseVillagePortal(const FOpeningState& Progress)
+{
+    if (Progress.Step != EOpeningStep::Checkpoint || !Progress.bBowChestClaimed ||
+        !Progress.bRidgeGuardDefeated || Progress.Inventory.Count(FAelorInventory::OldLamp) != 1 ||
+        Progress.Inventory.Count(FAelorInventory::PatrolSword) != 1 ||
+        Progress.Inventory.Count(FAelorInventory::PatrolBow) != 1) return false;
+    for (const FName Id : Required)
+        if (!Progress.OutpostDefeats.Contains(Id)) return false;
+    return true;
+}
+
+void AAelorOpeningController::UseVillagePortal()
+{
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth <= 0 ||
+        !CanUseVillagePortal(State) || Director()->IsPending()) return;
+    if (!bVillagePortalRestored)
+    {
+        bVillagePortalRestored = true;
+        const TWeakObjectPtr<AAelorOpeningLandmark> Gate = RidgeMarker;
+        VillageGateAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+            FSoftObjectPath(GateEffect), FStreamableDelegate::CreateWeakLambda(this, [this, Gate]
+            {
+                auto* Marker = Gate.Get();
+                auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(GateEffect);
+                if (!Marker || Marker != RidgeMarker.Get() || !bVillagePortalRestored || !System) return;
+                auto* Effect = NewObject<UNiagaraComponent>(Marker);
+                Effect->SetupAttachment(Marker->GetRootComponent());
+                Effect->SetAsset(System);
+                Effect->SetRelativeLocation(FVector(0, 0, 100));
+                Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
+                Effect->RegisterComponent();
+            }));
+        if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::BeaconChime))
+            UGameplayStatics::PlaySoundAtLocation(this, Sound, RidgeMarker->GetActorLocation());
+        SetFeedback(LOCTEXT("GateRestored", "The Old Lamp restored the Meadow Gate."), 4.f);
+        return;
+    }
+    if (!Director()->StreamToChapter(this, UChapterDirectorSubsystem::MeadowId)) ShowArrivalFailure();
+}
+
 AAelorOpeningLandmark* AAelorOpeningController::OutpostObjective() const
 {
-    if (State.bBowChestClaimed) return State.bRidgeGuardDefeated ? nullptr : RidgeMarker.Get();
+    if (State.bBowChestClaimed) return RidgeMarker.Get();
     if (State.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required)) return BowChest.Get();
     return OutpostMarker.Get();
 }
@@ -397,6 +440,9 @@ FText AAelorOpeningController::OutpostObjectiveText() const
     if (!BowChest.IsValid()) return LOCTEXT("RouteMissing", "The outpost route is not yet open");
     if (State.bBowChestClaimed)
     {
+        if (CanUseVillagePortal(State) && RidgeMarker.IsValid())
+            return bVillagePortalRestored ? LOCTEXT("ReachGate", "Enter the Meadow Gate")
+                : LOCTEXT("RestoreGate", "Restore the Meadow Gate with the Old Lamp");
         if (State.bRidgeGuardDefeated) return LOCTEXT("RidgeClear", "Watch Ridge secured");
         if (!RidgeMarker.IsValid()) return LOCTEXT("RidgeMissing", "Outpost clear");
         if (!State.Inventory.HasBowEquipped()) return LOCTEXT("EquipBow", "Equip the patrol bow in your pack");
@@ -426,6 +472,7 @@ AAelorOpeningLandmark* AAelorOpeningController::FindOutpostFocus() const
             if (Distance < Best) { Best = Distance; Nearest = Drop; }
         }
     if (Nearest) return Nearest;
+    if (auto* Gate = RidgeMarker.Get(); Gate && CanUseVillagePortal(State) && CanUse(*Gate)) return Gate;
     if (auto* First = Chest.Get(); !bCheckpointWritten && !VillageCombatUncommitted() && First && CanUse(*First))
         return First;
     return nullptr;
@@ -518,6 +565,13 @@ void AAelorOpeningController::BindRidge(ULevel& Level)
 {
     ClearRidge(true);
     RidgeMarker = UniqueTagged<AAelorOpeningLandmark>(Level, TEXT("Village_WatchRidgeRoute"));
+    if (auto* Gate = RidgeMarker.Get())
+    {
+        Gate->Interaction->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Gate->Interaction->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+        Gate->Interaction->SetGenerateOverlapEvents(true);
+        Gate->Interaction->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    }
     RidgeSite = UniqueTagged<ATargetPoint>(Level, RidgeId);
     RidgePatrol = UniqueTagged<ATargetPoint>(Level, TEXT("Village_WatchRidgePatrol"));
 }
@@ -540,6 +594,8 @@ void AAelorOpeningController::ClearRidge(bool bClearSites)
         RidgeSite.Reset();
         RidgePatrol.Reset();
         RidgeMarker.Reset();
+        bVillagePortalRestored = false;
+        VillageGateAssets.Reset();
     }
 }
 
