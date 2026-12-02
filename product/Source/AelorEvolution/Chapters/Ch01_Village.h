@@ -18,6 +18,8 @@ class UInputMappingContext;
 class USpringArmComponent;
 class UAelorOpeningMenu;
 class UAelorOpeningHUD;
+class UAelorSlopeRekindleOverlay;
+class ACameraActor;
 class UAelorInventoryPanel;
 class UChapterDirectorSubsystem;
 class APlayerStart;
@@ -241,7 +243,7 @@ public:
     void UseFocusedTarget();
 
     void BeginArrival(FName ChapterId, double RequestTime);
-    bool CanBeginArrival() const { return Mode == EMode::Title || Mode == EMode::Playing; }
+    bool CanBeginArrival() const { return Mode == EMode::Title || IsPlaying(); }
     FText LoadingText() const;
     bool NeedsSwordForVillageArrival() const
         { return bContinueRequested && ArrivalProgress.Inventory.HasSwordEquipped(); }
@@ -278,7 +280,7 @@ public:
     FText ObjectiveText() const;
     FText FocusText() const;
     FText FeedbackText() const { return Feedback; }
-    bool IsPlaying() const { return Mode == EMode::Playing; }
+    bool IsPlaying() const { return Mode == EMode::Playing && !bSlopeRekindling; }
     FSimpleMulticastDelegate OnStateChanged;
 
 private:
@@ -310,6 +312,17 @@ private:
     bool MeadowObjectiveIsCombat() const;
     void TickMeadow();
     bool SkipMeadowIntro();
+    bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
+    void TickSlopeRekindle(float DeltaTime);
+    void FinishSlopeRekindle(bool bRestoreControl);
+    TWeakObjectPtr<ACameraActor> SlopeCamera;
+    FVector SlopeCameraStart = FVector::ZeroVector;
+    FVector SlopeCameraEnd = FVector::ZeroVector;
+    FVector SlopeCameraAim = FVector::ZeroVector;
+    FVector SlopeCameraEndAim = FVector::ZeroVector;
+    float SlopeShotElapsed = 0.f;
+    bool bSlopeRekindling = false;
+    UPROPERTY() TObjectPtr<UAelorSlopeRekindleOverlay> SlopeOverlay;
     void LockOldMeadow();
     bool BindOutpost(ULevel& Level);
     void ClearOutpostRuntime(bool bClearSites);

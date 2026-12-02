@@ -24,6 +24,7 @@ inline constexpr TCHAR BorisMesh[] = TEXT("/Game/ParagonBoris/Characters/Heroes/
 inline constexpr TCHAR BorisIdle[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Idle.Idle");
 inline constexpr TCHAR BorisJog[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Jog_Fwd.Jog_Fwd");
 inline constexpr TCHAR BorisAttack[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Primary_A.Primary_A");
+inline constexpr TCHAR BorisChargeWindup[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Primary_B.Primary_B");
 inline constexpr TCHAR BorisDeath[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Death.Death");
 
 inline constexpr TCHAR BorisFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Boris_Skeleton_Absolute20261105.Hit_Boris_Skeleton_Absolute20261105");
@@ -58,7 +59,7 @@ inline constexpr const TCHAR* Meadow[] = {
     GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardDeath, GuardTell,
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,
-    BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisDeath, BorisFlinch, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
+    BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup, BorisDeath, BorisFlinch, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
 };
 
 template<class T>

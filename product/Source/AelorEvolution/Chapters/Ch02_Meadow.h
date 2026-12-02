@@ -4,6 +4,7 @@
 #include "AIController.h"
 #include "BehaviorTree/BTTaskNode.h"
 #include "Chapters/Ch01_Village.h"
+#include "EnvironmentQuery/EnvQueryGenerator.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
 #include "Perception/AIPerceptionTypes.h"
 #include "Ch02_Meadow.generated.h"
@@ -12,6 +13,7 @@ class UAIPerceptionComponent;
 class UAISenseConfig_Sight;
 class UAISenseConfig_Hearing;
 class UBehaviorTree;
+class UEnvQuery;
 struct FEnvQueryResult;
 class UAnimSequence;
 class UPointLightComponent;
@@ -63,6 +65,15 @@ private:
 };
 
 UCLASS()
+class UAelorMeadowPositionGenerator : public UEnvQueryGenerator
+{
+    GENERATED_BODY()
+public:
+    UAelorMeadowPositionGenerator();
+    virtual void GenerateItems(FEnvQueryInstance& Query) const override;
+};
+
+UCLASS()
 class AAelorMeadowGuardBrain : public AAIController
 {
     GENERATED_BODY()
@@ -77,6 +88,7 @@ private:
     UFUNCTION() void OnSensed(AActor* Actor, FAIStimulus Stimulus);
     void UpdateBlackboard();
     void RequestCombatPosition();
+    void CancelCombatPosition();
     void OnCombatPosition(TSharedPtr<FEnvQueryResult> Result);
     void MoveOnNav(const FVector& Destination, float Radius, float Speed);
     UPROPERTY() TObjectPtr<UAIPerceptionComponent> Senses;
@@ -90,7 +102,11 @@ private:
     double HeardUntil = 0.;
     double CampAlertUntil = 0.;
     double NextPositionQuery = 0.;
-    bool bCombatPositionPending = false;
+    UPROPERTY() TObjectPtr<UEnvQuery> ArcherPositionQuery;
+    int32 PositionQueryId = INDEX_NONE;
+    bool bQueryFromSight = false;
+    FVector QueryCenter;
+    TOptional<FVector> SearchPosition;
     TOptional<EMeadowGuardBranch> LastBranch;
     void NoteBranch(EMeadowGuardBranch Branch);
     bool bPatrolFar = false;
@@ -117,6 +133,7 @@ public:
     FName MeadowId = NAME_None;
     EMeadowTacticalRole Role = EMeadowTacticalRole::Sentry;
     float AttackReach() const;
+    float WindupReach() const;
     int32 CurrentHealth() const { return Health; }
     bool IsDefeated() const { return Health <= 0; }
     double CooldownUntil() const { return AttackAfter; }
@@ -132,6 +149,9 @@ protected:
     virtual void UpdateLocomotionPose(float Speed);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldShield;
     void HitWindow();
+    void StepCommittedAttack(float DeltaSeconds);
+    void FinishCommittedAttack(const TCHAR* Result);
+    bool ApplyAttackContact(APawn& Target, int32 Damage);
     void ReleaseAttackToken();
     void SetTelegraph(bool bVisible);
     void PlayClip(UAnimSequence* Clip, bool bLoop);
@@ -146,6 +166,7 @@ protected:
     UPROPERTY() TObjectPtr<UAnimSequence> Jog;
     UPROPERTY() TObjectPtr<UAnimSequence> Walk;
     UPROPERTY() TObjectPtr<UAnimSequence> Attack;
+    UPROPERTY() TObjectPtr<UAnimSequence> ChargeWindup;
     UPROPERTY() TObjectPtr<UAnimSequence> Flinch;
     UPROPERTY() TObjectPtr<UAnimSequence> Death;
     UPROPERTY() TObjectPtr<UAnimSequence> PlayingClip;
@@ -154,4 +175,7 @@ protected:
     FTimerHandle HitTimer;
     double AttackAfter = 0.;
     double RecoveryEnd = 0.;
+    double CommittedAttackEnd = 0.;
+    double CommittedDistance = 0.;
+    bool bCommittedWindup = false;
 };

@@ -2,6 +2,10 @@
 #include "Chapters/StoneBridgeCaptain.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Core/ChapterArrivalAssets.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "UI/AelorOpeningUI.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -402,6 +406,7 @@ AAelorMeadowGuard* AAelorOpeningController::SpawnMeadowEnemy(const AActor& Site,
 
 void AAelorOpeningController::LockOldMeadow()
 {
+    FinishSlopeRekindle(true);
     for (auto& Node : MeadowEncounters)
     {
         if (auto* Enemy = Node.Enemy.Get()) Enemy->Retire();
@@ -703,7 +708,8 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
             SetFeedback(LOCTEXT("Locked", "The beacon needs the Old Lamp and a clear road."), 3.f);
             return;
         }
-        if (!MeadowLit.Contains(Site.Beacon))
+        const bool bFirstLighting = !MeadowLit.Contains(Site.Beacon);
+        if (bFirstLighting)
         {
             MeadowLit.Add(Site.Beacon);
             State.XP += LampXP;
@@ -716,8 +722,96 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
             : MeadowLit.Num() == BeaconTotal ? LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar.")
             : LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f);
         UpdateFocus();
+        if (Index == 0 && bFirstLighting && bMeadowCheckpointWritten) StartSlopeRekindle(*Node.Lamp.Get());
         return;
     }
+}
+
+bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
+{
+    auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Hero || bSlopeRekindling) return false;
+    const FVector Flame = Beacon.GetActorLocation() + FVector(0, 0, 65);
+    const FVector HeroUpper = Hero->GetActorLocation() + FVector(0, 0, 45);
+    const FVector Axis = (Flame - HeroUpper).GetSafeNormal2D();
+    const FVector Side = FVector::CrossProduct(FVector::UpVector, Axis);
+    SlopeCameraAim = FMath::Lerp(HeroUpper, Flame, .54);
+    SlopeCameraEndAim = FMath::Lerp(HeroUpper, Flame, .74);
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(SlopeRekindleCamera), false, Hero);
+    Params.AddIgnoredActor(&Beacon);
+    const auto CameraBlocked = [&](const FVector& Start, const FVector& End)
+    {
+        return GetWorld()->SweepTestByChannel(Start, End, FQuat::Identity,
+            ECC_Camera, FCollisionShape::MakeSphere(14.f), Params);
+    };
+    bool bFrameClear = false;
+    for (const double Direction : {1., -1.})
+    {
+        SlopeCameraStart = SlopeCameraAim + Side * (Direction * 310.) - Axis * 65. + FVector(0, 0, 52);
+        SlopeCameraEnd = SlopeCameraEndAim + Side * (Direction * 225.) - Axis * 28. + FVector(0, 0, 35);
+        bFrameClear = !CameraBlocked(SlopeCameraAim, SlopeCameraStart) &&
+            !CameraBlocked(SlopeCameraEndAim, SlopeCameraEnd) && !CameraBlocked(SlopeCameraStart, SlopeCameraEnd);
+        if (bFrameClear) break;
+    }
+    if (!bFrameClear) return false;
+
+    FActorSpawnParameters Spawn;
+    Spawn.OverrideLevel = Beacon.GetLevel();
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Camera = GetWorld()->SpawnActor<ACameraActor>(SlopeCameraStart,
+        (SlopeCameraAim - SlopeCameraStart).Rotation(), Spawn);
+    if (!Camera) return false;
+    Camera->GetCameraComponent()->SetFieldOfView(49.f);
+    Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+    SlopeCamera = Camera;
+    SlopeShotElapsed = 0.f;
+    bSlopeRekindling = true;
+    Hero->CancelStrike();
+    Hero->CancelDraught();
+    Hero->CancelBow();
+    Hero->StopJumping();
+    Hero->ConsumeMovementInputVector();
+    Hero->GetCharacterMovement()->StopMovementImmediately();
+    FlushPressedKeys();
+    if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
+    SlopeOverlay = CreateWidget<UAelorSlopeRekindleOverlay>(this, UAelorSlopeRekindleOverlay::StaticClass());
+    if (SlopeOverlay) SlopeOverlay->AddToViewport(5);
+    SetViewTarget(Camera);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle started"));
+    return true;
+}
+
+void AAelorOpeningController::TickSlopeRekindle(float DeltaTime)
+{
+    constexpr float ShotDuration = 4.f;
+    auto* Camera = SlopeCamera.Get();
+    SlopeShotElapsed += DeltaTime;
+    if (!Camera || SlopeShotElapsed >= ShotDuration)
+    {
+        FinishSlopeRekindle(true);
+        return;
+    }
+    const float T = FMath::SmoothStep(0.f, ShotDuration, SlopeShotElapsed);
+    const FVector Position = FMath::Lerp(SlopeCameraStart, SlopeCameraEnd, T);
+    const FVector Aim = FMath::Lerp(SlopeCameraAim, SlopeCameraEndAim, T);
+    Camera->SetActorLocationAndRotation(Position, (Aim - Position).Rotation());
+}
+
+void AAelorOpeningController::FinishSlopeRekindle(bool bRestoreControl)
+{
+    if (!bSlopeRekindling) return;
+    bSlopeRekindling = false;
+    if (SlopeOverlay) SlopeOverlay->RemoveFromParent();
+    SlopeOverlay = nullptr;
+    if (bRestoreControl)
+    {
+        if (GetPawn()) SetViewTarget(GetPawn());
+        if (HUD && Mode == EMode::Playing) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
+        if (Mode == EMode::Playing) BindGameInput();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle handback elapsed=%.2f"), SlopeShotElapsed);
+    }
+    if (auto* Camera = SlopeCamera.Get()) Camera->Destroy();
+    SlopeCamera.Reset();
 }
 
 void AAelorOpeningController::UpdateMeadowPillar()
@@ -786,7 +880,7 @@ bool AAelorOpeningController::ReadMeadowCheckpoint(FOpeningState& Out, TSet<FNam
 
 void AAelorOpeningController::ReloadMeadowCheckpoint()
 {
-    if (!IsMeadow() || !IsPlaying() || Director()->IsPending() || !MeadowLevel.IsValid()) return;
+    if (!IsMeadow() || Mode != EMode::Playing || Director()->IsPending() || !MeadowLevel.IsValid()) return;
     FOpeningState Progress;
     TSet<FName> Defeated, Lit, Claimed;
     FName Anchor;
@@ -807,6 +901,7 @@ void AAelorOpeningController::ReloadMeadowCheckpoint()
         Claimed.Reset();
     }
     Progress.CurrentHealth = Progress.MaxHealth;
+    FinishSlopeRekindle(true);
     if (!RestoreMeadow(Progress, *Point, Defeated, Lit, Claimed)) return;
     bMeadowCheckpointWritten = bMeadowRunHasCheckpoint = bRead;
     SetFeedback(LOCTEXT("MeadowRestored", "Meadow checkpoint restored."), 4.f);

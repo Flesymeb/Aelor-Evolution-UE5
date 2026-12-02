@@ -85,6 +85,14 @@ private:
 
 
 UCLASS()
+class UAelorSlopeRekindleOverlay : public UUserWidget
+{
+    GENERATED_BODY()
+protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+};
+
+UCLASS()
 class UAelorRouteHealthWidget : public UUserWidget
 {
     GENERATED_BODY()

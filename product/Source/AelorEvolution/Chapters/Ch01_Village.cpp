@@ -331,6 +331,7 @@ void AAelorOpeningController::BeginPlay()
 
 void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    FinishSlopeRekindle(false);
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     if (HUD) HUD->RemoveFromParent();
     if (InventoryPanel) InventoryPanel->RemoveFromParent();
@@ -648,6 +649,7 @@ void AAelorOpeningController::TogglePause()
     }
     Mode = EMode::Paused;
     if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
+    if (SlopeOverlay) SlopeOverlay->SetVisibility(ESlateVisibility::Collapsed);
     OpenMenu();
 }
 void AAelorOpeningController::ResumeGame()
@@ -656,7 +658,8 @@ void AAelorOpeningController::ResumeGame()
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     SetPause(false);
     Mode = EMode::Playing;
-    if (HUD) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (HUD && !bSlopeRekindling) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (SlopeOverlay) SlopeOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
     BindGameInput();
 }
 
@@ -811,7 +814,12 @@ void AAelorOpeningController::NoteArrivalMoveInput()
 void AAelorOpeningController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
-    if (!IsPlaying()) return;
+    if (Mode != EMode::Playing) return;
+    if (bSlopeRekindling)
+    {
+        TickSlopeRekindle(DeltaTime);
+        return;
+    }
     if (bArrivalMoveRequested && GetPawn() &&
         FVector::DistSquared2D(ArrivalInputOrigin, GetPawn()->GetActorLocation()) >= 1.)
     {
@@ -839,6 +847,11 @@ void AAelorOpeningController::SetFeedback(FText Text, float Seconds)
 
 void AAelorOpeningController::UseFocusedTarget()
 {
+    if (bSlopeRekindling && Mode == EMode::Playing)
+    {
+        FinishSlopeRekindle(true);
+        return;
+    }
     auto* Target = Focus.Get();
     if (!IsPlaying()) return;
     if (IsMeadow() && SkipMeadowIntro()) return;

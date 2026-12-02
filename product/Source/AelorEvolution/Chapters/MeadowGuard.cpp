@@ -6,6 +6,8 @@
 #include "Core/AelorBowCombat.h"
 #include "EnvironmentQuery/EnvQuery.h"
 #include "EnvironmentQuery/EnvQueryManager.h"
+#include "EnvironmentQuery/EnvQueryOption.h"
+#include "EnvironmentQuery/Items/EnvQueryItemType_Point.h"
 #include "Engine/StaticMesh.h"
 #include "NavigationSystem.h"
 
@@ -70,6 +72,33 @@ bool ClearSight(const AActor& From, const AActor& To)
 }
 }
 
+UAelorMeadowPositionGenerator::UAelorMeadowPositionGenerator()
+{
+    ItemType = UEnvQueryItemType_Point::StaticClass();
+}
+
+void UAelorMeadowPositionGenerator::GenerateItems(FEnvQueryInstance& Query) const
+{
+    const auto* Guard = Cast<AAelorMeadowGuard>(Query.Owner.Get());
+    const auto* Brain = Guard ? Cast<AAIController>(Guard->GetController()) : nullptr;
+    const auto* BB = Brain ? Brain->GetBlackboardComponent() : nullptr;
+    auto* Nav = Guard ? FNavigationSystem::GetCurrent<UNavigationSystemV1>(Guard->GetWorld()) : nullptr;
+    if (!BB || !Nav) return;
+    const FVector Center = BB->GetValueAsVector(LastKey);
+    if (!FAISystem::IsValidLocation(Center)) return;
+    // A standoff ring around the sensed or last known position, sampled on the NavMesh.
+    for (const float Radius : {700.f, 900.f, 1100.f})
+    {
+        for (int32 Sector = 0; Sector < 12; ++Sector)
+        {
+            const FVector Direction = FRotator(0, Sector * 30.f, 0).Vector();
+            FNavLocation Point;
+            if (Nav->ProjectPointToNavigation(Center + Direction * Radius, Point, FVector(55, 55, 250)))
+                Query.AddItemData<UEnvQueryItemType_Point>(Point);
+        }
+    }
+}
+
 void UAelorMeadowGuardTask::SetBranch(EMeadowGuardBranch Branch)
 {
     Action = Branch;
@@ -119,6 +148,10 @@ void AAelorMeadowGuardBrain::OnPossess(APawn* InPawn)
         Sight->SightRadius = 1500.f;
         Sight->LoseSightRadius = 1710.f;
         Senses->ConfigureSense(*Sight);
+        ArcherPositionQuery = NewObject<UEnvQuery>(this, TEXT("SlopeArcherStandoff"));
+        auto* Option = NewObject<UEnvQueryOption>(ArcherPositionQuery);
+        Option->Generator = NewObject<UAelorMeadowPositionGenerator>(ArcherPositionQuery);
+        ArcherPositionQuery->GetOptionsMutable().Add(Option);
     }
     const auto* Boss = Cast<AAelorStoneBridgeCaptain>(Guard);
     const bool bGuardian = Boss && Boss->IsGuardian();
@@ -170,6 +203,7 @@ void AAelorMeadowGuardBrain::OnUnPossess()
 
 void AAelorMeadowGuardBrain::StopGuard()
 {
+    CancelCombatPosition();
     if (auto* Guard = Cast<AAelorMeadowGuard>(GetPawn())) Guard->LoseAttackTarget();
     GetWorldTimerManager().ClearTimer(SenseTimer);
     StopMovement();
@@ -226,6 +260,11 @@ void AAelorMeadowGuardBrain::UpdateBlackboard()
     BB->SetValueAsBool(HeardKey, Now < HeardUntil);
     BB->SetValueAsFloat(CooldownKey, FMath::Max(0., G->CooldownUntil() - Now));
     BB->SetValueAsInt(StaggerKey, G->StaggerCount());
+    if (bPreviouslyVisible != bVisible)
+    {
+        CancelCombatPosition();
+        StopMovement();
+    }
     if (bVisible)
     {
         BB->SetValueAsObject(TargetKey, Target);
@@ -253,56 +292,92 @@ void AAelorMeadowGuardBrain::MoveOnNav(const FVector& Destination, float Radius,
     }
 }
 
+void AAelorMeadowGuardBrain::CancelCombatPosition()
+{
+    const int32 Previous = PositionQueryId;
+    PositionQueryId = INDEX_NONE;
+    SearchPosition.Reset();
+    if (Previous != INDEX_NONE)
+        if (auto* Manager = UEnvQueryManager::GetCurrent(GetWorld())) Manager->AbortQuery(Previous);
+}
+
 void AAelorMeadowGuardBrain::RequestCombatPosition()
 {
     auto* Guard = Cast<AAelorMeadowGuard>(GetPawn());
-    const auto* Query = AelorArrivalAssets::FindLoaded<UEnvQuery>(AelorArrivalAssets::FlankQuery);
-    const double Now = GetWorld()->GetTimeSeconds();
     const auto* BB = GetBlackboardComponent();
-    if (!Guard || !BB || !BB->GetValueAsBool(SightKey) || bCombatPositionPending || Now < NextPositionQuery) return;
-    NextPositionQuery = Now + .55;
-    if (!Query) return;
-    FEnvQueryRequest Request(Query, Guard);
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!Guard || !BB || PositionQueryId != INDEX_NONE || Now < NextPositionQuery) return;
     const bool bArcher = Guard->Role == EMeadowTacticalRole::Archer;
-    Request.SetFloatParam(TEXT("Min Flank Distance"), bArcher ? 680.f : 300.f);
-    Request.SetFloatParam(TEXT("Max Flank Distance"), bArcher ? 1160.f : 500.f);
-    bCombatPositionPending = Request.Execute(EEnvQueryRunMode::AllMatching, this,
-        &AAelorMeadowGuardBrain::OnCombatPosition) != INDEX_NONE;
+    bQueryFromSight = BB->GetValueAsBool(SightKey);
+    QueryCenter = BB->GetValueAsVector(LastKey);
+    if ((!bArcher && !bQueryFromSight) || !FAISystem::IsValidLocation(QueryCenter)) return;
+    const UEnvQuery* Query = bArcher ? ArcherPositionQuery.Get()
+        : AelorArrivalAssets::FindLoaded<UEnvQuery>(AelorArrivalAssets::FlankQuery);
+    if (!Query) return;
+    NextPositionQuery = Now + .65;
+    FEnvQueryRequest Request(Query, Guard);
+    if (!bArcher)
+    {
+        Request.SetFloatParam(TEXT("Min Flank Distance"), 300.f);
+        Request.SetFloatParam(TEXT("Max Flank Distance"), 500.f);
+    }
+    PositionQueryId = Request.Execute(EEnvQueryRunMode::AllMatching, this, &AAelorMeadowGuardBrain::OnCombatPosition);
 }
 
 void AAelorMeadowGuardBrain::OnCombatPosition(TSharedPtr<FEnvQueryResult> Result)
 {
-    bCombatPositionPending = false;
+    if (!Result || Result->QueryID != PositionQueryId) return;
+    PositionQueryId = INDEX_NONE;
     const auto* Guard = Cast<AAelorMeadowGuard>(GetPawn());
     const auto* PC = LocalController(*this);
-    const APawn* Target = PC ? PC->GetPawn<APawn>() : nullptr;
-    if (!Result || !Result->IsSuccessful() || !Guard || !Target || !PC->IsRouteGuardActive(*Guard) ||
-        Guard->IsRecovering() || !GetBlackboardComponent()->GetValueAsBool(SightKey) || !ClearSight(*Guard, *Target)) return;
+    const auto* BB = GetBlackboardComponent();
+    if (!Result->IsSuccessful() || !Guard || !PC || !BB || !PC->IsRouteGuardActive(*Guard) ||
+        Guard->IsRecovering() || BB->GetValueAsBool(SightKey) != bQueryFromSight ||
+        (!bQueryFromSight && GetWorld()->GetTimeSeconds() >= SearchUntil)) return;
+    const auto* Target = Cast<APawn>(BB->GetValueAsObject(TargetKey));
+    if (bQueryFromSight && (!Target || !ClearSight(*Guard, *Target))) return;
     const bool bArcher = Guard->Role == EMeadowTacticalRole::Archer;
     if (!bArcher && PC->MeadowAttackBudgetAvailable()) return;
-    const FVector TargetLocation = Target->GetActorLocation();
-    const FVector Side = (Guard->GetActorLocation() - TargetLocation).GetSafeNormal2D();
-    double BestScore = -TNumericLimits<double>::Max();
-    FVector Best = FVector::ZeroVector;
+    const FVector Center = bQueryFromSight ? Target->GetActorLocation() : BB->GetValueAsVector(LastKey);
+    if (FVector::DistSquared2D(Center, QueryCenter) > FMath::Square(150.)) return;
+    const FVector Position = Guard->GetActorLocation();
+    const FVector Side = (Position - Center).GetSafeNormal2D();
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    const auto* NavData = Nav ? Nav->GetNavDataForProps(Guard->GetNavAgentPropertiesRef(), Position) : nullptr;
+    if (!NavData) return;
+
+    TArray<TPair<double, FVector>> Candidates;
     for (int32 Index = 0; Index < Result->Items.Num(); ++Index)
     {
         const FVector Candidate = Result->GetItemAsLocation(Index);
-        const double Range = FVector::Dist2D(Candidate, TargetLocation);
-        if (Range < (bArcher ? 610.f : 300.f) || Range > (bArcher ? 1260.f : 500.f) ||
+        const double Range = FVector::Dist2D(Candidate, Center);
+        if (Range < (bArcher ? 610.f : 300.f) || Range > (bArcher ? 1240.f : 500.f) ||
             FVector::DistSquared2D(Candidate, Home) > FMath::Square(LeashFor(*Guard))) continue;
         if (bArcher)
         {
             FHitResult Contact;
-            FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(MeadowArcherPosition), false, Guard);
+            FCollisionQueryParams Params(SCENE_QUERY_STAT(MeadowArcherPosition), false, Guard);
             if (GetWorld()->LineTraceSingleByChannel(Contact, Candidate + FVector(0, 0, 137),
-                TargetLocation, ECC_Visibility, QueryParams) && Contact.GetActor() != Target) continue;
+                Center + FVector(0, 0, 28), ECC_Visibility, Params) && Contact.GetActor() != Target) continue;
         }
-        const double Angle = FVector::DotProduct(Side, (Candidate - TargetLocation).GetSafeNormal2D());
-        const double Score = Result->GetItemScore(Index) - FMath::Abs(Angle - .65) -
-            FVector::Dist2D(Candidate, Guard->GetActorLocation()) / 1700.;
-        if (Score > BestScore) { BestScore = Score; Best = Candidate; }
+        const double Angle = FVector::DotProduct(Side, (Candidate - Center).GetSafeNormal2D());
+        const double Score = Result->GetItemScore(Index) - FMath::Abs(Angle - .55) -
+            FVector::Dist2D(Candidate, Position) / 1700.;
+        Candidates.Emplace(Score, Candidate);
     }
-    if (BestScore > -TNumericLimits<double>::Max()) MoveOnNav(Best, 55.f, bArcher ? 365.f : 285.f);
+    Candidates.Sort([](const auto& A, const auto& B) { return A.Key > B.Key; });
+    for (const auto& Candidate : Candidates)
+    {
+        FPathFindingQuery Path(Guard, *NavData, Guard->GetNavAgentLocation(), Candidate.Value);
+        Path.SetAllowPartialPaths(false);
+        if (!Nav->TestPathSync(Path)) continue;
+        if (!bQueryFromSight) SearchPosition = Candidate.Value;
+        MoveOnNav(Candidate.Value, 40.f, bArcher ? 365.f : 285.f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow EQS id=%s mode=%s radius_cm=%.0f position=%s"),
+            *Guard->MeadowId.ToString(), bArcher ? (bQueryFromSight ? TEXT("standoff") : TEXT("last-known")) : TEXT("flank"),
+            FVector::Dist2D(Center, Candidate.Value), *Candidate.Value.ToCompactString());
+        break;
+    }
 }
 
 void AAelorMeadowGuardBrain::NoteBranch(EMeadowGuardBranch Branch)
@@ -333,12 +408,19 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
     auto* G = Cast<AAelorMeadowGuard>(GetPawn());
     auto* BB = GetBlackboardComponent();
     auto* PC = LocalController(*this);
-    if (!G || !BB || !PC || !PC->IsRouteGuardActive(*G)) { StopMovement(); return Action == EMeadowGuardBranch::Recover; }
+    if (!G || !BB || !PC || !PC->IsRouteGuardActive(*G))
+    {
+        CancelCombatPosition();
+        if (G) G->LoseAttackTarget();
+        StopMovement();
+        return Action == EMeadowGuardBranch::Recover;
+    }
     const FVector Position = G->GetActorLocation();
     switch (Action)
     {
         case EMeadowGuardBranch::Recover:
             if (!G->IsRecovering()) return false;
+            CancelCombatPosition();
             StopMovement();
             NoteBranch(Action);
             return true;
@@ -359,6 +441,7 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
                     const double Range = FVector::Dist2D(Position, Target->GetActorLocation());
                     if (Range >= 600.f && Range <= G->AttackReach())
                     {
+                        CancelCombatPosition();
                         StopMovement();
                         G->TryWindup(*Target);
                     }
@@ -368,12 +451,13 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
                 {
                     RequestCombatPosition();
                 }
-                else if (FVector::DistSquared2D(Position, Target->GetActorLocation()) <= FMath::Square(G->AttackReach() - 12.f))
+                else if (FVector::DistSquared2D(Position, Target->GetActorLocation()) <= FMath::Square(G->WindupReach() - 12.f))
                 {
+                    CancelCombatPosition();
                     StopMovement();
                     G->TryWindup(*Target);
                 }
-                else MoveOnNav(Target->GetActorLocation(), G->AttackReach() - 30.f,
+                else MoveOnNav(Target->GetActorLocation(), G->WindupReach() - 30.f,
                     G->Role == EMeadowTacticalRole::Hound ? 510.f : G->Role == EMeadowTacticalRole::Shield ? 330.f : 420.f);
                 return true;
             }
@@ -383,6 +467,12 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
             if (const FVector Last = BB->GetValueAsVector(LastKey); FAISystem::IsValidLocation(Last))
             {
                 NoteBranch(Action);
+                if (G->Role == EMeadowTacticalRole::Archer)
+                {
+                    if (SearchPosition.IsSet()) MoveOnNav(SearchPosition.GetValue(), 40.f, 365.f);
+                    RequestCombatPosition();
+                    return true;
+                }
                 if (FVector::DistSquared2D(Position, Last) > FMath::Square(88.f))
                     MoveOnNav(Last, 72.f, 245.f);
                 else
@@ -396,6 +486,7 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
             return false;
         case EMeadowGuardBranch::Patrol:
         {
+            CancelCombatPosition();
             NoteBranch(Action);
             if (G->IsBridgeCaptain())
             {
@@ -490,6 +581,7 @@ void AAelorMeadowGuard::BeginPlay()
         Idle = FindLoaded<UAnimSequence>(BorisIdle);
         Jog = FindLoaded<UAnimSequence>(BorisJog);
         Attack = FindLoaded<UAnimSequence>(BorisAttack);
+        ChargeWindup = FindLoaded<UAnimSequence>(BorisChargeWindup);
         Flinch = FindLoaded<UAnimSequence>(BorisFlinch);
         Death = FindLoaded<UAnimSequence>(BorisDeath);
         SetStartingHealth(136);
@@ -510,6 +602,7 @@ void AAelorMeadowGuard::Tick(float Delta)
 {
     Super::Tick(Delta);
     if (!IsBridgeCaptain()) UpdateHealthWidget();
+    if (CommittedAttackEnd > 0.) StepCommittedAttack(Delta);
     if (bRetired || IsDefeated() || IsRecovering()) return;
     UpdateLocomotionPose(GetVelocity().Size2D());
 }
@@ -589,6 +682,13 @@ float AAelorMeadowGuard::AttackReach() const
     return HitReach;
 }
 
+float AAelorMeadowGuard::WindupReach() const
+{
+    if (Role == EMeadowTacticalRole::Hound && Attack) return 360.f;
+    if (Role == EMeadowTacticalRole::Shield && ChargeWindup && Jog) return 475.f;
+    return AttackReach();
+}
+
 bool AAelorMeadowGuard::BlocksStrikeFrom(const FVector& Origin) const
 {
     return Role == EMeadowTacticalRole::Shield && HeldShield && !IsRecovering() &&
@@ -603,7 +703,9 @@ void AAelorMeadowGuard::ReleaseAttackToken()
 void AAelorMeadowGuard::LoseAttackTarget()
 {
     ReleaseAttackToken();
-    if (!GetWorldTimerManager().IsTimerActive(HitTimer)) return;
+    if (CommittedAttackEnd > 0.) FinishCommittedAttack(TEXT("target lost"));
+    if (!AttackTarget.IsValid() && !GetWorldTimerManager().IsTimerActive(HitTimer)) return;
+    bCommittedWindup = false;
     GetWorldTimerManager().ClearTimer(HitTimer);
     AttackTarget.Reset();
     SetTelegraph(false);
@@ -618,7 +720,10 @@ void AAelorMeadowGuard::EndPlay(const EEndPlayReason::Type Reason)
 bool AAelorMeadowGuard::TryWindup(APawn& Target)
 {
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now < AttackAfter || IsRecovering()) return false;
+    if (Now < AttackAfter || IsRecovering() || !ClearSight(*this, Target)) return false;
+    const double Distance = FVector::Dist2D(Target.GetActorLocation(), GetActorLocation());
+    bCommittedWindup = (Role == EMeadowTacticalRole::Hound && Attack) ||
+        (Role == EMeadowTacticalRole::Shield && ChargeWindup && Jog && Distance > AttackReach() - 8.f);
     const bool bArcher = Role == EMeadowTacticalRole::Archer;
     if (!bArcher && !IsOutpostGuard())
     {
@@ -632,8 +737,9 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
     }
     SetActorRotation(FRotator(0, (Target.GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0));
     GetCharacterMovement()->StopMovementImmediately();
-    const float Windup = bArcher ? .72f : .56f;
-    const float Duration = bArcher ? 1.42f : 1.18f;
+    const bool bHound = Role == EMeadowTacticalRole::Hound;
+    const float Windup = bCommittedWindup ? (bHound ? .39f : .67f) : bArcher ? .72f : .56f;
+    const float Duration = bCommittedWindup ? Windup + .56f : bArcher ? 1.42f : 1.18f;
     AttackAfter = Now + (bArcher ? 2.35 : 1.75);
     RecoveryEnd = Now + Duration;
     AttackTarget = &Target;
@@ -641,8 +747,9 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
         IsOutpostGuard() ? *OutpostId.ToString() : *MeadowId.ToString(),
         FVector::Dist2D(Target.GetActorLocation(), GetActorLocation()), Windup, Duration);
     PlayingClip = nullptr;
-    PlayClip(Attack, false);
-    if (Attack) GetMesh()->SetPlayRate(Attack->GetPlayLength() / Duration);
+    UAnimSequence* WindupClip = bCommittedWindup && !bHound ? ChargeWindup.Get() : Attack.Get();
+    PlayClip(WindupClip, false);
+    if (WindupClip) GetMesh()->SetPlayRate(WindupClip->GetPlayLength() / Duration);
     SetTelegraph(true);
     if (TellSfx)
         UGameplayStatics::PlaySoundAtLocation(this, TellSfx, GetActorLocation(), .7f);
@@ -655,9 +762,30 @@ void AAelorMeadowGuard::HitWindow()
     SetTelegraph(false);
     auto* Target = AttackTarget.Get();
     auto* PC = LocalController(*this);
+    if (!IsValid(Target) || !PC || !PC->IsRouteGuardActive(*this) || PC->GetPawn() != Target)
+    {
+        LoseAttackTarget();
+        return;
+    }
+    if (bCommittedWindup)
+    {
+        bCommittedWindup = false;
+        if (!ClearSight(*this, *Target))
+        {
+            FinishCommittedAttack(TEXT("cover"));
+            return;
+        }
+        CommittedAttackEnd = GetWorld()->GetTimeSeconds() + .54;
+        CommittedDistance = Role == EMeadowTacticalRole::Hound ? 340. : 440.;
+        if (Role == EMeadowTacticalRole::Shield)
+        {
+            PlayClip(Jog, true);
+            GetMesh()->SetPlayRate(1.25f);
+        }
+        return;
+    }
     AttackTarget.Reset();
     ReleaseAttackToken();
-    if (!IsValid(Target) || !PC || !PC->IsRouteGuardActive(*this) || PC->GetPawn() != Target) return;
     const FVector Offset = Target->GetActorLocation() - GetActorLocation();
     const TCHAR* Miss = Offset.SizeSquared2D() > FMath::Square(AttackReach()) || FMath::Abs(Offset.Z) > (Role == EMeadowTacticalRole::Archer ? 280.f : 92.f)
         ? TEXT("reach") : FVector::DotProduct(Offset.GetSafeNormal2D(), GetActorForwardVector()) < .55f
@@ -685,12 +813,70 @@ void AAelorMeadowGuard::HitWindow()
         if (Arrow) Arrow->LaunchEnemy(*this, *ProjectileMesh, (Target->GetActorLocation() - Origin).GetSafeNormal() * 2350.f, 12);
         return;
     }
-    if (PC->TakeRouteGuardHit(*this, IsOutpostGuard() ? 16 : 14))
-        if (auto* Hero = Cast<AAelorOpeningPawn>(Target))
-        {
-            if (!IsOutpostGuard() && PC->GetOpeningState().CurrentHealth > 0) Hero->ReactToMeadowHit(GetActorLocation());
-            Hero->PlayContact(Target->GetActorLocation(), false);
-        }
+    ApplyAttackContact(*Target, IsOutpostGuard() ? 16 : 14);
+}
+
+bool AAelorMeadowGuard::ApplyAttackContact(APawn& Target, int32 Damage)
+{
+    auto* Hero = Cast<AAelorOpeningPawn>(&Target);
+    auto* PC = Hero ? Cast<AAelorOpeningController>(Hero->GetController()) : nullptr;
+    if (!PC || !PC->TakeRouteGuardHit(*this, Damage)) return false;
+    if (!IsOutpostGuard() && PC->GetOpeningState().CurrentHealth > 0) Hero->ReactToMeadowHit(GetActorLocation());
+    Hero->PlayContact(Target.GetActorLocation(), false);
+    return true;
+}
+
+void AAelorMeadowGuard::StepCommittedAttack(float DeltaSeconds)
+{
+    APawn* Target = AttackTarget.Get();
+    const auto* PC = LocalController(*this);
+    if (!Target || !PC || PC->GetPawn() != Target || !PC->IsRouteGuardActive(*this))
+    {
+        FinishCommittedAttack(TEXT("inactive"));
+        return;
+    }
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now >= CommittedAttackEnd || CommittedDistance <= 1.)
+    {
+        FinishCommittedAttack(TEXT("miss"));
+        return;
+    }
+    const bool bHound = Role == EMeadowTacticalRole::Hound;
+    const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
+    const double Step = FMath::Min(CommittedDistance, (bHound ? 695. : 845.) * DeltaSeconds);
+    const FVector Feet = GetActorLocation() - FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
+    const FVector Ahead = Feet + Forward * (Step + GetCapsuleComponent()->GetScaledCapsuleRadius());
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(SlopeCommittedFloor), false, this);
+    Params.AddIgnoredActor(Target);
+    FHitResult Floor;
+    if (!GetWorld()->LineTraceSingleByChannel(Floor, Ahead + FVector(0, 0, 48),
+        Ahead - FVector(0, 0, 60), ECC_Visibility, Params) || Floor.ImpactNormal.Z < .68)
+    {
+        FinishCommittedAttack(TEXT("terrain"));
+        return;
+    }
+    FHitResult Contact;
+    const FVector Before = GetActorLocation();
+    AddActorWorldOffset(Forward * Step, true, &Contact);
+    CommittedDistance -= FVector::Dist2D(Before, GetActorLocation());
+    if (Contact.bBlockingHit)
+    {
+        const bool bHit = Contact.GetActor() == Target && !Contact.bStartPenetrating &&
+            ApplyAttackContact(*Target, bHound ? 16 : 21);
+        FinishCommittedAttack(bHit ? TEXT("contact") : TEXT("blocked"));
+    }
+}
+
+void AAelorMeadowGuard::FinishCommittedAttack(const TCHAR* Result)
+{
+    CommittedAttackEnd = 0.;
+    AttackTarget.Reset();
+    ReleaseAttackToken();
+    RecoveryEnd = GetWorld()->GetTimeSeconds() + (Role == EMeadowTacticalRole::Hound ? .70 : 1.);
+    AttackAfter = RecoveryEnd + .40;
+    if (Role == EMeadowTacticalRole::Shield) PlayClip(Idle, true);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: %s %s result=%s"), *MeadowId.ToString(),
+        Role == EMeadowTacticalRole::Hound ? TEXT("pounce") : TEXT("shield charge"), Result);
 }
 
 bool AAelorMeadowGuard::ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage)
@@ -708,10 +894,7 @@ bool AAelorMeadowGuard::ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Dam
     UE_LOG(LogTemp, Display, TEXT("Aelor: %s contact health=%d"),
         IsOutpostGuard() ? *OutpostId.ToString() : IsBridgeCaptain() ? TEXT("Stone Bridge Captain") : TEXT("slope sentry"), Health);
     if (!IsDefeated() && !bStagger) return true;
-    ReleaseAttackToken();
-    GetWorldTimerManager().ClearTimer(HitTimer);
-    AttackTarget.Reset();
-    SetTelegraph(false);
+    LoseAttackTarget();
     if (auto* Brain = Cast<AAelorMeadowGuardBrain>(GetController())) Brain->StopMovement();
     GetCharacterMovement()->StopMovementImmediately();
     PlayingClip = nullptr;
@@ -735,8 +918,7 @@ bool AAelorMeadowGuard::ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Dam
 void AAelorMeadowGuard::Retire()
 {
     bRetired = true;
-    ReleaseAttackToken();
-    GetWorldTimerManager().ClearTimer(HitTimer);
+    LoseAttackTarget();
     if (auto* Brain = Cast<AAelorMeadowGuardBrain>(GetController())) { Brain->StopGuard(); Brain->Destroy(); }
     Destroy();
 }

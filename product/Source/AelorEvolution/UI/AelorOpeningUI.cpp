@@ -440,6 +440,20 @@ void UAelorOpeningHUD::RefreshBoss(float Delta)
         BossTrail->SetPercent(FMath::FInterpTo(BossTrail->GetPercent(), Fraction, Delta, 7.f));
 }
 
+TSharedRef<SWidget> UAelorSlopeRekindleOverlay::RebuildWidget()
+{
+    if (WidgetTree && !WidgetTree->RootWidget)
+    {
+        auto* Panel = WidgetTree->ConstructWidget<UCanvasPanel>();
+        WidgetTree->RootWidget = Panel;
+        Panel->SetVisibility(ESlateVisibility::HitTestInvisible);
+        auto* Controls = AelorTheme::Text(*WidgetTree, LOCTEXT("SlopeRekindleControls", "P  Pause    ·    E  Skip"),
+            20, AelorTheme::Ivory, false);
+        AelorTheme::At(*Panel, *Controls, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -42));
+    }
+    return Super::RebuildWidget();
+}
+
 TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()
 {
     if (!WidgetTree->RootWidget)
