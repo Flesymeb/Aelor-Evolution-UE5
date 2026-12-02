@@ -22,6 +22,31 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 12</summary>
+
+### Planner
+
+Cycle 12 plans a playable four-role Slope Camp squad with shared alerts, attack tokens and a beacon that unlocks after real defeats. The plan also targets the Captain’s shield, readable enemy health bars and Aelor’s recovery after a hit, with a bounded Meadow streaming retest.
+
+
+[Full record](.hoh/receipts/loop-0012/planner-994716f78b80.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
+  - Independent Tester reports in cycles 2 and 11 identified dark Meadow views after successful export. The live and baseline harness already flags uniform images and mostly near-white images. Baseline replay still returns pass for both Meadow sets despite three views in each having over 96% of pixels at RGB 32 or below in every channel. The reproducible gap is in local image reporting. The staged change adds a conservative near-black warning and retains the existing capture, transport, ownership and Tester review paths.
+
+</details>
+
+<details>
 <summary>Round 11</summary>
 
 ### Planner
