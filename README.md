@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 18</summary>
+
+### Planner
+
+Cycle 18 prioritizes restoring playable Unreal, then connecting the earned Village portal and Meadow Continue to Riverside. The proposed increment ends with a real Rampage victory and saved CG09 rescue. Cycle 17 compiled, but independent gameplay and the three pending Meadow repairs remain unverified.
+
+
+[Full record](.hoh/receipts/loop-0018/planner-51495d3822ba.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 17</summary>
 
 ### Planner
