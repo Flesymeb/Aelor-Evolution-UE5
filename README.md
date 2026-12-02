@@ -42,7 +42,10 @@ Bridge-to-Ruins play reached 3/3 and 550 XP in developer PIE. The Old Lamp revea
 
 ### Tester
 
-No summary has been published.
+Cycle 15 QA is partial. All five UE 5.8.4 Editor modules verified against saved source. A fresh Windows CookList confirmed Riverside inclusion, and the closure is submitted. Six Final Ruins findings cover XP, navigation, the ambush camera, checkpoint failure feedback and enemy labels. The shared Editor bridge was unresponsive, and isolated Meadow entry did not reach gameplay within the test window. Runtime repairs remain pending.
+
+
+[Full record](.hoh/receipts/loop-0015/tester-92eb818f9ddd.json)
 
 ### Meta
 
