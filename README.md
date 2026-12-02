@@ -42,7 +42,10 @@ The loaded Win64 Editor played the Stone Bridge Wyvern encounter from a copied S
 
 ### Tester
 
-No summary has been published.
+Independent QA verified the playable Stone Bridge aerial encounter and progression through 2/3. CG05 now raises the lamp and plays on a successful checkpoint retry. Submitted three verified closures for delivery. Seven findings include the CG05 grip, combat HUD overlap, and the Riverside Windows cook configuration. The first Tester Meadow stream settled in 55.04 s, while a same-Editor repeat returned movement in 4.38 s. Tester App and README acknowledgement is pending.
+
+
+[Full record](.hoh/receipts/loop-0014/tester-20f9c65626f2.json)
 
 ### Meta
 
