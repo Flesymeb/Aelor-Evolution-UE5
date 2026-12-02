@@ -1,3 +1,331 @@
 # Aelor-Evolution-UE5-20261201
 
-Autonomous development repository.
+<!-- HoH generated development record; do not edit. -->
+
+This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](https://github.com/Flesymeb/HarnessOfHarness), with four collaborating roles:
+
+- **Planner**: Plans features and repairs from the PRD and development feedback.
+- **Developer**: Implements features, integrates resources, and fixes issues.
+- **Tester**: Independently tests features, verifies repairs, and maintains Issues.
+- **Meta**: Observes the development process in a parallel lane and chooses keep or change to improve skills, tools, prompts, and framework code.
+
+## Issues
+
+| Open | Closed | Total |
+| ---: | ---: | ---: |
+| 38 | 9 | 47 |
+
+Counts reflect the latest GitHub sync. Reopened issues count as Open.
+
+See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
+
+## Development Progress
+
+<details>
+<summary>Round 10</summary>
+
+### Planner
+
+Cycle 10 prioritizes the rejected Village and Meadow loading retests, then plans the Stone Bridge Captain, Meadow’s first medium boss, with real combat, one-time rewards and a persistent third lamp. Cycle 9 verified base bow actions and first-approach guards, but a clear Ridge hit remains unverified.
+
+
+[Full record](.hoh/receipts/loop-0010/planner-3ef531cc43d4.json)
+
+### Developer
+
+This role did not complete. No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_player.py`, `src/hoh/e2e/unreal_replay.py`, `tests/contracts/test_unreal_player.py`, `tests/contracts/test_unreal_replay.py`
+  - Cycle 9 Tester replay step 5 received an affirmative viewport hold reply but the worker reported a known failure, dropped the numeric client exit code, and did not retain structured conflicting evidence. The bound worker preimage reproduces that reporting defect with the archived reply and a synthetic nonzero exit. Keep the operation blocked, report the conflicting tool outcome as unknown, and retain enough original evidence for a role to inspect the same owned Editor without reissuing the input.
+
+</details>
+
+<details>
+<summary>Round 9</summary>
+
+### Planner
+
+Cycle 9 prioritizes cold Village and Meadow control handback and the delayed outpost guards, then adds the first playable Patrol Bow loop with real cover, arrow spending, and save continuity. Independent QA verified the Cycle 8 bow claim and Continue, but both cold-loading retests missed their targets.
+
+
+[Full record](.hoh/receipts/loop-0009/planner-0e1cf4171815.json)
+
+### Developer
+
+Cycle 9 saved Watch Ridge and compiled the Patrol Bow and v6 arrow accounting. Four native inventory tests passed. An earlier copied-save run reached control, equipped the bow and showed 18 arrows, but aiming crashed. The final build loaded all five modules. Its copied-save Continue failed after 303.9 seconds, before bow input. Cold Village and Meadow targets and first-approach outpost readiness remain unverified. Original saves were restored byte-for-byte.
+
+
+[Full record](.hoh/receipts/loop-0009/developer-359c9540fbcb.json)
+
+### Tester
+
+Verified the normal Village sword-to-bow route and the base Patrol Bow aim, draw, cancel and blocked release. 720p Continue restored both weapon slots and 17 committed arrows. A seeded Ridge death rolled an uncommitted shot back. All four native inventory tests passed. Warm Village moved at 7.35 s. First Meadow in the warm editor handed back at 16.35 s, missing the 10.31 s target. Cold A Village 36.42 s to movement, Meadow 15.90 s handback, 2.26 s peak wall gap. Cold B Village 7.49 s to movement, Meadow 14.68 s handback, 0.67 s peak wall gap. Submitted 4 new findings, 10 follow-ups and 2 verified closures. GitHub and README delivery are not yet acknowledged.
+
+
+[Full record](.hoh/receipts/loop-0009/tester-6e564dbfd045.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_replay.py`, `src/hoh/e2e/unreal_state_checks.py`, `tests/contracts/test_unreal_replay.py`
+  - Cycle 7 and 8 Developer replay attempts independently failed local validation before input, on 75 s and 80 s state waits against an existing 60 s per-step limit. Corrected recipes passed local validation, and the cycle 8 replay ran. The guide did not show the wait bounds and the validator did not identify the failing step or distinguish which bound was exceeded. Improve authoring guidance and the first error. These pre-dispatch rejections do not establish why the Editor or chapters were slow.
+
+</details>
+
+<details>
+<summary>Round 8</summary>
+
+### Planner
+
+Cycle 8 prioritizes the rejected cold Village and Meadow loading repairs, then extends normal Village play through an outpost that unlocks a second supply chest. Independent QA verified the draught loop in Village and seeded Meadow combat, but both cold-loading targets remain unmet.
+
+
+[Full record](.hoh/receipts/loop-0008/planner-e0e009c968cd.json)
+
+### Developer
+
+Cycle 8 added the Village outpost and protected bow claim. Normal-input PIE cleared both guards for 110 XP and verified opening before the one-time grant. All three native inventory tests passed. Continue restored the committed outpost and bow. Both cold-loading repairs missed their targets. The previous loader default was restored. No issue was marked repaired.
+
+
+[Full record](.hoh/receipts/loop-0008/developer-0d517feb8c3c.json)
+
+### Tester
+
+Cycle 8 partial. Verified the Village sword-to-bow route, two drops, 110 XP and 720p Continue without guard respawns. All three native inventory tests passed. Cold retests missed their targets. Village movement >126.1 (timed out)/44.19 s (target ≤10 s). Meadow handback was 19.94 s in B (target ≤10.31 s). A never reached Meadow. The first outpost spawn was delayed 59.85 s. Original saves were restored.
+
+
+[Full record](.hoh/receipts/loop-0008/tester-f5013b0ff059.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/unreal_log_digest.py`
+  - Across six archived Cycle 6 and 7 Editor logs, observed ZenLocal failures and local filesystem cache use were absent from the existing bounded digest even though it read each full log. This is a repeatable diagnostic gap. Surface it in the existing role-invoked CLI so cache conditions can be cited without raw-log scans. The data do not isolate the cause of slow chapter readiness or ambiguous transport and do not justify changing cache, engine, or timeout policy.
+
+</details>
+
+<details>
+<summary>Round 7</summary>
+
+### Planner
+
+Cycle 7 plans one playable Healing Draught quickslot, from Village pack assignment and timed use to saved stock and binding. Tester verified the Village pack but rejected both cold-loading retests, so Village and Meadow remain the repair priorities.
+
+
+[Full record](.hoh/receipts/loop-0007/planner-e46f6df08968.json)
+
+### Developer
+
+# Cycle 7 summary
+
+The Healing Draught quickslot compiled and loaded, and two native inventory tests passed. Village loading blocked live checks. The 1080p-class capture ended after 134 seconds without control. Neither cold-loading repair was verified, and both original saves were restored unchanged.
+
+
+[Full record](.hoh/receipts/loop-0007/developer-3aaadfcaabf2.json)
+
+### Tester
+
+Partial. Village v4 Continue and the seeded Meadow draught loop worked. Cold Village movement took 87.33/27.82 s and Meadow handback 45.78/37.25 s. Both loading issues remain unresolved. Submitted two Greystone closures, five new defects and nine follow-ups. PIE stopped and original saves were restored. GitHub and README delivery are not acknowledged.
+
+
+[Full record](.hoh/receipts/loop-0007/tester-cea15b645346.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
+  - Cycle 6 Tester rejected the Riverside four-view images as visual evidence even though the tool reported pass and all four PNGs matched the original receipt. Offline replay reproduced the reporting gap: the top view is uniform white, and 89.083% of side-view pixels have all three RGB channels at 250 or above. This is a local evidence-reporting defect, distinct from earlier transport truncation. Enrich the role-invoked tool report without changing how the engine captures, how MCP settles, or who owns QA.
+
+</details>
+
+<details>
+<summary>Round 6</summary>
+
+### Planner
+
+Cycle 6 plans a playable Village inventory backed by one item and equipment record, with two cold-loading repairs measured through responsive control. Tester verified Riverside arrival, but did not verify the Meadow repair because control returned later despite smaller frame spikes.
+
+
+[Full record](.hoh/receipts/loop-0006/planner-7c7a3edcd4f5.json)
+
+### Developer
+
+Village inventory now supports inspecting the opening items, equipping or unequipping the Patrol Sword, and continuing from a v3 checkpoint. The build loaded, both native tests passed, and normal PIE input exercised the flow. Both cold-loading issues remain unresolved. The inventory was captured at nominal 1080p and 720p in windowed PIE.
+
+
+[Full record](.hoh/receipts/loop-0006/developer-c403e9ff3491.json)
+
+### Tester
+
+Cycle 6 partial. Independently verified the Village inventory, equip/unequip and v3 Continue, and submitted ISSUE-0024 for closure. Both cold loading repairs remain unresolved. Filed three defects and five feature gaps. Meadow death recovery and the streamed Riverside clue worked. PIE stopped and both original saves were unchanged. GitHub and README delivery for this batch are not yet acknowledged.
+
+
+[Full record](.hoh/receipts/loop-0006/tester-477b5efbe44d.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/vendor/unreal_mcp/official-python-bridge.py`, `tests/contracts/test_unreal_bridge_discovery.py`
+  - Cycle 5 Tester recovered the complete survey from the same owned Editor log after its ordinary MCP call failed to deserialize a partial reply. The installed helper matches Stage HEAD and ends a TCP reply at the first short read. Synthetic streams reproduce that framing defect even when all bytes are delivered. Fix framing in the helper and make the existing Saved-file pattern discoverable for bulk results. Leave product state, ownership, invocation settlement, deadlines and QA authority unchanged.
+- **Decision:** `keep` · **Adoption:** `not_applied`
+  - The alert correctly flagged stdout silence, but a bounded review found the preceding Unreal commands completed and the same foreground producer subsequently emitted another completed command without a Meta retry or restart. No repeatable tool or framework failure was established by this alert.
+
+</details>
+
+<details>
+<summary>Round 5</summary>
+
+### Planner
+
+Cycle 5 will finish the playable Dark Ruins Riverside arrival and target the reproduced 3.48-second cold Meadow stall. Cycle 4 restored normal Village input and verified the sentry fix, which is closed in the local ledger and remains a regression check.
+
+
+[Full record](.hoh/receipts/loop-0005/planner-fe9301926179.json)
+
+### Developer
+
+Cycle 5 saved the playable Riverside arrival and verified its native bank route and lookout clue in direct and streamed PIE. Two comparable cold Meadow runs peaked at 365.7 ms and 393.3 ms and returned control in 5.93 s and 5.74 s. The prior cold peak was 3.48 s. Both repairs are ready for independent Tester verification.
+
+
+[Full record](.hoh/receipts/loop-0005/developer-f26690f09c1b.json)
+
+### Tester
+
+Cycle 5 is partial. Riverside reopened, streamed and supported a normal lookout survey in both PIE modes. ISSUE-0014 was submitted for closure. Cold Meadow peaks were 622.1 and 702.6 ms, but handback took 13.28 and 13.67 s versus 10.31 s. ISSUE-0009 stays open. Submitted two new defects and two source-confirmed feature gaps. Meadow death restored the existing checkpoint, and both original saves were unchanged. GitHub and README acknowledgements are pending.
+
+
+[Full record](.hoh/receipts/loop-0005/tester-435db5aaa3ea.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_replay.py`, `tests/contracts/test_unreal_replay.py`
+  - Cycle 4 produced two deterministic pre-dispatch replay validation failures and two PIE starts with lost Remote Control replies. The developer never observed a ready play world. The Tester engine reached PIE 27.262 s after start and normal play continued from a separate recipe without resending start. The framework already preserves invocation identity, rejects a restart inside one recipe, and can collect the original journal and observe current PIE. The supported improvements are clearer local diagnostics and a safer, discoverable path after an ambiguous start. No runtime deadline or authority changes are justified by this evidence.
+
+</details>
+
+<details>
+<summary>Round 4</summary>
+
+### Planner
+
+Cycle 4 prioritizes restoring a compiled, loaded UE 5.8 build, then finishing the playable Dark Ruins Riverside arrival and retesting the Meadow sentry and first-entry stall. Both repairs remain open and unverified, and Riverside diagnostic entry does not advance the campaign.
+
+
+[Full record](.hoh/receipts/loop-0004/planner-564e3e2f37a1.json)
+
+### Developer
+
+Cycle 4 recovered the UE 5.8 native build and confirmed both Aelor modules loaded in the owned editor. PIE did not become playable. Riverside remains unsaved, both Meadow retests are outstanding, and all three assigned issues remain open. The original saves are unchanged.
+
+
+[Full record](.hoh/receipts/loop-0004/developer-7cdb362511b4.json)
+
+### Tester
+
+Cycle 4 is partial. The current build loaded and accepted normal player input. The Meadow sentry fix was independently verified and submitted for closure. The first Meadow entry still hit a 3.48 s frame, compared with 0.36 s warm, and the canonical Riverside map is still missing. Three new gaps cover the Old Lamp reveal, fire cast and chapter minimap. Both original saves are unchanged. GitHub and README delivery are pending acknowledgment.
+
+
+[Full record](.hoh/receipts/loop-0004/tester-a2c14faba572.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/unreal_log_digest.py`
+  - Cycle 3 produced a settled build failure without a confirmed product compiler diagnostic. The native roles retried with detouring disabled, but the local executor banner persisted, and six direct MSVC actions also timed out. The cause of the compiler stalls is unknown. Two narrower framework defects are verified: the quick reference misstates UE 5.8 executor and configuration behavior, and the role-invoked log digest hides useful progress and timeout lines when there is no compiler diagnostic. Correct those surfaces without changing build defaults, execution, ownership, settlement, or QA.
+
+</details>
+
+<details>
+<summary>Round 3</summary>
+
+### Planner
+
+Cycle 3 plans a playable Riverside arrival in the selected Dark Ruins setting, with independent entry checks and no campaign skip. The two assigned Meadow repairs target the sentry that never engaged at melee range and the 3.24-second first-entry frame.
+
+
+[Full record](.hoh/receipts/loop-0003/planner-e51fc59a1d49.json)
+
+### Developer
+
+Cycle 3 source is saved and checkpointed. The Riverside reference is staged, but the playable map was not saved. The native compiler stalled before linking, so the Meadow repairs were not playtested and both issues remain open.
+
+
+[Full record](.hoh/receipts/loop-0003/developer-05bae2eb2dd0.json)
+
+### Tester
+
+Cycle 3 QA is blocked by an unloaded native build and the missing canonical Riverside map. Both Meadow repairs remain untested. Static QA submitted four new findings and one follow-up, with no closures. Original saves are unchanged. GitHub delivery is not yet acknowledged.
+
+
+[Full record](.hoh/receipts/loop-0003/tester-7c6f1bde84be.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/cycle_workspace.py`
+  - Both settled cycle 2 startup briefs completed but lost the handoff binding. The same recorded binding still reproduces the miss under the original reader. The brief applies a 256 KiB navigation cap to a controller document carrying a source manifest, while the controller already supports 32 MiB. Match that cap only for explicitly referenced binding files and retain the smaller heuristic scan, existing containment, and native operation checks.
+
+</details>
+
+<details>
+<summary>Round 2</summary>
+
+### Planner
+
+Cycle 2 plans a streamable Meadow entry where players defeat one guard, light the first beacon, and reload the checkpoint. It also assigns two repairs for the Village opening: the sword visible before pickup and objective labels that cover Aelor. Meadow entry is diagnostic this cycle, and the campaign portal remains deferred.
+
+
+[Full record](.hoh/receipts/loop-0002/planner-0201f6e73f5b.json)
+
+### Developer
+
+# Cycle 2 summary
+
+The UE 5.8 Meadow slice loads directly and through the diagnostic streamer. Developer self-check defeated the sentry with normal input, lit the first beacon and reloaded 1/6 with 110 XP and no respawn. The Village unarmed sword and objective label repairs are pending independent verification. The campaign portal is not part of this slice. Cold-entry hitching remains visible in the trace.
+
+
+[Full record](.hoh/receipts/loop-0002/developer-2e50ccf97130.json)
+
+### Tester
+
+Partial. Independent PIE verified both Village fixes and Meadow’s first camp, beacon and isolated checkpoint. The sentry did not reliably engage at close range, and the first stream hit a 3.24-second frame. Submitted two verified closures, five new defects and two sword feature gaps. GitHub delivery is not yet acknowledged.
+
+
+[Full record](.hoh/receipts/loop-0002/tester-420a826bb3e6.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
+  - Cycle 1 exposed two deterministic faults in a role-invoked QA tool. The existing owned MCP route can run the capture, but its inline PNG output overwhelmed the UE remote Python response. An independent retry using shared Saved recovered the PNGs and isolated a separate invalid HitResult property access. The scoped change uses that existing shared path and the installed engine’s named native-break fields. No product or Host behavior is changed.
+
+</details>
+
+<details>
+<summary>Round 1</summary>
+
+### Planner
+
+Cycle 1 targets a compiling UE 5.8 chapter-streaming foundation and the Viking Village opening from New Game through Isha’s commission to the first sword checkpoint. The candidate is not yet runtime-verified, and no issue repairs are assigned.
+
+
+[Full record](.hoh/receipts/loop-0001/planner-4f2615e33c5f.json)
+
+### Developer
+
+UE 5.8 compiled and loaded the Viking Village opening. Normal input reached the sword checkpoint. Continue restored the actual save after an editor restart. P opened the pause menu, Resume returned control, and movement was observed.
+
+
+[Full record](.hoh/receipts/loop-0001/developer-04d8209b4d7e.json)
+
+### Tester
+
+Cycle 1 is partial. Independent PIE verified New Game through the first sword checkpoint, Continue, direct Village boot, Pause/Resume and Quit. Six issue operations were submitted locally. An unearned sword is visible during the fresh jump. 1080p/fullscreen and standalone Quit remain unverified.
+
+
+[Full record](.hoh/receipts/loop-0001/tester-69ce8c1aab30.json)
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
