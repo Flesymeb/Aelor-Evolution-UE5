@@ -33,7 +33,12 @@ Cycle 14 plans a skippable Stone Bridge aerial ambush with a fair first dive and
 
 ### Developer
 
-No summary has been published.
+# Cycle 14 developer summary
+
+The loaded Win64 Editor played the Stone Bridge Wyvern encounter from a copied Slope save. Assisted tests observed the warning, a successful sidestep, grounded sword victory with zero arrows, the Captain unlock, and durable reload. The Slope save retry now plays the lamp close-up once and preserves 1/3 and 110 XP. Two issues were submitted for independent verification. The 1080p layout and broader collision and combat checks remain open.
+
+
+[Full record](.hoh/receipts/loop-0014/developer-203aed235190.json)
 
 ### Tester
 
