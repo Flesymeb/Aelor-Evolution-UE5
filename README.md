@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `skills/unreal-reference-migration/SKILL.md`, `tests/contracts/test_unreal_asset_scout_budget.py`, `tools/native_loop/unreal_asset_scout.py`
+  - Both cycle 16 roles timed out on the same donor encounter closure. The original CLI emits JSON only after traversal and candidate comparison finish. Offline replay shows that a cooperative budget preserves discovered paths within the tested outer timeout. The existing quick reference also exceeded its byte cap and failed the maintenance contract, so the staged guide is condensed under that cap.
 
 </details>
 
