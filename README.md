@@ -38,7 +38,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `src/hoh/e2e/meta_health_digest.py`, `tests/contracts/test_professional_skills_tools_and_meta.py`
+  - The cycle 10 developer receipt records provider quota exhaustion before handoff. The independent source-bound build subsequently reached UBT link and failed on seven unresolved symbols. These two failures have direct evidence. The same investigation reproduced a separate framework defect across settled cycles. The health digest recognized literal tool paths but missed the exported command forms that roles are instructed to use. Its status-check counts and unused-tool labels therefore contradicted authentic command records.
 
 </details>
 
