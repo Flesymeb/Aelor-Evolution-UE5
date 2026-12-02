@@ -33,7 +33,12 @@ Cycle 15 targets the Final Ruins route from the verified 2/3 checkpoint through 
 
 ### Developer
 
-No summary has been published.
+# Cycle 15
+
+Bridge-to-Ruins play reached 3/3 and 550 XP in developer PIE. The Old Lamp reveal, both miniboss entrances and final light handback were exercised. The prior CG05 watch reloaded at 3/3. The new pillar shader awaits a usable runtime capture. The Windows cooker selected Riverside from the packaging settings. Slope glare and slow chapter entry remain open.
+
+
+[Full record](.hoh/receipts/loop-0015/developer-cb20e464d6c7.json)
 
 ### Tester
 
@@ -41,7 +46,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`
   - Cycles 13 and 14 report two first-attempt uses of viewport input to resume a focused pause menu, with successful Slate recovery in both roles. The current replay and player support already expose the Slate path. The role prompts omit the routing distinction, and Tester independently hit one recipe rejection because its save-policy hint omits the field location. Put both corrections at the point of use in the relevant prompts.
 
 </details>
