@@ -42,7 +42,10 @@ The loaded Win64 Editor verified assisted Slope combat, the 1/3 beacon checkpoin
 
 ### Tester
 
-No summary has been published.
+Cycle 13 QA is partial. Four repairs closed for the Slope hound, shield guard, archer reposition and Sparrow textures. First-beacon watch, pause, skip and interrupted reload preserved 1/3 and 110 XP. The authored lamp lift remains incomplete. Fresh Meadow movement took 22.96 s against a 10.31 s target, with warm entry at 4.32 s. Five new issues include a lost scene after save retry and overlapping HUD text. Riverside rescue and return remain blocked by the missing Rampage encounter. Both original saves were preserved and PIE stopped. GitHub and README acknowledgement is pending.
+
+
+[Full record](.hoh/receipts/loop-0013/tester-6439eddf89f8.json)
 
 ### Meta
 
