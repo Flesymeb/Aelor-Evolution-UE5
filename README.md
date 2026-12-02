@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
+  - Five archived ordinary MCP invocations in cycles 6, 8, 9 and 12 returned the same known pre-dispatch disconnect. Three matching requests later passed on the same owned Editor processes. The current framework already supports a read-only exact-project readiness probe. The role quick reference covers build loading and PIE recovery but does not show how to check the ordinary MCP endpoint before authoring. Add that recipe to the role’s cold Editor workflow.
 
 </details>
 
