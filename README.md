@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
+  - Two settled Meadow captures on different targets exported all four verified PNGs, but the same three angles were near black in both. The adopted warning already reports this as partial. The current harness fixes the render source to final lit color. Add a separate, explicitly requested base-color diagnostic for opaque geometry on deferred rendering, with the existing lit output as the default.
 
 </details>
 
