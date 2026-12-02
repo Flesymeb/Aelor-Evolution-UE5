@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 15</summary>
+
+### Planner
+
+Cycle 15 targets the Final Ruins route from the verified 2/3 checkpoint through a scoutable ambush, the Corrupted Guardian and final lighting to Riverside. The plan includes five repairs covering Old Lamp reveal, miniboss entrances, the pillar, Slope glare and Riverside cook inclusion. Cycle 14 was partially verified, and the current Editor status query timed out.
+
+
+[Full record](.hoh/receipts/loop-0015/planner-be8dafb05c2b.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 14</summary>
 
 ### Planner
