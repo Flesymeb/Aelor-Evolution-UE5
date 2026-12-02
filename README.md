@@ -26,7 +26,10 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 
 ### Planner
 
-No summary has been published.
+Cycle 17 starts by restoring playable Unreal runtime, then targets a safe Riverside arrival and a persistent two-phase Rampage victory. The repair batch covers campaign Continue, diagnostic save isolation, lookout persistence and readability, and the pillar transfer wait. Cycle 16 produced a successful build but no playable input, so the gameplay retests remain open.
+
+
+[Full record](.hoh/receipts/loop-0017/planner-b9df275f6c80.json)
 
 ### Developer
 
