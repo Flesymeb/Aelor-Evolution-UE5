@@ -1198,8 +1198,8 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
     const float T = FMath::SmoothStep(0.f, ShotDuration, MeadowShotElapsed);
     FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, T);
     FVector Aim = FMath::Lerp(MeadowCameraAim, MeadowCameraEndAim, T);
-    if (bVillageReunionShot && MeadowShotElapsed >= 8.f && !bVillageCreditsShown)
-        PresentVillageCredits();
+    if (bVillageReunionShot && !bVillageCreditsShown)
+        TickVillageReunion(PreviousElapsed);
     if (bRiversideRescueScene)
     {
         if (bRiversideRescueLamp)
@@ -1209,6 +1209,7 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
             bRiversideRescueRevealed = true;
             PresentOrenRescue(true);
         }
+        if (!bRiversideRescueRevealed) TickRiversidePurification(MeadowShotElapsed);
     }
     else if (bSlopeLampShot)
     {
@@ -1249,6 +1250,7 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     RiversideArrivalViews.Reset();
     const bool bHadCamera = MeadowCamera.IsValid();
     bPillarCrossingShot = bVillageReunionShot = false;
+    if (bReunion) RestoreVillageReunionPoses();
     if (bRiversideScene)
     {
         if (bRiversideEntranceFade && PlayerCameraManager) PlayerCameraManager->StopCameraFade();
@@ -1290,7 +1292,11 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     MeadowCinematicOverlay = nullptr;
     if (bRestoreControl)
     {
-        if (GetPawn()) SetViewTarget(GetPawn());
+        if (GetPawn())
+        {
+            SetViewTarget(GetPawn());
+            if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+        }
         if (HUD && Mode == EMode::Playing) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
         if (Mode == EMode::Playing) BindGameInput();
         if (bFinal) SetFeedback(LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar."), 4.f);

@@ -274,6 +274,7 @@ public:
     bool NeedsSwordForVillageArrival() const
         { return (bContinueRequested || bReturnToVillage) && ArrivalProgress.Inventory.HasSwordEquipped(); }
     bool NeedsVillageReunionAssets() const { return ArrivalProgress.Ending != EAelorEnding::None; }
+    bool ShouldPrefetchRiversideOnContinue() const;
     enum class EArrivalResult { Waiting, Rejected, Ready };
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);
     void ReloadMeadowCheckpoint();
@@ -355,6 +356,8 @@ private:
     void UseRiversideReturn();
     bool CommitVillageReturn(const FOpeningState& Progress);
     void PresentVillageEpilogue();
+    void TickVillageReunion(float PreviousElapsed);
+    void RestoreVillageReunionPoses();
     void FinishVillageEpilogue();
     void PresentVillageCredits();
     bool SaveVillageEpilogue(const FOpeningState& Progress);
@@ -556,9 +559,10 @@ private:
     TWeakObjectPtr<AActor> RiversideOren;
     TWeakObjectPtr<AActor> RiversideBindings;
     TWeakObjectPtr<UStaticMeshComponent> RiversideOrenChains;
-    TWeakObjectPtr<UNiagaraComponent> RiversideCoreEffect;
+    TArray<TWeakObjectPtr<UStaticMeshComponent>> RiversideCoreFlames;
     TSharedPtr<FStreamableHandle> RiversideRescueAssets;
     void PresentOrenRescue(bool bAnimate);
+    void TickRiversidePurification(float Elapsed);
     bool bRiversideBossRevealed = false;
     bool bRiversideRampageDefeated = false;
     bool bLookoutInspected = false;

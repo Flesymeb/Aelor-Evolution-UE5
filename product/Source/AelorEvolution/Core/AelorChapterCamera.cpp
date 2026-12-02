@@ -11,17 +11,6 @@
 
 namespace
 {
-void ApplyVillageReturnExposure(UCameraComponent& Camera)
-{
-    auto& Settings = Camera.PostProcessSettings;
-    Settings.bOverride_AutoExposureMethod = true;
-    Settings.AutoExposureMethod = AEM_Manual;
-    Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-    Settings.AutoExposureApplyPhysicalCameraExposure = false;
-    Settings.bOverride_AutoExposureBias = true;
-    Settings.AutoExposureBias = -9.5f;
-}
-
 void ApplyMeadowCameraSettings(UCameraComponent& Camera)
 {
     auto& Settings = Camera.PostProcessSettings;
@@ -61,13 +50,6 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
     auto* Lens = Camera->GetCameraComponent();
     if (ActiveChapter == UChapterDirectorSubsystem::VillageId)
     {
-        if (!bContinueRequested)
-        {
-            // The streamed return keeps the brighter lighting context through control handback.
-            ApplyVillageReturnExposure(*Lens);
-            if (auto* GameplayLens = Hero->FindComponentByClass<UCameraComponent>())
-                ApplyVillageReturnExposure(*GameplayLens);
-        }
         auto& Settings = Lens->PostProcessSettings;
         Settings.bOverride_BloomIntensity = true;
         Settings.BloomIntensity = .08f;
@@ -202,6 +184,7 @@ void AAelorOpeningController::StartPillarCrossing(AAelorOpeningLandmark& Target)
     bMeadowRiversideTravel = true;
     bShowRiversideArrivalReveal = false;
     Director()->PrefetchRiverside();
+    Director()->NotePillarInteraction();
     FRotator ViewRotation;
     GetPlayerViewPoint(MeadowCameraStart, ViewRotation);
     MeadowCameraAim = Target.GetActorLocation() + FVector(0, 0, 250);

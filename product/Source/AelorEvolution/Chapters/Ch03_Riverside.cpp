@@ -12,8 +12,6 @@
 #include "Sound/SoundBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/ChapterArrivalAssets.h"
-#include "NiagaraComponent.h"
-#include "NiagaraSystem.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Level.h"
@@ -35,7 +33,8 @@ const FName LookoutTag(TEXT("Riverside_Lookout"));
 const FName SupplyTag(TEXT("Riverside_PreparationSupply"));
 const FName ArenaTag(TEXT("Riverside_RampageHome"));
 constexpr int32 SupplyDraughts = 2;
-constexpr TCHAR CoreEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
+const FLinearColor CorruptionLight(1.f, .20f, .07f);
+const FLinearColor PurificationLight(1.f, .72f, .30f);
 
 bool FindArenaFloor(const ULevel& Level, const APlayerStart& Start,
     const AAelorRiversideLookout& Lookout, FVector& Center)
@@ -250,7 +249,7 @@ void AAelorOpeningController::LockOldRiverside()
     RiversideOren.Reset();
     RiversideBindings.Reset();
     RiversideOrenChains.Reset();
-    RiversideCoreEffect.Reset();
+    RiversideCoreFlames.Reset();
     RiversideRescueAssets.Reset();
     RiversideRescueAfter = 0.;
     bRiversideOrenRescued = false;
@@ -275,8 +274,7 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
     RiversideRescueAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(RescuePaths),
         FStreamableDelegate::CreateWeakLambda(this, [this]
         {
-            if (const auto* Arrival = RiversideArrival.Get(); IsRiverside() && Arrival)
-                BuildRiversideRescueProps(*Arrival->GetLevel());
+            if (IsRiverside() && bRiversideOrenRescued) PresentRiversideReturn();
         }), -5);
     const bool bReveal = bShowRiversideArrivalReveal;
     bShowRiversideArrivalReveal = false;
@@ -648,31 +646,45 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
             Core->SetActorLocationAndRotation(Point, TowardBank.Rotation());
             Core->Tags.Add(TEXT("CH03Core"));
             RiversideCore = Core;
-            if (auto* Effect = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(CoreEffect))
+            constexpr double SealHeight = -112.;
+            double FlameBase = SealHeight;
+            if (auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCoreSeal))
             {
-                auto* Rift = NewObject<UNiagaraComponent>(Core);
-                Rift->SetupAttachment(Anchor);
-#if WITH_EDITOR
-                if (Effect->NeedsRequestCompile()) Effect->RequestCompile(false);
-#endif
-                Rift->SetAutoActivate(false);
-                Rift->SetAsset(Effect);
-                // The Lyra emitter's surface is normal to its local Y axis and starts closed.
-                Rift->SetRelativeRotation(FRotator(0, 90, 0));
-                Rift->SetRelativeLocation(FVector(0, 0, -95));
-                Rift->SetSystemFixedBounds(FBox(FVector(-500), FVector(500)));
-                Rift->RegisterComponent();
-                Rift->SetVariableBool(TEXT("User.SystemEntered"), true);
-                Rift->SetVariableFloat(TEXT("User.PortalWidth"), 190.f);
-                Rift->SetVariableFloat(TEXT("User.PortalHeight"), 220.f);
-                Rift->SetVariableFloat(TEXT("User.Brightness"), .85f);
-                Rift->Activate(true);
-                RiversideCoreEffect = Rift;
+                auto* Seal = NewObject<UStaticMeshComponent>(Core);
+                Seal->SetupAttachment(Anchor);
+                Seal->SetStaticMesh(Mesh);
+                Seal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Seal->SetCanEverAffectNavigation(false);
+                Seal->SetRelativeLocation(FVector(0, 0, SealHeight));
+                Seal->RegisterComponent();
+                FlameBase += Mesh->GetBounds().GetBox().Max.Z;
+            }
+            if (!bRiversideOrenRescued)
+            {
+                if (auto* FlameMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCore))
+                {
+                    const FBox Bounds = FlameMesh->GetBounds().GetBox();
+                    const double Scale = 150. / FMath::Max(1., Bounds.Max.Z - Bounds.Min.Z);
+                    for (const float Yaw : {-45.f, 45.f})
+                    {
+                        auto* Flame = NewObject<UStaticMeshComponent>(Core);
+                        Flame->SetupAttachment(Anchor);
+                        Flame->SetStaticMesh(FlameMesh);
+                        Flame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                        Flame->SetCanEverAffectNavigation(false);
+                        Flame->SetCastShadow(false);
+                        Flame->SetRelativeRotation(FRotator(0, Yaw, 0));
+                        Flame->SetRelativeScale3D(FVector(Scale));
+                        Flame->SetRelativeLocation(FVector(0, 0, FlameBase - Bounds.Min.Z * Scale));
+                        Flame->RegisterComponent();
+                        RiversideCoreFlames.Add(Flame);
+                    }
+                }
 
                 auto* Light = NewObject<UPointLightComponent>(Core);
                 Light->SetupAttachment(Anchor);
-                Light->SetLightColor(FLinearColor(.43f, .10f, .83f));
-                Light->SetIntensity(5800.f);
+                Light->SetLightColor(CorruptionLight);
+                Light->SetIntensity(3600.f);
                 Light->SetAttenuationRadius(720.f);
                 Light->SetCastShadows(false);
                 Light->RegisterComponent();
@@ -769,11 +781,13 @@ void AAelorOpeningController::FinishRiversideRescue()
 
 void AAelorOpeningController::PresentOrenRescue(bool bAnimate)
 {
-    if (auto* Effect = RiversideCoreEffect.Get()) Effect->DeactivateImmediate();
+    for (const auto& WeakFlame : RiversideCoreFlames)
+        if (auto* Flame = WeakFlame.Get()) Flame->DestroyComponent();
+    RiversideCoreFlames.Reset();
     if (auto* Core = RiversideCore.Get())
     {
-        Core->SetActorHiddenInGame(true);
         Core->SetActorEnableCollision(false);
+        Core->Tags.AddUnique(TEXT("CH03CorePurified"));
         if (auto* Light = Core->FindComponentByClass<UPointLightComponent>()) Light->SetVisibility(false);
         if (bAnimate)
             if (auto* Cue = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::BeaconChime))
@@ -806,6 +820,26 @@ void AAelorOpeningController::PresentOrenRescue(bool bAnimate)
             if (auto* Loop = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::OrenIdle))
                 Freed->Person->PlayAnimation(Loop, true);
     }), Release->GetPlayLength(), false);
+}
+
+void AAelorOpeningController::TickRiversidePurification(float Elapsed)
+{
+    auto* Core = RiversideCore.Get();
+    auto* Light = Core ? Core->FindComponentByClass<UPointLightComponent>() : nullptr;
+    if (!Light) return;
+    const float Pulse = FMath::SmoothStep(1.8f, 4.5f, Elapsed);
+    Light->SetLightColor(FMath::Lerp(CorruptionLight, PurificationLight, Pulse));
+    Light->SetIntensity(FMath::Lerp(3600.f, 9500.f, Pulse));
+    for (const auto& WeakFlame : RiversideCoreFlames)
+        if (auto* Flame = WeakFlame.Get())
+        {
+            const FBox Bounds = Flame->GetStaticMesh()->GetBounds().GetBox();
+            const double OldScale = Flame->GetRelativeScale3D().Z;
+            const double NewScale = FMath::Lerp(150., 22., static_cast<double>(Pulse)) /
+                FMath::Max(1., Bounds.Max.Z - Bounds.Min.Z);
+            Flame->AddRelativeLocation(FVector(0, 0, Bounds.Min.Z * (OldScale - NewScale)));
+            Flame->SetRelativeScale3D(FVector(NewScale));
+        }
 }
 
 #undef LOCTEXT_NAMESPACE

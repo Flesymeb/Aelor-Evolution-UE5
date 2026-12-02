@@ -12,11 +12,13 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Level.h"
 #include "Engine/World.h"
+#include "Engine/SkyLight.h"
 #include "Animation/AnimInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
@@ -534,6 +536,15 @@ void AAelorOpeningController::StartNewGame()
 }
 void AAelorOpeningController::ContinueGame() { EnterVillage(true); }
 
+bool AAelorOpeningController::ShouldPrefetchRiversideOnContinue() const
+{
+    if (!bContinueRequested) return false;
+    FOpeningState SavedProgress;
+    int32 Slot;
+    const auto* Save = ReadCampaignJournal(Slot, SavedProgress);
+    return Save && Save->ChapterId == UChapterDirectorSubsystem::MeadowId && Save->LitBeaconIds.Num() >= 2;
+}
+
 FText AAelorOpeningController::LoadingText() const
 {
     if (ArrivalChapter == UChapterDirectorSubsystem::MeadowId)
@@ -731,7 +742,31 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         }
         UE_LOG(LogTemp, Warning, TEXT("Aelor: Homeward source retirement exceeded wait budget"));
     }
-    HomewardRetiringLevel.Reset();
+    if (HomewardRetirementDeadline > 0.)
+    {
+        HomewardRetirementDeadline = 0.;
+        HomewardRetiringLevel.Reset();
+        // The Village skylight may have captured while Riverside was still visible.
+        // Recapture the destination with the loading screen still covering the scene.
+        bool bQueuedSkyCapture = false;
+        if (const auto* Host = Isha.Get())
+            for (AActor* Actor : Host->GetLevel()->Actors)
+                if (const auto* Light = Cast<ASkyLight>(Actor); IsValid(Light))
+                    if (auto* Sky = Light->GetLightComponent(); Sky && Sky->IsRegistered() &&
+                        Sky->SourceType == SLS_CapturedScene && !Sky->IsRealTimeCaptureEnabled())
+                    {
+                        Sky->RecaptureSky();
+                        bQueuedSkyCapture = true;
+                    }
+        if (bQueuedSkyCapture)
+        {
+            USkyLightComponent::UpdateSkyCaptureContents(GetWorld());
+            GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(
+                this, [this, bDirect] { CompleteArrival(bDirect); }));
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Village skylight recapture queued after Riverside retirement"));
+            return;
+        }
+    }
     State = ArrivalProgress;
     if (State.bBowChestClaimed)
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();

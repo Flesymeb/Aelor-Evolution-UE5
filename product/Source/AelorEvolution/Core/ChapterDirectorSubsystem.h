@@ -34,6 +34,7 @@ public:
     void PrefetchVillage(UWorld* World);
     void ScheduleMeadowPrefetch(UWorld* World);
     void PrefetchRiverside();
+    void NotePillarInteraction() const;
     void ObserveTravelFrame(bool bGameplayInputAvailable = false);
     FName GetActiveChapterId() const { return ActiveId; }
     bool IsPending() const { return !PendingId.IsNone(); }
@@ -46,6 +47,7 @@ private:
     void RecordTravelStage(const TCHAR* Stage, FName ChapterId, uint64 TravelId, double Began) const;
     void RecordPrefetchQueued(FName ChapterId);
     void QueueArrivalAssets(FName ChapterId, bool bNeedsSword, bool bNeedsReunion = false);
+    void RaiseLoadingPriority(UWorld& World);
     void RestoreLoadingPriority(UWorld& World);
     bool bRestoreLoadingPriority = false;
     bool bPreviousLoadingPriority = false;
@@ -72,6 +74,7 @@ private:
     double TravelStartedAt = 0.;
     double LastFrameAt = 0.;
     double LargestFrame = 0.;
+    double PrefetchLargestFrame = 0.;
     bool bPrefetchReported = false;
     bool bPendingPrefetchIncomplete = false;
     TArray<FSoftObjectPath> RequiredArrivalPaths;

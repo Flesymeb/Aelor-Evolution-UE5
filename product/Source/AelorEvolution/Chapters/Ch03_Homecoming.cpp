@@ -9,6 +9,7 @@
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "NiagaraComponent.h"
@@ -20,7 +21,15 @@
 namespace
 {
 const FName HomecomingCheckpoint(TEXT("Ch01_Homecoming"));
-constexpr TCHAR ReturnEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
+
+bool PlayReunionClip(AAelorOpeningLandmark* CastMember, const TCHAR* Path, bool bLoop)
+{
+    auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(Path);
+    const auto* Mesh = CastMember ? CastMember->Person->GetSkeletalMeshAsset() : nullptr;
+    if (!Clip || !Mesh || Clip->GetSkeleton() != Mesh->GetSkeleton()) return false;
+    CastMember->Person->PlayAnimation(Clip, bLoop);
+    return true;
+}
 
 bool FindStandingPoint(const AActor& Anchor, const FVector& Site, const APawn* Hero,
     const AActor* Avoid, FVector& StandingPoint)
@@ -48,6 +57,7 @@ void AAelorOpeningController::PresentRiversideReturn()
     const auto* Lookout = RiversideLookout.Get();
     if (!bRiversideCampaign || !bRiversideOrenRescued || bRiversideSavePending ||
         RiversideReturn.IsValid() || !Start || !Lookout) return;
+    if (RiversideRescueAssets && !RiversideRescueAssets->HasLoadCompleted()) return;
 
     const FVector Path = (Lookout->GetActorLocation() - Start->GetActorLocation()).GetSafeNormal2D();
     const FVector Side(-Path.Y, Path.X, 0);
@@ -73,7 +83,7 @@ void AAelorOpeningController::PresentRiversideReturn()
         Gate->Tags.Add(TEXT("Riverside_HomewardGate"));
         Gate->Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Gate->Solid->SetCanEverAffectNavigation(false);
-        if (auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(ReturnEffect))
+        if (auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(AelorArrivalAssets::RiversideReturn))
         {
             auto* Effect = NewObject<UNiagaraComponent>(Gate);
             Effect->SetupAttachment(Gate->GetRootComponent());
@@ -136,6 +146,7 @@ void AAelorOpeningController::PresentVillageEpilogue()
     auto* Host = Isha.Get();
     APawn* Hero = GetPawn();
     if (!Host || !Hero) return;
+    Host->Tags.AddUnique(TEXT("Village_Homecoming_Isha"));
     const FVector TowardHero = (Hero->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D();
     const FVector Side(-TowardHero.Y, TowardHero.X, 0);
     auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(AelorArrivalAssets::OrenMesh);
@@ -218,6 +229,7 @@ void AAelorOpeningController::PresentVillageEpilogue()
 
 void AAelorOpeningController::PresentVillageCredits()
 {
+    RestoreVillageReunionPoses();
     bVillageCreditsShown = true;
     if (MeadowCinematicOverlay) MeadowCinematicOverlay->ShowCredits();
     if (State.Ending != EAelorEnding::ReunionPending) return;
@@ -228,6 +240,30 @@ void AAelorOpeningController::PresentVillageCredits()
         State = MoveTemp(AtCredits);
     else
         UE_LOG(LogTemp, Warning, TEXT("Aelor: CG10 credits checkpoint could not be saved"));
+}
+
+void AAelorOpeningController::TickVillageReunion(float PreviousElapsed)
+{
+    if (PreviousElapsed < .25f && MeadowShotElapsed >= .25f)
+    {
+        const bool bPlayed = PlayReunionClip(Isha.Get(), AelorArrivalAssets::IshaReach, false);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG10 Isha reaches out played=%d"), bPlayed);
+    }
+    if (PreviousElapsed < 2.75f && MeadowShotElapsed >= 2.75f)
+    {
+        PlayReunionClip(Isha.Get(), AelorArrivalAssets::IshaLowerHand, false);
+        const bool bPlayed = PlayReunionClip(VillageOren.Get(), AelorArrivalAssets::OrenReunion, false);
+        if (MeadowCinematicOverlay)
+            MeadowCinematicOverlay->SetCaption(LOCTEXT("OrenReunion", "Oren: I saw it, Isha. It brought me home."));
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG10 Oren responds played=%d"), bPlayed);
+    }
+    if (MeadowShotElapsed >= 8.f) PresentVillageCredits();
+}
+
+void AAelorOpeningController::RestoreVillageReunionPoses()
+{
+    PlayReunionClip(Isha.Get(), AelorArrivalAssets::IshaIdle, true);
+    PlayReunionClip(VillageOren.Get(), AelorArrivalAssets::OrenIdle, true);
 }
 
 void AAelorOpeningController::FinishVillageEpilogue()

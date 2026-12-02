@@ -56,10 +56,18 @@ inline constexpr TCHAR OrenMesh[] = TEXT("/Game/ParagonFengMao/Characters/Heroes
 inline constexpr TCHAR OrenBound[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_Loop.Stunned_Loop");
 inline constexpr TCHAR OrenRelease[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_End.Stunned_End");
 inline constexpr TCHAR OrenIdle[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Idle.Idle");
+inline constexpr TCHAR OrenReunion[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Emote_Laugh.Emote_Laugh");
+inline constexpr TCHAR IshaReach[] = TEXT("/Game/EchoContent/Characters/Echo/Animations/ReachOut_Start.ReachOut_Start");
+inline constexpr TCHAR IshaLowerHand[] = TEXT("/Game/EchoContent/Characters/Echo/Animations/ReachOut_End.ReachOut_End");
+inline constexpr TCHAR IshaIdle[] = TEXT("/Game/Aelor/Chapters/CH01/SwordTraining/Resources/NPC/EchoContent/Characters/Echo/Animations/Idle.Idle");
 inline constexpr TCHAR OrenChains[] = TEXT("/Game/CustomAssets/Spike/SM_SpikeChains_01_N1.SM_SpikeChains_01_N1");
+inline constexpr TCHAR RiversideCore[] = TEXT("/Game/CustomAssets/FX/Candles_FX/SM_FlameCard_01_N1.SM_FlameCard_01_N1");
+inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/CustomAssets/BrassPlate_00/SM_BrassPlate_00_N1.SM_BrassPlate_00_N1");
+inline constexpr TCHAR RiversideReturn[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 
 inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, OrenIdle, OrenChains};
-inline constexpr const TCHAR* RiversideRescue[] = {OrenMesh, OrenBound, OrenRelease, OrenIdle, OrenChains};
+inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn};
+inline constexpr const TCHAR* VillageReunion[] = {OrenMesh, OrenIdle, OrenReunion, IshaIdle, IshaReach, IshaLowerHand, BeaconLantern};
 
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim};
 
