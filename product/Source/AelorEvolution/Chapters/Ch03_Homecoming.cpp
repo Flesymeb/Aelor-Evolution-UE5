@@ -184,20 +184,18 @@ void AAelorOpeningController::PresentVillageEpilogue()
     }
 
     if (State.Ending == EAelorEnding::Complete) return;
-    MeadowCameraAim = Host->GetActorLocation() + FVector(0, 0, 48);
-    if (Oren) MeadowCameraAim = (MeadowCameraAim + Oren->GetActorLocation() + FVector(0, 0, 48)) * .5;
-    MeadowCameraEndAim = MeadowCameraAim;
-    FRotator View;
-    GetPlayerViewPoint(MeadowCameraStart, View);
-    MeadowCameraEnd = MeadowCameraAim + TowardHero * 465. + Side * 135. + FVector(0, 0, 54);
+    const FVector IshaFocus = Host->GetActorLocation() + FVector(0, 0, 48);
+    const FVector OrenFocus = Oren ? Oren->GetActorLocation() + FVector(0, 0, 48) : IshaFocus;
+    const FVector CastFocus[] = {IshaFocus, OrenFocus};
+    const FVector Aim = (IshaFocus + OrenFocus) * .5;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(HomecomingCamera), false, Hero);
     Query.AddIgnoredActor(Host);
     if (Oren) Query.AddIgnoredActor(Oren);
-    const auto Shape = FCollisionShape::MakeSphere(14.f);
-    if (GetWorld()->SweepTestByChannel(MeadowCameraAim, MeadowCameraEnd, FQuat::Identity, ECC_Camera, Shape, Query) ||
-        GetWorld()->SweepTestByChannel(MeadowCameraStart, MeadowCameraEnd, FQuat::Identity, ECC_Camera, Shape, Query))
-        MeadowCameraEnd = MeadowCameraStart;
-    bVillageReunionShot = Oren && BeginMeadowCinematic(*Host->GetLevel(), 55.f);
+    const bool bFramed = Oren && (
+        FrameChapterSubject(Aim, -TowardHero, 480., 54., Query, CastFocus) ||
+        FrameChapterSubject(Aim, -TowardHero, 390., 70., Query, CastFocus));
+    bVillageReunionShot = bFramed &&
+        BeginMeadowCinematic(*Host->GetLevel(), 55.f);
     if (bVillageReunionShot)
     {
         if (MeadowCinematicOverlay)
@@ -211,7 +209,11 @@ void AAelorOpeningController::PresentVillageEpilogue()
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG10 started ending_stage=%d"), static_cast<int32>(State.Ending));
     }
     else
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: CG10 staging failed isha=%s oren=%s mesh=%d idle=%d"),
+            *Host->GetActorLocation().ToCompactString(), *GetNameSafe(Oren), IsValid(Mesh), IsValid(Idle));
         SetFeedback(LOCTEXT("ReunionUnavailable", "The reunion could not start. Return to Title and choose Continue to retry."), 0.f);
+    }
 }
 
 void AAelorOpeningController::PresentVillageCredits()

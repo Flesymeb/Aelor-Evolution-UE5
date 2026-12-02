@@ -1,3 +1,5 @@
+#include "Engine/OverlapResult.h"
+#include "Misc/ScopeExit.h"
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/Ch01_Outpost.h"
 #include "Core/ChapterArrivalAssets.h"
@@ -30,6 +32,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "InputModifiers.h"
+#include "TimerManager.h"
 
 #define LOCTEXT_NAMESPACE "AelorOpening"
 namespace
@@ -594,6 +597,11 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     {
         return !bReturnToVillage || CommitVillageReturn(ArrivalProgress);
     })) return false;
+    if (bReturnToVillage && RiversideArrival.IsValid())
+    {
+        HomewardRetiringLevel = RiversideArrival->GetLevel();
+        HomewardRetirementDeadline = FPlatformTime::Seconds() + 20.;
+    }
     bReturnToVillage = false;
     LockOldMeadow();
     LockOldRiverside();
@@ -611,11 +619,20 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
     const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit)
 {
     const FVector Anchor = Arrival.GetActorLocation();
+    UWorld* World = GetWorld();
+    const ULevel* RetiringLevel = bReturnToVillage && RiversideArrival.IsValid()
+        ? RiversideArrival->GetLevel() : nullptr;
     FHitResult Floor;
     FCollisionQueryParams FloorQuery(SCENE_QUERY_STAT(OpeningArrivalFloor), false, GetPawn());
-    if (!GetWorld()->LineTraceSingleByChannel(Floor, Anchor - FVector(0, 0, 45),
-        Anchor - FVector(0, 0, 155), ECC_Visibility, FloorQuery) ||
-        Floor.bStartPenetrating || !Floor.GetActor() || Floor.ImpactNormal.Z < .72f ||
+    const FVector TraceStart = Anchor - FVector(0, 0, 45);
+    const FVector TraceEnd = Anchor - FVector(0, 0, 155);
+    while (World->LineTraceSingleByChannel(Floor, TraceStart, TraceEnd, ECC_Visibility, FloorQuery))
+    {
+        const AActor* Support = Floor.GetActor();
+        if (!Support || !RetiringLevel || Support->GetLevel() != RetiringLevel) break;
+        FloorQuery.AddIgnoredActor(Support);
+    }
+    if (!Floor.bBlockingHit || Floor.bStartPenetrating || !Floor.GetActor() || Floor.ImpactNormal.Z < .72f ||
         Anchor.Z - Floor.ImpactPoint.Z < 72. || Anchor.Z - Floor.ImpactPoint.Z > 120. ||
         Floor.GetActor() == IgnoreFirst || Floor.GetActor() == IgnoreSecond ||
         (Progress.Ending != EAelorEnding::None && Floor.GetActor()->GetLevel() != Arrival.GetLevel()))
@@ -624,6 +641,41 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
             *Arrival.PlayerStartTag.ToString(), *GetNameSafe(Floor.GetActor()), *Floor.ImpactPoint.ToCompactString(),
             Floor.bStartPenetrating);
         return false;
+    }
+    TArray<AActor*> SuspendedCollision;
+    bool bCommitted = false;
+    ON_SCOPE_EXIT
+    {
+        if (!bCommitted)
+            for (AActor* Actor : SuspendedCollision)
+                if (IsValid(Actor)) Actor->SetActorEnableCollision(true);
+    };
+    if (RetiringLevel)
+    {
+        const auto* Capsule = GetDefault<AAelorOpeningPawn>()->GetCapsuleComponent();
+        const FName Profile = Capsule->GetCollisionProfileName();
+        const FCollisionShape Shape = FCollisionShape::MakeCapsule(
+            Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight());
+        const FCollisionQueryParams Query(SCENE_QUERY_STAT(HomewardArrivalClearance), false, GetPawn());
+        TArray<FOverlapResult> Overlaps;
+        World->OverlapMultiByProfile(Overlaps, Anchor, FQuat::Identity, Profile, Shape, Query);
+        // Only deactivate blockers owned by the exact Riverside instance being retired.
+        // A rejected arrival restores them before returning control to Riverside.
+        for (const FOverlapResult& Hit : Overlaps)
+            if (AActor* Actor = Hit.GetActor(); Hit.bBlockingHit && IsValid(Actor) &&
+                Actor->GetLevel() == RetiringLevel && Actor->GetActorEnableCollision())
+            {
+                Actor->SetActorEnableCollision(false);
+                SuspendedCollision.Add(Actor);
+            }
+        if (World->OverlapBlockingTestByProfile(Anchor, FQuat::Identity, Profile, Shape, Query))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Aelor: Homeward clearance blocked at %s"), *Anchor.ToCompactString());
+            return false;
+        }
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward support level=%s actor=%s normal_z=%.3f capsule_clear=1 retired_blockers=%d"),
+            *Arrival.GetLevel()->GetPathName(), *Floor.GetActor()->GetName(),
+            Floor.ImpactNormal.Z, SuspendedCollision.Num());
     }
     FActorSpawnParameters Spawn;
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
@@ -655,6 +707,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
         if (IsValid(PreviousPawn)) Possess(PreviousPawn);
         return false;
     }
+    bCommitted = true;
     if (IsValid(PreviousPawn)) PreviousPawn->Destroy();
     SetControlRotation(FRotator(-9, Arrival.GetActorRotation().Yaw, 0));
     if (ArrivalRequestTime > 0.)
@@ -666,6 +719,19 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
 
 void AAelorOpeningController::CompleteArrival(bool bDirect)
 {
+    // The return checkpoint is durable. Let the retiring stream remove its
+    // components before placing the cast and tracing Village camera paths.
+    if (const ULevel* Source = HomewardRetiringLevel.Get(); Source && Source->bIsVisible)
+    {
+        if (FPlatformTime::Seconds() < HomewardRetirementDeadline)
+        {
+            GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(
+                this, [this, bDirect] { CompleteArrival(bDirect); }));
+            return;
+        }
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: Homeward source retirement exceeded wait budget"));
+    }
+    HomewardRetiringLevel.Reset();
     State = ArrivalProgress;
     if (State.bBowChestClaimed)
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
@@ -723,6 +789,7 @@ void AAelorOpeningController::ShowArrivalFailure()
     bArrivalMoveRequested = false;
     ArrivalProgress = State;
     bMeadowRiversideTravel = false;
+    bShowRiversideArrivalReveal = false;
     PillarCrossingSettledAt = 0.;
     bReturnToVillage = false;
     bContinueRequested = false;
@@ -956,7 +1023,7 @@ void AAelorOpeningController::NoteArrivalMoveInput()
 void AAelorOpeningController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
-    if (IsLocalController()) Director()->ObserveTravelFrame();
+    if (IsLocalController()) Director()->ObserveTravelFrame(IsPlaying());
     if (Mode != EMode::Playing) return;
     if (bMeadowCinematic)
     {
@@ -994,6 +1061,13 @@ void AAelorOpeningController::UseFocusedTarget()
 {
     if (bMeadowCinematic && Mode == EMode::Playing)
     {
+        if (bVillageReunionShot && !bVillageCreditsShown)
+        {
+            MeadowShotElapsed = 8.f;
+            PresentVillageCredits();
+            FlushPressedKeys();
+            return;
+        }
         FinishMeadowCinematic(true);
         return;
     }
@@ -1001,7 +1075,7 @@ void AAelorOpeningController::UseFocusedTarget()
     if (!IsPlaying()) return;
     if (State.Ending == EAelorEnding::ReunionPending || State.Ending == EAelorEnding::CreditsPending)
     {
-        FinishVillageEpilogue();
+        if (bVillageCreditsShown) FinishVillageEpilogue();
         return;
     }
     if (IsRiverside() && bRiversideSavePending)

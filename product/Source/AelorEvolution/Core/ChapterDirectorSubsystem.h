@@ -34,7 +34,7 @@ public:
     void PrefetchVillage(UWorld* World);
     void ScheduleMeadowPrefetch(UWorld* World);
     void PrefetchRiverside();
-    void ObserveTravelFrame();
+    void ObserveTravelFrame(bool bGameplayInputAvailable = false);
     FName GetActiveChapterId() const { return ActiveId; }
     bool IsPending() const { return !PendingId.IsNone(); }
 
@@ -66,6 +66,8 @@ private:
     uint64 TravelSerial = 0;
     uint64 PrefetchTravelId = 0;
     uint64 PendingTravelId = 0;
+    uint64 TravelAwaitingInput = 0;
+    double AwaitingInputStartedAt = 0.;
     double PrefetchStartedAt = 0.;
     double TravelStartedAt = 0.;
     double LastFrameAt = 0.;

@@ -224,7 +224,14 @@ TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
 
 bool AAelorRiversideRampage::AssetsReady()
 {
-    return AelorArrivalAssets::FindLoaded<USkeletalMesh>(RampageMesh) && AelorArrivalAssets::FindLoaded<UAnimSequence>(Idle)
+    const auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(RampageMesh);
+    if (!Mesh) return false;
+#if WITH_EDITOR
+    // Keep the first reveal off screen while the imported slot shaders compile.
+    for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
+        if (Slot.MaterialInterface && Slot.MaterialInterface->IsCompiling()) return false;
+#endif
+    return AelorArrivalAssets::FindLoaded<UAnimSequence>(Idle)
         && AelorArrivalAssets::FindLoaded<UAnimSequence>(Run) && AelorArrivalAssets::FindLoaded<UAnimSequence>(Claw)
         && AelorArrivalAssets::FindLoaded<UAnimSequence>(Rip) && AelorArrivalAssets::FindLoaded<UStaticMesh>(RockMesh)
         && AelorArrivalAssets::FindLoaded<UMaterialInterface>(Telegraph);

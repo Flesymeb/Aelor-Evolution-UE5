@@ -1087,21 +1087,14 @@ bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
 
 bool AAelorOpeningController::StartMeadowBossReveal(AAelorStoneBridgeCaptain& Boss)
 {
-    FRotator CurrentView;
-    GetPlayerViewPoint(MeadowCameraStart, CurrentView);
-    const FVector BossUpper = Boss.GetActorLocation() + FVector(0, 0, 54);
-    const FVector Toward = (BossUpper - MeadowCameraStart).GetSafeNormal2D();
-    const FVector Side = FVector::CrossProduct(FVector::UpVector, Toward);
-    MeadowCameraAim = BossUpper;
-    MeadowCameraEndAim = BossUpper;
-    MeadowCameraEnd = MeadowCameraStart + Toward * (Boss.IsGuardian() ? 160. : 114.) +
-        Side * (Boss.IsGuardian() ? 52. : -85.) + FVector(0, 0, Boss.IsGuardian() ? 75. : 25.);
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowBossRevealCamera), false, GetPawn());
+    const APawn* Hero = GetPawn();
+    if (!Hero) return false;
+    const FVector BossUpper = Boss.GetActorLocation() + FVector(0, 0, Boss.IsGuardian() ? 43. : 32.);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowBossRevealCamera), false, Hero);
     Query.AddIgnoredActor(&Boss);
-    if (GetWorld()->SweepTestByChannel(MeadowCameraStart, MeadowCameraEnd, FQuat::Identity,
-        ECC_Camera, FCollisionShape::MakeSphere(14), Query))
-        MeadowCameraEnd = MeadowCameraStart;
-    if (!BeginMeadowCinematic(*Boss.GetLevel(), Boss.IsGuardian() ? 47.f : 42.f)) return false;
+    if (!FrameChapterSubject(BossUpper, Hero->GetActorLocation() - BossUpper,
+        Boss.IsGuardian() ? 425. : 355., Boss.IsGuardian() ? 65. : 28., Query) ||
+        !BeginMeadowCinematic(*Boss.GetLevel(), 53.f)) return false;
     MeadowBossRevealSubject = &Boss;
     Boss.PlayEncounterReveal();
     if (Boss.IsGuardian())
@@ -1175,10 +1168,12 @@ void AAelorOpeningController::ShowFinalLightStage(int32 Stage)
 
 void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
-    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 7.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
+    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 4.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : 3.6f;
     auto* Camera = MeadowCamera.Get();
     MeadowShotElapsed += DeltaTime;
+    if (Camera && bPillarCrossingShot && MeadowShotElapsed >= ShotDuration)
+        bShowRiversideArrivalReveal = true;
     if (!Camera || MeadowShotElapsed >= ShotDuration)
     {
         FinishMeadowCinematic(true);
@@ -1233,6 +1228,8 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     bMeadowCinematic = false;
     const bool bCrossing = bPillarCrossingShot;
     const bool bReunion = bVillageReunionShot;
+    const bool bArrivalReveal = bRiversideArrivalShot;
+    bRiversideArrivalShot = false;
     const bool bHadCamera = MeadowCamera.IsValid();
     bPillarCrossingShot = bVillageReunionShot = false;
     if (bRiversideScene)
@@ -1293,6 +1290,7 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 settled elapsed=%.2f"), MeadowShotElapsed);
         if (!Director()->StreamToChapter(this, UChapterDirectorSubsystem::RiversideId)) ShowArrivalFailure();
     }
+    if (bArrivalReveal) NoteRiversideTravelControl();
     if (bReunion && bHadCamera) FinishVillageEpilogue();
 }
 

@@ -358,6 +358,8 @@ private:
     void PresentVillageCredits();
     bool SaveVillageEpilogue(const FOpeningState& Progress);
     bool bReturnToVillage = false;
+    TWeakObjectPtr<ULevel> HomewardRetiringLevel;
+    double HomewardRetirementDeadline = 0.;
     bool bVillageReunionShot = false;
     bool bVillageCreditsShown = false;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideReturn;
@@ -386,6 +388,10 @@ private:
     void TryRevealRuins();
     bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
+    bool FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera, double Distance,
+        double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {});
+    bool StartRiversideArrivalReveal();
+    void NoteRiversideTravelControl();
     bool BeginMeadowCinematic(ULevel& Level, float FieldOfView);
     void TickMeadowCinematic(float DeltaTime);
     void FinishMeadowCinematic(bool bRestoreControl);
@@ -518,6 +524,8 @@ private:
     bool bArrivalDiagnostic = false;
     bool bMeadowEntrySeeded = true;
     bool bMeadowRiversideTravel = false;
+    bool bShowRiversideArrivalReveal = false;
+    bool bRiversideArrivalShot = false;
     bool bMeadowPillarUnlocked = false;
     TWeakObjectPtr<ULevel> MeadowLevel;
     TWeakObjectPtr<APlayerStart> MeadowArrival;

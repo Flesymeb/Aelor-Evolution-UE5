@@ -273,12 +273,9 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
             if (const auto* Arrival = RiversideArrival.Get(); IsRiverside() && Arrival)
                 BuildRiversideRescueProps(*Arrival->GetLevel());
         }), -5);
-    if (PillarCrossingSettledAt > 0.)
-    {
-        UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 settlement-to-control ms=%.1f"),
-            (FPlatformTime::Seconds() - PillarCrossingSettledAt) * 1000.);
-        PillarCrossingSettledAt = 0.;
-    }
+    const bool bReveal = bShowRiversideArrivalReveal;
+    bShowRiversideArrivalReveal = false;
+    if (!bReveal || !StartRiversideArrivalReveal()) NoteRiversideTravelControl();
     if (bRiversideOrenRescued) PresentRiversideReturn();
     if (bRiversideSavePending)
         SetFeedback(LOCTEXT("ArrivalSaveRetry", "Checkpoint unavailable. Press E to retry."), 0.f);
@@ -286,6 +283,14 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
         SetFeedback(LOCTEXT("LookoutArrival", "Follow the bank to the lookout. The old lamp is pulling toward the ruins."), 7.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside ready diagnostic_seed=%d direct=%d campaign_saved=%d xp=%d"),
         !bRiversideCampaign, bDirect, bRiversideCampaign && !bRiversideSavePending, State.XP);
+}
+
+void AAelorOpeningController::NoteRiversideTravelControl()
+{
+    if (PillarCrossingSettledAt <= 0.) return;
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 settlement-to-control ms=%.1f"),
+        (FPlatformTime::Seconds() - PillarCrossingSettledAt) * 1000.);
+    PillarCrossingSettledAt = 0.;
 }
 
 bool AAelorOpeningController::SaveRiversideProgress()
@@ -424,8 +429,22 @@ void AAelorOpeningController::TickRiverside()
         return;
     }
     if (!bLookoutInspected || !bRiversideArenaReady) return;
-    if (RiversideBoss.IsValid()) return;
     if (FVector::DistSquared2D(RiversideArenaCenter, Hero->GetActorLocation()) > FMath::Square(760.)) return;
+    if (auto* StagedBoss = RiversideBoss.Get())
+    {
+        if (!StagedBoss->IsHidden() || StagedBoss->GetMesh()->IsPSOPrecaching() ||
+            !AAelorRiversideRampage::AssetsReady()) return;
+        const auto* HeroCapsule = Cast<UCapsuleComponent>(Hero->GetRootComponent());
+        const double RequiredGap = StagedBoss->GetCapsuleComponent()->GetScaledCapsuleRadius() +
+            (HeroCapsule ? HeroCapsule->GetScaledCapsuleRadius() : 34.) + 10.;
+        if (FVector::DistSquared2D(StagedBoss->GetActorLocation(), Hero->GetActorLocation()) <
+            FMath::Square(RequiredGap)) return;
+
+        StagedBoss->SetActorEnableCollision(true);
+        StagedBoss->SetActorHiddenInGame(false);
+        BeginRiversideBossScene(*StagedBoss, false);
+        return;
+    }
     const double Now = GetWorld()->GetTimeSeconds();
     auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
     const auto* Arrival = RiversideArrival.Get();
@@ -443,7 +462,9 @@ void AAelorOpeningController::TickRiverside()
     if (!Boss->GetController()) { Boss->Destroy(); return; }
     Boss->Tags.Add(ArenaTag);
     RiversideBoss = Boss;
-    BeginRiversideBossScene(*Boss, false);
+    Boss->SetActorEnableCollision(false);
+    Boss->SetActorHiddenInGame(true);
+    Boss->GetMesh()->PrecachePSOs();
 }
 
 void AAelorOpeningController::BeginRiversideBossScene(AAelorRiversideRampage& Boss, bool bPhaseTwo)
