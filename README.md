@@ -33,7 +33,10 @@ Cycle 12 plans a playable four-role Slope Camp squad with shared alerts, attack 
 
 ### Developer
 
-No summary has been published.
+Cycle 12 built and loaded the four-member Meadow Slope Camp, Captain shield counterplay and readable combat HUD. Assisted play verified the four-member gate and one-time 1/3 lamp reward. Fresh Meadow handback missed the target at 43.79 s. The warm comparison took 8.05 s, and the final Village prefetch smoke took 8.31 s. Five repairs are pending independent verification.
+
+
+[Full record](.hoh/receipts/loop-0012/developer-9edd7d8b834b.json)
 
 ### Tester
 
@@ -41,7 +44,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
   - Independent Tester reports in cycles 2 and 11 identified dark Meadow views after successful export. The live and baseline harness already flags uniform images and mostly near-white images. Baseline replay still returns pass for both Meadow sets despite three views in each having over 96% of pixels at RGB 32 or below in every channel. The reproducible gap is in local image reporting. The staged change adds a conservative near-black warning and retains the existing capture, transport, ownership and Tester review paths.
 
 </details>
