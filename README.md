@@ -33,7 +33,12 @@ Cycle 18 prioritizes restoring playable Unreal, then connecting the earned Villa
 
 ### Developer
 
-No summary has been published.
+# Cycle 18 developer summary
+
+The UE 5.8.4 editor target compiled and linked from the final candidate inputs. The isolated standalone diagnostic loaded that module with only the project-declared plugins enabled. The final build initialized Title and queued the hidden Village stream. Windows queued Enter to the owned window. The game logged neither New Game nor Village input handback. Campaign travel, a live Rampage victory, CG09 resume, and comparative 1.0× entry timings remain unverified.
+
+
+[Full record](.hoh/receipts/loop-0018/developer-81280e00fd79.json)
 
 ### Tester
 
@@ -41,7 +46,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `src/hoh/e2e/unreal_build_source.py`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_unreal_editor_build.py`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `src/hoh/e2e/unreal_build_source.py`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_unreal_editor_build.py`
   - The stale connection pin prevented managed iterate dispatch in Cycles 15–17. The supported fresh-binding route reached the worker twice in Cycle 17, then rejected the source preimage. Both archived controller manifests contain all nine generated outputs from the settled Cycle 16 Editor build. Existing Windows adoption reads the worker build projection. Shared prepare now uses that same authenticated projection when the worker session is available through the owned mount.
 
 </details>
