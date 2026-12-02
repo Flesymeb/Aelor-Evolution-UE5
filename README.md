@@ -75,6 +75,8 @@ Cycle 15 QA is partial. All five UE 5.8.4 Editor modules verified against saved 
 
 - **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`
   - Cycles 13 and 14 report two first-attempt uses of viewport input to resume a focused pause menu, with successful Slate recovery in both roles. The current replay and player support already expose the Slate path. The role prompts omit the routing distinction, and Tester independently hit one recipe rejection because its save-policy hint omits the field location. Put both corrections at the point of use in the relevant prompts.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/tester.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_parallel_qa.py`
+  - Cycle 15 standalone smoke exited with code 3 before the target world was observed. The engine logged a failed generated-header rename in a WSL UNC UserDir and then a missing shader include. The current launcher derives UserDir from the evidence location, and its bounded summary omitted the actionable missing-header lines. Give roles an opt-in Windows drive location for runtime data and surface the original diagnostic.
 
 </details>
 
