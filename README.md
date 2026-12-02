@@ -33,7 +33,12 @@ Cycle 17 starts by restoring playable Unreal runtime, then targets a safe Rivers
 
 ### Developer
 
-No summary has been published.
+# Cycle 17 summary
+
+UE 5.8.4 compiled and linked the Riverside changes. The updated module loaded in the isolated Editor. Canonical Riverside loading remained at an async flush before PIE. The isolated smoke was stopped after seven minutes at that stage. Campaign travel, preparation, Phase 2 and victory persistence await runtime evidence. Issue statuses are unchanged.
+
+
+[Full record](.hoh/receipts/loop-0017/developer-8f062db38c4a.json)
 
 ### Tester
 
