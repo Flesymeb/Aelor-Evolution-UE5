@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 14</summary>
+
+### Planner
+
+Cycle 14 plans a skippable Stone Bridge aerial ambush with a fair first dive and a grounded melee opening. Four related repairs cover the Slope lamp lift, checkpoint retry, glare and overlapping HUD feedback. Cycle 13 verified four closures, while fresh Meadow entry still missed its timing target.
+
+
+[Full record](.hoh/receipts/loop-0014/planner-2e0699abbb3c.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 13</summary>
 
 ### Planner
