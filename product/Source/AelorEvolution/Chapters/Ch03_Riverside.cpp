@@ -239,6 +239,8 @@ void AAelorOpeningController::LockOldRiverside()
     RiversideNavBounds.Reset();
     RiversideBossAssets.Reset();
     RiversideArrival.Reset();
+    if (auto* ReturnPoint = RiversideReturn.Get()) ReturnPoint->Destroy();
+    RiversideReturn.Reset();
     RiversideCore.Reset();
     RiversideOren.Reset();
     RiversideBindings.Reset();
@@ -271,6 +273,13 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
             if (const auto* Arrival = RiversideArrival.Get(); IsRiverside() && Arrival)
                 BuildRiversideRescueProps(*Arrival->GetLevel());
         }), -5);
+    if (PillarCrossingSettledAt > 0.)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 settlement-to-control ms=%.1f"),
+            (FPlatformTime::Seconds() - PillarCrossingSettledAt) * 1000.);
+        PillarCrossingSettledAt = 0.;
+    }
+    if (bRiversideOrenRescued) PresentRiversideReturn();
     if (bRiversideSavePending)
         SetFeedback(LOCTEXT("ArrivalSaveRetry", "Checkpoint unavailable. Press E to retry."), 0.f);
     else if (!bLookoutInspected)
@@ -344,6 +353,7 @@ AActor* AAelorOpeningController::RiversideObjective() const
 {
     if (bRiversideRampageDefeated)
     {
+        if (RiversideReturn.IsValid()) return RiversideReturn.Get();
         if (bRiversideOrenRescued && RiversideOren.IsValid()) return RiversideOren.Get();
         if (RiversideCore.IsValid()) return RiversideCore.Get();
         return RiversideLookout.Get();
@@ -355,6 +365,7 @@ AActor* AAelorOpeningController::RiversideObjective() const
 
 FText AAelorOpeningController::RiversideObjectiveName() const
 {
+    if (RiversideReturn.IsValid()) return LOCTEXT("HomewardGate", "Homeward Gate");
     if (bRiversideRampageDefeated) return bRiversideOrenRescued ? LOCTEXT("Aftermath", "Riverside Refuge")
         : LOCTEXT("Core", "Corrupted Core");
     if (!bLookoutInspected) return LOCTEXT("LookoutName", "Riverside Lookout");
@@ -365,6 +376,7 @@ FText AAelorOpeningController::RiversideObjectiveName() const
 
 FText AAelorOpeningController::RiversideObjectiveText() const
 {
+    if (RiversideReturn.IsValid()) return LOCTEXT("ReturnHome", "Return to the village");
     if (bRiversideRampageDefeated) return bRiversideOrenRescued
         ? LOCTEXT("Rescued", "Oren is safe. The rift is closed.")
         : LOCTEXT("PurifyCore", "Purify the core with the Old Lamp");
@@ -378,7 +390,11 @@ FText AAelorOpeningController::RiversideObjectiveText() const
 void AAelorOpeningController::CommitRiversideState()
 {
     bRiversideSavePending = bRiversideCampaign && !SaveRiversideProgress();
-    if (!bRiversideSavePending) RiversideRecoveryState = State;
+    if (!bRiversideSavePending)
+    {
+        RiversideRecoveryState = State;
+        if (bRiversideOrenRescued) PresentRiversideReturn();
+    }
 }
 
 bool AAelorOpeningController::CanFightRiverside(const AAelorRiversideRampage& Boss) const

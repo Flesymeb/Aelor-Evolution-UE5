@@ -42,6 +42,9 @@ struct FStreamableHandle;
 UENUM()
 enum class EOpeningStep : uint8 { FindIsha, OpenChest, ClaimSupplies, EquipSword, Checkpoint };
 
+UENUM()
+enum class EAelorEnding : uint8 { None, ReunionPending, Complete, CreditsPending };
+
 USTRUCT()
 struct FOpeningState
 {
@@ -61,6 +64,9 @@ struct FOpeningState
     UPROPERTY() int32 FieldArrowsSpent = 0;
     UPROPERTY() bool bRidgeGuardDefeated = false;
 
+    UPROPERTY() bool bVillagePortalRestored = false;
+    UPROPERTY() EAelorEnding Ending = EAelorEnding::None;
+
     // Serialized names retained solely to read legacy v1/v2 tagged saves.
     UPROPERTY() int32 Medicine = 0;
     UPROPERTY() bool bOldLamp = false;
@@ -73,7 +79,7 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
-    static constexpr int32 CurrentVersion = 7;
+    static constexpr int32 CurrentVersion = 8;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
@@ -237,6 +243,7 @@ public:
     void ContinueGame();
     void ResumeGame();
     void ReturnToTitle();
+    void ContinueEpilogue();
     void QuitGame();
     void TogglePause();
     void ToggleInventory();
@@ -265,7 +272,8 @@ public:
     bool CanBeginArrival() const { return Mode == EMode::Title || IsPlaying(); }
     FText LoadingText() const;
     bool NeedsSwordForVillageArrival() const
-        { return bContinueRequested && ArrivalProgress.Inventory.HasSwordEquipped(); }
+        { return (bContinueRequested || bReturnToVillage) && ArrivalProgress.Inventory.HasSwordEquipped(); }
+    bool NeedsVillageReunionAssets() const { return ArrivalProgress.Ending != EAelorEnding::None; }
     enum class EArrivalResult { Waiting, Rejected, Ready };
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);
     void ReloadMeadowCheckpoint();
@@ -309,7 +317,7 @@ public:
     FSimpleMulticastDelegate OnStateChanged;
 
 private:
-    enum class EMode { Title, Loading, Playing, Paused, Inventory };
+    enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending };
     bool ReadCheckpoint(FOpeningState& Out, FName& Chapter) const;
     static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
     const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out) const;
@@ -342,6 +350,18 @@ private:
     void LockOldRiverside();
     void PresentRiversideArrival(bool bDirect);
     bool SaveRiversideProgress();
+    void PresentRiversideReturn();
+    void UseRiversideReturn();
+    bool CommitVillageReturn(const FOpeningState& Progress);
+    void PresentVillageEpilogue();
+    void FinishVillageEpilogue();
+    void PresentVillageCredits();
+    bool SaveVillageEpilogue(const FOpeningState& Progress);
+    bool bReturnToVillage = false;
+    bool bVillageReunionShot = false;
+    bool bVillageCreditsShown = false;
+    TWeakObjectPtr<AAelorOpeningLandmark> RiversideReturn;
+    TWeakObjectPtr<AAelorOpeningLandmark> VillageOren;
     static bool HasRiversideBeaconHistory(const TSet<FName>& Lit);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit = [] { return true; });
@@ -357,6 +377,7 @@ private:
     void TickMeadow();
     bool StartMeadowBossReveal(AAelorStoneBridgeCaptain& Boss);
     bool StartFinalRekindle();
+    void StartPillarCrossing(AAelorOpeningLandmark& Target);
     void ShowFinalLightStage(int32 Stage);
     void TickRuinsApproach();
     void ResetRuinsEncounter();
@@ -378,6 +399,8 @@ private:
     TWeakObjectPtr<AAelorStoneBridgeCaptain> MeadowBossRevealSubject;
     TWeakObjectPtr<UNiagaraComponent> MeadowRevealDebris;
     TSet<FName> MeadowBossRevealsSeen;
+    bool bPillarCrossingShot = false;
+    double PillarCrossingSettledAt = 0.;
     bool bFinalLampShot = false;
     bool bFinalRekindlePending = false;
     int32 FinalLightStage = 0;
@@ -392,6 +415,7 @@ private:
     void PrimeOutpost();
     static bool CanUseVillagePortal(const FOpeningState& Progress);
     void UseVillagePortal();
+    void PresentVillageGate();
     void BindRidge(ULevel& Level);
     void TickRidge();
     void ClearRidge(bool bClearSites);
@@ -418,7 +442,6 @@ private:
     TMap<FName, TWeakObjectPtr<AAelorOutpostLandmark>> OutpostDrops;
     TSharedPtr<FStreamableHandle> OutpostAssets;
     TWeakObjectPtr<AAelorOpeningLandmark> RidgeMarker;
-    bool bVillagePortalRestored = false;
     TSharedPtr<FStreamableHandle> VillageGateAssets;
     TWeakObjectPtr<ATargetPoint> RidgeSite;
     TWeakObjectPtr<ATargetPoint> RidgePatrol;

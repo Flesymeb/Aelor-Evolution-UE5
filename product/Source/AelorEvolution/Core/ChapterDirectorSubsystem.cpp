@@ -310,13 +310,13 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     bReportedLoaded = false;
     UE_LOG(LogTemp, Display, TEXT("Aelor: chapter request id=%s"), *ChapterId.ToString());
     Controller->BeginArrival(ChapterId, RequestTime, bDiagnostic);
-    QueueArrivalAssets(ChapterId, Controller->NeedsSwordForVillageArrival());
+    QueueArrivalAssets(ChapterId, Controller->NeedsSwordForVillageArrival(), Controller->NeedsVillageReunionAssets());
     World->GetTimerManager().SetTimer(TransitionTimer, this,
         &UChapterDirectorSubsystem::PollTransition, .05f, true);
     return true;
 }
 
-void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsSword)
+void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsSword, bool bNeedsReunion)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(AelorChapterQueueArrivalAssets);
     bArrivalAssetsChecked = false;
@@ -328,6 +328,12 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
         for (const TCHAR* Path : AelorArrivalAssets::Hero) RequiredArrivalPaths.Emplace(Path);
         if (bNeedsSword || ChapterId == RiversideId)
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::PatrolSword);
+        if (ChapterId == VillageId && bNeedsReunion)
+        {
+            RequiredArrivalPaths.Emplace(AelorArrivalAssets::OrenMesh);
+            RequiredArrivalPaths.Emplace(AelorArrivalAssets::OrenIdle);
+            RequiredArrivalPaths.Emplace(AelorArrivalAssets::BeaconLantern);
+        }
         if (ChapterId == RiversideId)
         {
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::DraughtPickup);

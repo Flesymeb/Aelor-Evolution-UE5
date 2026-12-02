@@ -19,7 +19,9 @@ class UAelorOpeningMenu : public UCommonActivatableWidget
 {
     GENERATED_BODY()
 public:
-    void SetMode(bool bIsPause, bool bIsLoading) { bPause = bIsPause; bLoading = bIsLoading; }
+    void SetMode(bool bIsPause, bool bIsLoading, bool bIsEnding)
+    { bPause = bIsPause; bLoading = bIsLoading; bEnding = bIsEnding; }
+    bool FocusInitialButton();
     TSharedPtr<SWidget> GetKeyboardTarget();
 
 protected:
@@ -33,10 +35,12 @@ private:
     UFUNCTION() void OnContinue();
     UFUNCTION() void OnResume();
     UFUNCTION() void OnTitle();
+    UFUNCTION() void OnEpilogue();
     UFUNCTION() void OnQuit();
     UPROPERTY() TObjectPtr<UButton> Initial;
     bool bPause = false;
     bool bLoading = false;
+    bool bEnding = false;
 };
 
 UCLASS()
@@ -88,8 +92,14 @@ UCLASS()
 class UAelorSlopeRekindleOverlay : public UUserWidget
 {
     GENERATED_BODY()
+public:
+    void SetCaption(const FText& Text);
+    void ShowCredits();
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
+private:
+    UPROPERTY() TObjectPtr<UTextBlock> Caption;
+    UPROPERTY() TObjectPtr<UVerticalBox> Credits;
 };
 
 UCLASS()

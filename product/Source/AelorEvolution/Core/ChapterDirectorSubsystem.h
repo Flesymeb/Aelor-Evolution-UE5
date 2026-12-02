@@ -45,7 +45,7 @@ private:
     void ClearPrefetch();
     void RecordTravelStage(const TCHAR* Stage, FName ChapterId, uint64 TravelId, double Began) const;
     void RecordPrefetchQueued(FName ChapterId);
-    void QueueArrivalAssets(FName ChapterId, bool bNeedsSword);
+    void QueueArrivalAssets(FName ChapterId, bool bNeedsSword, bool bNeedsReunion = false);
     void RestoreLoadingPriority(UWorld& World);
     bool bRestoreLoadingPriority = false;
     bool bPreviousLoadingPriority = false;

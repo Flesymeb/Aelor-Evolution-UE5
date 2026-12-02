@@ -403,29 +403,41 @@ void AAelorOpeningController::UseVillagePortal()
 {
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth <= 0 ||
         !CanUseVillagePortal(State) || Director()->IsPending()) return;
-    if (!bVillagePortalRestored)
+    if (!State.bVillagePortalRestored)
     {
-        bVillagePortalRestored = true;
-        const TWeakObjectPtr<AAelorOpeningLandmark> Gate = RidgeMarker;
-        VillageGateAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-            FSoftObjectPath(GateEffect), FStreamableDelegate::CreateWeakLambda(this, [this, Gate]
-            {
-                auto* Marker = Gate.Get();
-                auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(GateEffect);
-                if (!Marker || Marker != RidgeMarker.Get() || !bVillagePortalRestored || !System) return;
-                auto* Effect = NewObject<UNiagaraComponent>(Marker);
-                Effect->SetupAttachment(Marker->GetRootComponent());
-                Effect->SetAsset(System);
-                Effect->SetRelativeLocation(FVector(0, 0, 100));
-                Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
-                Effect->RegisterComponent();
-            }));
+        State.bVillagePortalRestored = true;
+        if (!SaveVillageProgress())
+        {
+            State.bVillagePortalRestored = false;
+            SetFeedback(LOCTEXT("GateSaveFailed", "Checkpoint unavailable. Press E to restore the gate again."), 0.f);
+            return;
+        }
+        PresentVillageGate();
         if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::BeaconChime))
             UGameplayStatics::PlaySoundAtLocation(this, Sound, RidgeMarker->GetActorLocation());
         SetFeedback(LOCTEXT("GateRestored", "The Old Lamp restored the Meadow Gate."), 4.f);
         return;
     }
     if (!Director()->StreamToChapter(this, UChapterDirectorSubsystem::MeadowId)) ShowArrivalFailure();
+}
+
+void AAelorOpeningController::PresentVillageGate()
+{
+    if (!State.bVillagePortalRestored || !RidgeMarker.IsValid() || VillageGateAssets) return;
+    const TWeakObjectPtr<AAelorOpeningLandmark> Gate = RidgeMarker;
+    VillageGateAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        FSoftObjectPath(GateEffect), FStreamableDelegate::CreateWeakLambda(this, [this, Gate]
+        {
+            auto* Marker = Gate.Get();
+            auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(GateEffect);
+            if (!Marker || Marker != RidgeMarker.Get() || !State.bVillagePortalRestored || !System) return;
+            auto* Effect = NewObject<UNiagaraComponent>(Marker);
+            Effect->SetupAttachment(Marker->GetRootComponent());
+            Effect->SetAsset(System);
+            Effect->SetRelativeLocation(FVector(0, 0, 100));
+            Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
+            Effect->RegisterComponent();
+        }));
 }
 
 AAelorOpeningLandmark* AAelorOpeningController::OutpostObjective() const
@@ -441,7 +453,7 @@ FText AAelorOpeningController::OutpostObjectiveText() const
     if (State.bBowChestClaimed)
     {
         if (CanUseVillagePortal(State) && RidgeMarker.IsValid())
-            return bVillagePortalRestored ? LOCTEXT("ReachGate", "Enter the Meadow Gate")
+            return State.bVillagePortalRestored ? LOCTEXT("ReachGate", "Enter the Meadow Gate")
                 : LOCTEXT("RestoreGate", "Restore the Meadow Gate with the Old Lamp");
         if (State.bRidgeGuardDefeated) return LOCTEXT("RidgeClear", "Watch Ridge secured");
         if (!RidgeMarker.IsValid()) return LOCTEXT("RidgeMissing", "Outpost clear");
@@ -594,7 +606,6 @@ void AAelorOpeningController::ClearRidge(bool bClearSites)
         RidgeSite.Reset();
         RidgePatrol.Reset();
         RidgeMarker.Reset();
-        bVillagePortalRestored = false;
         VillageGateAssets.Reset();
     }
 }

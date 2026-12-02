@@ -68,25 +68,6 @@ const FName WindGapTag(TEXT("Meadow_StoneBridgeWindGap"));
 constexpr TCHAR GuardianDebrisPath[] = TEXT("/Game/Effects/FallingPebbles/Niagara/NS_Pebbles.NS_Pebbles");
 constexpr TCHAR LampLiftSource[] = TEXT("/Game/Evolution/Animation/A_AelorDrinkDraught.A_AelorDrinkDraught");
 
-void ApplyMeadowCameraSettings(UCameraComponent& Camera)
-{
-    auto& Settings = Camera.PostProcessSettings;
-    Settings.bOverride_BloomIntensity = true;
-    Settings.BloomIntensity = .19f;
-    Settings.bOverride_LensFlareIntensity = true;
-    Settings.LensFlareIntensity = 0.f;
-    Settings.bOverride_ColorCorrectionHighlightsMax = true;
-    Settings.ColorCorrectionHighlightsMax = 1.f;
-    Settings.bOverride_ColorGainHighlights = true;
-    Settings.ColorGainHighlights = FVector4(.76, .78, .83, 1.);
-    Settings.bOverride_LocalExposureHighlightContrastScale = true;
-    Settings.LocalExposureHighlightContrastScale = .78f;
-    Settings.bOverride_LocalExposureShadowContrastScale = true;
-    Settings.LocalExposureShadowContrastScale = .68f;
-    Settings.bOverride_BloomThreshold = true;
-    Settings.BloomThreshold = 2.f;
-}
-
 FOpeningState MeadowSeed()
 {
     FOpeningState Seed;
@@ -161,7 +142,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareChapter(
     if (ChapterId == UChapterDirectorSubsystem::MeadowId) return PrepareMeadow(Level, Start);
     if (ChapterId == UChapterDirectorSubsystem::RiversideId) return PrepareRiverside(Level, Start);
     if (ChapterId != UChapterDirectorSubsystem::VillageId) return EArrivalResult::Rejected;
-    if (!bContinueRequested) ArrivalProgress = FOpeningState{};
+    if (!bContinueRequested && !bReturnToVillage) ArrivalProgress = FOpeningState{};
     return PrepareVillage(Level, Start) ? EArrivalResult::Ready : EArrivalResult::Rejected;
 }
 
@@ -242,7 +223,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
 
     const bool bResume = bContinueRequested && !bArrivalDiagnostic;
     const bool bEarnedEntry = !bArrivalDiagnostic && !bResume &&
-        ActiveChapter == UChapterDirectorSubsystem::VillageId && bVillagePortalRestored && CanUseVillagePortal(State);
+        ActiveChapter == UChapterDirectorSubsystem::VillageId && State.bVillagePortalRestored && CanUseVillagePortal(State);
     FOpeningState Entry = bEarnedEntry ? State : MeadowSeed();
     TSet<FName> Defeated, Lit, Claimed;
     const APlayerStart* Anchor = &Start;
@@ -848,8 +829,7 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
     if (MeadowPillar.Get() == &Target)
     {
         if (!bMeadowPillarUnlocked || Director()->IsPending()) return;
-        bMeadowRiversideTravel = true;
-        if (!Director()->StreamToChapter(GetWorld(), UChapterDirectorSubsystem::RiversideId)) ShowArrivalFailure();
+        StartPillarCrossing(Target);
         return;
     }
 
@@ -1018,11 +998,6 @@ void AAelorOpeningController::ResetBridgeEncounter(bool bResetSeen)
     NextBridgeAttempt = 0.;
     bBridgeVictoryPending = false;
     if (bResetSeen) bBridgeRevealSeen = false;
-}
-
-void AAelorOpeningPawn::SetMeadowCameraTreatment(bool bEnabled)
-{
-    if (bEnabled) ApplyMeadowCameraSettings(*View);
 }
 
 bool AAelorOpeningPawn::BeginLampLift()
@@ -1198,42 +1173,9 @@ void AAelorOpeningController::ShowFinalLightStage(int32 Stage)
     if (Stage == BeaconTotal + 1) UpdateMeadowPillar();
 }
 
-bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfView)
-{
-    auto* Hero = GetPawn<AAelorOpeningPawn>();
-    if (!Hero || bMeadowCinematic) return false;
-    FActorSpawnParameters Spawn;
-    Spawn.OverrideLevel = &Level;
-    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    auto* Camera = GetWorld()->SpawnActor<ACameraActor>(MeadowCameraStart,
-        (MeadowCameraAim - MeadowCameraStart).Rotation(), Spawn);
-    if (!Camera) return false;
-    Camera->GetCameraComponent()->SetFieldOfView(FieldOfView);
-    ApplyMeadowCameraSettings(*Camera->GetCameraComponent());
-    auto* Lens = Camera->GetCameraComponent();
-    Lens->PostProcessSettings.bOverride_MotionBlurAmount = true;
-    Lens->PostProcessSettings.MotionBlurAmount = 0.f;
-    Lens->bConstrainAspectRatio = false;
-    MeadowCamera = Camera;
-    MeadowShotElapsed = 0.f;
-    bMeadowCinematic = true;
-    Hero->CancelStrike();
-    Hero->CancelDraught();
-    Hero->CancelBow();
-    Hero->StopJumping();
-    Hero->ConsumeMovementInputVector();
-    Hero->GetCharacterMovement()->StopMovementImmediately();
-    FlushPressedKeys();
-    if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
-    MeadowCinematicOverlay = CreateWidget<UAelorSlopeRekindleOverlay>(this, UAelorSlopeRekindleOverlay::StaticClass());
-    if (MeadowCinematicOverlay) MeadowCinematicOverlay->AddToViewport(5);
-    SetViewTarget(Camera);
-    return true;
-}
-
 void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
-    const float ShotDuration = bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
+    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 7.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : 3.6f;
     auto* Camera = MeadowCamera.Get();
     MeadowShotElapsed += DeltaTime;
@@ -1245,6 +1187,8 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
     const float T = FMath::SmoothStep(0.f, ShotDuration, MeadowShotElapsed);
     FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, T);
     FVector Aim = FMath::Lerp(MeadowCameraAim, MeadowCameraEndAim, T);
+    if (bVillageReunionShot && MeadowShotElapsed >= 8.f && !bVillageCreditsShown)
+        PresentVillageCredits();
     if (bRiversideRescueScene)
     {
         if (bRiversideRescueLamp)
@@ -1287,6 +1231,10 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
 {
     if (!bMeadowCinematic) return;
     bMeadowCinematic = false;
+    const bool bCrossing = bPillarCrossingShot;
+    const bool bReunion = bVillageReunionShot;
+    const bool bHadCamera = MeadowCamera.IsValid();
+    bPillarCrossingShot = bVillageReunionShot = false;
     if (bRiversideScene)
     {
         bRiversideScene = false;
@@ -1297,7 +1245,7 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     if (bRiversideRescueLamp)
         if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->EndLampLift();
     bRiversideRescueLamp = false;
-    if (bRescue && bRestoreControl && MeadowCamera.IsValid()) FinishRiversideRescue();
+    if (bRescue && bRestoreControl && bHadCamera) FinishRiversideRescue();
     const bool bSlope = bSlopeLampShot;
     const bool bFinal = bFinalLampShot;
     bSlopeLampShot = bFinalLampShot = false;
@@ -1338,6 +1286,14 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     }
     if (auto* Camera = MeadowCamera.Get()) Camera->Destroy();
     MeadowCamera.Reset();
+    if (!bRestoreControl) return;
+    if (bCrossing)
+    {
+        PillarCrossingSettledAt = FPlatformTime::Seconds();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 settled elapsed=%.2f"), MeadowShotElapsed);
+        if (!Director()->StreamToChapter(this, UChapterDirectorSubsystem::RiversideId)) ShowArrivalFailure();
+    }
+    if (bReunion && bHadCamera) FinishVillageEpilogue();
 }
 
 void AAelorOpeningController::UpdateMeadowPillar()

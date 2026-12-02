@@ -336,6 +336,7 @@ void AAelorOpeningController::BeginPlay()
             (FPlatformTime::Seconds() - TitleStart) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorTitleInputReady"));
         Director()->PrefetchVillage(GetWorld());
+        if (GetWorld()->URL.HasOption(TEXT("AelorNewGame"))) EnterVillage(false);
     }
 }
 
@@ -351,7 +352,7 @@ void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 
 bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
 {
-    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != CurrentVersion) return false;
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != CurrentVersion) return false;
     FOpeningState Decoded = Progress;
     if (Version == LegacyVersion)
     {
@@ -388,6 +389,19 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
 {
     const auto* Save = &Data;
     FOpeningState P;
+    if (Save->Progress.Ending != EAelorEnding::None)
+    {
+        if (Save->Version != UAelorOpeningSave::CurrentVersion ||
+            (Save->Progress.Ending != EAelorEnding::ReunionPending && Save->Progress.Ending != EAelorEnding::Complete &&
+                Save->Progress.Ending != EAelorEnding::CreditsPending) ||
+            Save->ChapterId != UChapterDirectorSubsystem::VillageId || Save->CheckpointId != TEXT("Ch01_Homecoming") ||
+            !Save->bRiversideRampageDefeated || !Save->bRiversideOrenRescued ||
+            !HasRiversideBeaconHistory(Save->LitBeaconIds) || !Save->ResolveProgress(2, P) || !CanUseVillagePortal(P) ||
+            P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
+            P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0) return false;
+        Out = MoveTemp(P);
+        return true;
+    }
     if (Save->ChapterId == UChapterDirectorSubsystem::MeadowId)
     {
         if (!Save->bMeadowCampaignEligible || !Save->ResolveProgress(2, P) ||
@@ -410,7 +424,7 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
         Out = MoveTemp(P);
         return true;
     }
-    if (!Save->ResolveProgress(1, P)) return false;
+    if (!Save->ResolveProgress(1, P) || (P.bVillagePortalRestored && !CanUseVillagePortal(P))) return false;
     const FName ExpectedAnchor = P.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
     if (Save->Version >= 3 &&
         (Save->ChapterId != UChapterDirectorSubsystem::VillageId || Save->CheckpointId != ExpectedAnchor))
@@ -506,7 +520,15 @@ void AAelorOpeningController::EnterVillage(bool bContinue)
         ShowArrivalFailure();
 }
 
-void AAelorOpeningController::StartNewGame() { EnterVillage(false); }
+void AAelorOpeningController::StartNewGame()
+{
+    if (Mode == EMode::Ending)
+    {
+        UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Frontend")), true, TEXT("AelorNewGame"));
+        return;
+    }
+    EnterVillage(false);
+}
 void AAelorOpeningController::ContinueGame() { EnterVillage(true); }
 
 FText AAelorOpeningController::LoadingText() const
@@ -555,7 +577,7 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     if (!DestIsha || !DestChest ||
         FVector::Dist2D(DestIsha->GetActorLocation(), DestChest->GetActorLocation()) < 200.) return false;
     const APlayerStart* Arrival = &Start;
-    if (ArrivalProgress.Step == EOpeningStep::Checkpoint)
+    if (ArrivalProgress.Step == EOpeningStep::Checkpoint && ArrivalProgress.Ending == EAelorEnding::None)
     {
         Arrival = nullptr;
         const FName AnchorTag = ArrivalProgress.OutpostDefeats.IsEmpty()
@@ -568,13 +590,20 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
             }
         if (!Arrival) return false;
     }
-    if (!SpawnAt(*Arrival, ArrivalProgress, DestIsha, DestChest)) return false;
+    if (!SpawnAt(*Arrival, ArrivalProgress, DestIsha, DestChest, [this]
+    {
+        return !bReturnToVillage || CommitVillageReturn(ArrivalProgress);
+    })) return false;
+    bReturnToVillage = false;
     LockOldMeadow();
     LockOldRiverside();
     Isha = DestIsha;
     Chest = DestChest;
-    BindOutpost(*Level);
-    BindRidge(*Level);
+    if (ArrivalProgress.Ending == EAelorEnding::None)
+    {
+        BindOutpost(*Level);
+        BindRidge(*Level);
+    }
     return true;
 }
 
@@ -586,9 +615,10 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
     FCollisionQueryParams FloorQuery(SCENE_QUERY_STAT(OpeningArrivalFloor), false, GetPawn());
     if (!GetWorld()->LineTraceSingleByChannel(Floor, Anchor - FVector(0, 0, 45),
         Anchor - FVector(0, 0, 155), ECC_Visibility, FloorQuery) ||
-        Floor.bStartPenetrating || Floor.ImpactNormal.Z < .72f ||
+        Floor.bStartPenetrating || !Floor.GetActor() || Floor.ImpactNormal.Z < .72f ||
         Anchor.Z - Floor.ImpactPoint.Z < 72. || Anchor.Z - Floor.ImpactPoint.Z > 120. ||
-        Floor.GetActor() == IgnoreFirst || Floor.GetActor() == IgnoreSecond)
+        Floor.GetActor() == IgnoreFirst || Floor.GetActor() == IgnoreSecond ||
+        (Progress.Ending != EAelorEnding::None && Floor.GetActor()->GetLevel() != Arrival.GetLevel()))
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: arrival floor rejected anchor=%s support=%s hit=%s start_inside=%d"),
             *Arrival.PlayerStartTag.ToString(), *GetNameSafe(Floor.GetActor()), *Floor.ImpactPoint.ToCompactString(),
@@ -671,6 +701,12 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
             bMeadowEntrySeeded, bDirect, MeadowDefeated.Num(), MeadowLit.Num(), State.XP);
         return;
     }
+    if (State.Ending != EAelorEnding::None)
+    {
+        PresentVillageEpilogue();
+        return;
+    }
+    PresentVillageGate();
     if (auto* Crate = BowChest.Get())
         Crate->PresentChest(State.OutpostDefeats.Num() < 2, State.bBowChestOpened, State.bBowChestClaimed, false);
     if (State.Step == EOpeningStep::Checkpoint) PrimeOutpost();
@@ -687,6 +723,8 @@ void AAelorOpeningController::ShowArrivalFailure()
     bArrivalMoveRequested = false;
     ArrivalProgress = State;
     bMeadowRiversideTravel = false;
+    PillarCrossingSettledAt = 0.;
+    bReturnToVillage = false;
     bContinueRequested = false;
     if (Mode == EMode::Playing)
     {
@@ -714,7 +752,7 @@ void AAelorOpeningController::OpenMenu()
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     Menu = CreateWidget<UAelorOpeningMenu>(this, UAelorOpeningMenu::StaticClass());
     if (!Menu) return;
-    Menu->SetMode(Mode == EMode::Paused, Mode == EMode::Loading);
+    Menu->SetMode(Mode == EMode::Paused, Mode == EMode::Loading, Mode == EMode::Ending);
     Menu->AddToViewport(10);
     Menu->ActivateWidget();
     bShowMouseCursor = true;
@@ -723,6 +761,7 @@ void AAelorOpeningController::OpenMenu()
     Input.SetWidgetToFocus(Menu->GetKeyboardTarget());
     Input.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     SetInputMode(Input);
+    if (!Menu->FocusInitialButton()) Menu->SetUserFocus(this);
 }
 
 void AAelorOpeningController::TogglePause()
@@ -803,14 +842,14 @@ void AAelorOpeningController::CloseInventory()
 
 void AAelorOpeningController::ReturnToTitle()
 {
-    if (Mode != EMode::Paused) return;
+    if (Mode != EMode::Paused && Mode != EMode::Ending) return;
     SetPause(false);
     UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Frontend")));
 }
 
 void AAelorOpeningController::QuitGame()
 {
-    if (Mode == EMode::Title)
+    if (Mode == EMode::Title || Mode == EMode::Ending)
         UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 
@@ -818,6 +857,7 @@ AActor* AAelorOpeningController::ObjectiveTarget() const
 {
     if (IsRiverside()) return RiversideObjective();
     if (IsMeadow()) return MeadowObjective();
+    if (State.Ending != EAelorEnding::None) return nullptr;
     if (State.Step == EOpeningStep::FindIsha) return Isha.Get();
     return State.Step == EOpeningStep::Checkpoint ? OutpostObjective() : Chest.Get();
 }
@@ -833,6 +873,7 @@ FText AAelorOpeningController::ObjectiveName() const
 {
     if (IsRiverside()) return RiversideObjectiveName();
     if (IsMeadow()) return MeadowObjectiveName();
+    if (State.Ending != EAelorEnding::None) return FText::GetEmpty();
     if (State.Step == EOpeningStep::Checkpoint)
         return CanUseVillagePortal(State) && RidgeMarker.IsValid() ? LOCTEXT("PortalName", "Meadow Gate") :
             State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
@@ -844,6 +885,7 @@ FText AAelorOpeningController::ObjectiveText() const
 {
     if (IsRiverside()) return RiversideObjectiveText();
     if (IsMeadow()) return MeadowObjectiveText();
+    if (State.Ending != EAelorEnding::None) return LOCTEXT("ReturnedHome", "Oren is home");
     switch (State.Step)
     {
         case EOpeningStep::FindIsha: return LOCTEXT("FindIsha", "Speak with Isha");
@@ -858,9 +900,10 @@ FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
     if (Focus.Get() == RidgeMarker.Get() && CanUseVillagePortal(State))
-        return bVillagePortalRestored ? LOCTEXT("EnterGate", "E   Enter Meadow")
+        return State.bVillagePortalRestored ? LOCTEXT("EnterGate", "E   Enter Meadow")
             : LOCTEXT("RestoreGate", "E   Restore with the Old Lamp");
     if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
+    if (Focus.Get() == RiversideReturn.Get()) return LOCTEXT("HomePrompt", "E   Return to the village");
     if (IsRiverside()) return Focus.Get() == RiversideSupply.Get()
         ? LOCTEXT("RiversideSupplyPrompt", "E   Take 2 healing draughts")
         : LOCTEXT("LookoutPrompt", "E   Survey the ruins");
@@ -891,7 +934,7 @@ bool AAelorOpeningController::CanUse(const AAelorOpeningLandmark& Target) const
 
 void AAelorOpeningController::UpdateFocus()
 {
-    auto* Candidate = IsRiverside() ? (bRiversideRampageDefeated ? nullptr : Cast<AAelorOpeningLandmark>(ObjectiveTarget())) :
+    auto* Candidate = IsRiverside() ? (bRiversideRampageDefeated ? RiversideReturn.Get() : Cast<AAelorOpeningLandmark>(ObjectiveTarget())) :
         IsMeadow() ? FindMeadowFocus() :
         (State.Step == EOpeningStep::Checkpoint ? FindOutpostFocus() :
             Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
@@ -926,7 +969,8 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
         UE_LOG(LogTemp, Display, TEXT("Aelor: first movement response id=%s ms=%.1f"),
             *ActiveChapter.ToString(), (FPlatformTime::Seconds() - ArrivalRequestTime) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorChapterMoveResponse %s"), *ActiveChapter.ToString());
-        if (ActiveChapter == UChapterDirectorSubsystem::VillageId) Director()->ScheduleMeadowPrefetch(GetWorld());
+        if (ActiveChapter == UChapterDirectorSubsystem::VillageId && State.Ending == EAelorEnding::None)
+            Director()->ScheduleMeadowPrefetch(GetWorld());
         ArrivalRequestTime = 0.;
         bArrivalMoveRequested = false;
     }
@@ -955,6 +999,11 @@ void AAelorOpeningController::UseFocusedTarget()
     }
     auto* Target = Focus.Get();
     if (!IsPlaying()) return;
+    if (State.Ending == EAelorEnding::ReunionPending || State.Ending == EAelorEnding::CreditsPending)
+    {
+        FinishVillageEpilogue();
+        return;
+    }
     if (IsRiverside() && bRiversideSavePending)
     {
         CommitRiversideState();
@@ -965,7 +1014,8 @@ void AAelorOpeningController::UseFocusedTarget()
     if (!Target || !CanUse(*Target)) return;
     if (IsRiverside())
     {
-        if (Target == RiversideLookout.Get()) InspectRiversideLookout();
+        if (Target == RiversideReturn.Get()) UseRiversideReturn();
+        else if (Target == RiversideLookout.Get()) InspectRiversideLookout();
         else if (Target == RiversideSupply.Get()) ClaimRiversideSupply();
         return;
     }
@@ -1069,6 +1119,8 @@ void AAelorOpeningController::WriteCheckpoint(bool bEquipmentChange)
 }
 bool AAelorOpeningController::SaveVillageProgress()
 {
+    if (ActiveChapter == UChapterDirectorSubsystem::VillageId && State.Ending != EAelorEnding::None)
+        return SaveVillageEpilogue(State);
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.Step != EOpeningStep::Checkpoint ||
         VillageCombatUncommitted() || !ValidateOutpostProgress(State)) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));

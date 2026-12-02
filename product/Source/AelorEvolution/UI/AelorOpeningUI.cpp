@@ -149,7 +149,7 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
     {
         auto* Panel = WidgetTree->ConstructWidget<UCanvasPanel>();
         WidgetTree->RootWidget = Panel;
-        if (!bPause)
+        if (!bPause && !bEnding)
         {
             auto* Cover = Image(*WidgetTree, TEXT("T_TitleBackdrop"), false, FVector2D(1920, 1080));
             auto* CoverPlace = Panel->AddChildToCanvas(Cover);
@@ -166,12 +166,13 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
         ContentSlot->SetPadding(FMargin(42, 42, 42, 45));
         ContentSlot->SetHorizontalAlignment(HAlign_Center);
         ContentSlot->SetVerticalAlignment(VAlign_Center);
-        At(*Panel, *Composition, FVector2D(bPause ? .5 : .29, .52), FVector2D(.5), FVector2D::ZeroVector);
+        At(*Panel, *Composition, FVector2D(bPause || bEnding ? .5 : .29, .52), FVector2D(.5), FVector2D::ZeroVector);
 
         auto* Eyebrow = Text(*WidgetTree, LOCTEXT("AelorBrand", "AELOR'S ADVENTURE"), 18.f, Gold, true);
         AddLine(*Column, *Eyebrow, 0, HAlign_Center);
         auto* Title = Text(*WidgetTree,
-            bPause ? LOCTEXT("PauseHeading", "Paused") : LOCTEXT("Title", "The Returning Light"), bPause ? 38.f : 35.f, Ivory, true);
+            bPause ? LOCTEXT("PauseHeading", "Paused") : bEnding ? LOCTEXT("EndingHeading", "Homecoming")
+                : LOCTEXT("Title", "The Returning Light"), bPause ? 38.f : 35.f, Ivory, true);
         AddLine(*Column, *Title, 4, HAlign_Center);
 
         auto AddButton = [&](int32 Id, FText Label, bool bEnabled = true)
@@ -201,6 +202,13 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
         auto* PC = GetOwningPlayer<AAelorOpeningController>();
         if (bLoading)
             AddLine(*Column, *Text(*WidgetTree, PC ? PC->LoadingText() : LOCTEXT("Loading", "Preparing the route…"), 23.f), 25, HAlign_Center);
+        else if (bEnding)
+        {
+            AddButton(1, LOCTEXT("Continue", "Continue"))->OnClicked.AddDynamic(this, &ThisClass::OnEpilogue);
+            AddButton(4, LOCTEXT("Return", "Return to Title"))->OnClicked.AddDynamic(this, &ThisClass::OnTitle);
+            AddButton(0, LOCTEXT("NewGame", "New Game"))->OnClicked.AddDynamic(this, &ThisClass::OnStart);
+            AddButton(2, LOCTEXT("Quit", "Quit"))->OnClicked.AddDynamic(this, &ThisClass::OnQuit);
+        }
         else if (bPause)
         {
             AddButton(3, LOCTEXT("Resume", "Resume"))->OnClicked.AddDynamic(this, &ThisClass::OnResume);
@@ -228,6 +236,13 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
 
 UWidget* UAelorOpeningMenu::NativeGetDesiredFocusTarget() const { return Initial; }
 TSharedPtr<SWidget> UAelorOpeningMenu::GetKeyboardTarget() { return Initial ? Initial->TakeWidget() : TakeWidget(); }
+bool UAelorOpeningMenu::FocusInitialButton()
+{
+    if (!Initial) return false;
+    Initial->SetUserFocus(GetOwningPlayer());
+    return true;
+}
+
 FReply UAelorOpeningMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
     if (bPause && (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::P))
@@ -242,6 +257,7 @@ void UAelorOpeningMenu::OnStart() { if (auto* PC = GetOwningPlayer<AAelorOpening
 void UAelorOpeningMenu::OnContinue() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ContinueGame(); }
 void UAelorOpeningMenu::OnResume() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ResumeGame(); }
 void UAelorOpeningMenu::OnTitle() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ReturnToTitle(); }
+void UAelorOpeningMenu::OnEpilogue() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ContinueEpilogue(); }
 void UAelorOpeningMenu::OnQuit() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->QuitGame(); }
 
 TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
@@ -463,8 +479,27 @@ TSharedRef<SWidget> UAelorSlopeRekindleOverlay::RebuildWidget()
         auto* Controls = AelorTheme::Text(*WidgetTree, LOCTEXT("SlopeRekindleControls", "P  Pause    ·    E  Skip"),
             20, AelorTheme::Ivory, false);
         AelorTheme::At(*Panel, *Controls, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -42));
+        Caption = Text(*WidgetTree, FText::GetEmpty(), 25.f, Ivory);
+        AelorTheme::At(*Panel, *Caption, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -94));
+        Credits = WidgetTree->ConstructWidget<UVerticalBox>();
+        AddLine(*Credits, *Text(*WidgetTree, LOCTEXT("CreditTitle", "Aelor's Adventure: The Returning Light"), 44.f, Gold, true), 0, HAlign_Center);
+        AddLine(*Credits, *Text(*WidgetTree, LOCTEXT("CreditThanks", "Thank you for playing"), 27.f, Ivory), 20, HAlign_Center);
+        AddLine(*Credits, *Text(*WidgetTree, LOCTEXT("CreditAssets", "Built with Unreal Engine and Epic Games’ Paragon assets"), 18.f, Ivory), 12, HAlign_Center);
+        AelorTheme::At(*Panel, *Credits, FVector2D(.5, .39), FVector2D(.5), FVector2D::ZeroVector);
+        Credits->SetVisibility(ESlateVisibility::Collapsed);
     }
     return Super::RebuildWidget();
+}
+
+void UAelorSlopeRekindleOverlay::SetCaption(const FText& InText)
+{
+    if (Caption) Caption->SetText(InText);
+}
+
+void UAelorSlopeRekindleOverlay::ShowCredits()
+{
+    if (Caption) Caption->SetVisibility(ESlateVisibility::Collapsed);
+    if (Credits) Credits->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()
