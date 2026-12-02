@@ -58,6 +58,7 @@ inline constexpr TCHAR OrenRelease[] = TEXT("/Game/ParagonFengMao/Characters/Her
 inline constexpr TCHAR OrenIdle[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Idle.Idle");
 inline constexpr TCHAR OrenChains[] = TEXT("/Game/CustomAssets/Spike/SM_SpikeChains_01_N1.SM_SpikeChains_01_N1");
 
+inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, OrenIdle, OrenChains};
 inline constexpr const TCHAR* RiversideRescue[] = {OrenMesh, OrenBound, OrenRelease, OrenIdle, OrenChains};
 
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim};

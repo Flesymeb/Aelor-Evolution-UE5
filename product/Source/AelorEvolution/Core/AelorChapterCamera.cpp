@@ -2,6 +2,7 @@
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
@@ -10,6 +11,17 @@
 
 namespace
 {
+void ApplyVillageReturnExposure(UCameraComponent& Camera)
+{
+    auto& Settings = Camera.PostProcessSettings;
+    Settings.bOverride_AutoExposureMethod = true;
+    Settings.AutoExposureMethod = AEM_Manual;
+    Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    Settings.AutoExposureApplyPhysicalCameraExposure = false;
+    Settings.bOverride_AutoExposureBias = true;
+    Settings.AutoExposureBias = -9.5f;
+}
+
 void ApplyMeadowCameraSettings(UCameraComponent& Camera)
 {
     auto& Settings = Camera.PostProcessSettings;
@@ -49,11 +61,14 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
     auto* Lens = Camera->GetCameraComponent();
     if (ActiveChapter == UChapterDirectorSubsystem::VillageId)
     {
+        if (!bContinueRequested)
+        {
+            // The streamed return keeps the brighter lighting context through control handback.
+            ApplyVillageReturnExposure(*Lens);
+            if (auto* GameplayLens = Hero->FindComponentByClass<UCameraComponent>())
+                ApplyVillageReturnExposure(*GameplayLens);
+        }
         auto& Settings = Lens->PostProcessSettings;
-        Settings.bOverride_AutoExposureBias = true;
-        // A live return inherits the bright Riverside exposure. A title
-        // resume opens a fresh Village view and uses the map's normal grade.
-        Settings.AutoExposureBias = bContinueRequested ? 0.f : -9.f;
         Settings.bOverride_BloomIntensity = true;
         Settings.BloomIntensity = .08f;
     }
@@ -76,6 +91,7 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
     MeadowCinematicOverlay = CreateWidget<UAelorSlopeRekindleOverlay>(this, UAelorSlopeRekindleOverlay::StaticClass());
     if (MeadowCinematicOverlay) MeadowCinematicOverlay->AddToViewport(5);
     SetViewTarget(Camera);
+    if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
     return true;
 }
 
@@ -124,23 +140,60 @@ bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVec
 bool AAelorOpeningController::StartRiversideArrivalReveal()
 {
     auto* Oren = RiversideOren.Get();
-    const auto* Arrival = RiversideArrival.Get();
+    auto* Core = RiversideCore.Get();
     const auto* Lookout = RiversideLookout.Get();
-    if (!Oren || !Arrival || !Lookout) return false;
+    if (!Oren || !Lookout) return false;
 
     FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideArrivalReveal), false, GetPawn());
     Query.AddIgnoredActor(Oren);
-    if (auto* Core = RiversideCore.Get()) Query.AddIgnoredActor(Core);
+    if (Core) Query.AddIgnoredActor(Core);
     if (auto* Bindings = RiversideBindings.Get()) Query.AddIgnoredActor(Bindings);
-    const FVector Aim = Oren->GetActorLocation() + FVector(0, 0, 36);
-    if (!FrameChapterSubject(Aim, Lookout->GetActorLocation() - Aim, 540., 85., Query))
-        return false;
+
+    RiversideArrivalViews.Reset();
+    const FVector LookoutPoint = Lookout->GetActorLocation();
+    const auto Frame = [&](const FVector& Aim, double Distance, double Height,
+        TConstArrayView<FVector> Focus = {})
+    {
+        return FrameChapterSubject(Aim, LookoutPoint - Aim, Distance, Height, Query, Focus);
+    };
+    const auto AddCut = [this]()
+    {
+        RiversideArrivalViews.Emplace((MeadowCameraAim - MeadowCameraStart).Rotation(), MeadowCameraStart);
+    };
+
+    const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 20);
+    if (Frame(OrenFocus, 405., 56.)) AddCut();
+    if (Core)
+    {
+        const FVector CoreFocus = Core->GetActorLocation();
+        if (Frame(CoreFocus, 550., 160.)) AddCut();
+        const FVector Pair[] = {OrenFocus, CoreFocus};
+        const FVector Center = (CoreFocus + OrenFocus) * .5;
+        const FVector Bankward = (LookoutPoint - Center).GetSafeNormal2D();
+        const FVector Side = FVector::CrossProduct(FVector::UpVector, Bankward);
+        const FVector ApproachFocus = FMath::Lerp(Center, LookoutPoint, .55);
+        const FVector PanoramaFocus[] = {OrenFocus, CoreFocus, ApproachFocus};
+        const FVector Aim = FMath::Lerp(Center, ApproachFocus, .4);
+        if (FrameChapterSubject(Aim, Side, 1420., 380., Query, PanoramaFocus) ||
+            FrameChapterSubject(Aim, -Side, 1420., 380., Query, PanoramaFocus) ||
+            Frame(Center, 1260., 280., Pair))
+        {
+            // Start with the bank and arena, then cut to the captive and the core.
+            RiversideArrivalViews.Insert(FTransform((MeadowCameraAim - MeadowCameraStart).Rotation(),
+                MeadowCameraStart), 0);
+        }
+    }
+    if (RiversideArrivalViews.IsEmpty()) return false;
+    const FTransform& OpeningView = RiversideArrivalViews[0];
+    MeadowCameraStart = OpeningView.GetLocation();
+    MeadowCameraAim = MeadowCameraStart + OpeningView.GetRotation().GetForwardVector();
+    RiversideArrivalViewIndex = 0;
     bRiversideArrivalShot = BeginMeadowCinematic(*Oren->GetLevel(), 62.f);
     if (bRiversideArrivalShot && MeadowCinematicOverlay)
         MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorRiverside", "ArrivalReveal",
-            "Beyond the river, Oren is held beside the rift."));
-    UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 Riverside reveal started=%d subject=%s"),
-        bRiversideArrivalShot, *Oren->GetName());
+            "Follow the riverbank to the ruins. Oren is bound beside the corruption core."));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 Riverside reveal started=%d shots=%d subject=%s core=%s"),
+        bRiversideArrivalShot, RiversideArrivalViews.Num(), *Oren->GetName(), *GetNameSafe(Core));
     return bRiversideArrivalShot;
 }
 

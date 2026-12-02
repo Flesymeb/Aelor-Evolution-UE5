@@ -1,4 +1,5 @@
 #include "Chapters/Ch02_Meadow.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Chapters/StoneBridgeCaptain.h"
 #include "Chapters/MeadowWyvern.h"
 #include "Core/ChapterDirectorSubsystem.h"
@@ -562,7 +563,7 @@ void AAelorOpeningController::SpawnMeadowReward(int32 Index)
 void AAelorOpeningController::TickMeadow()
 {
     const int32 Index = MeadowRouteIndex();
-    if (MeadowLit.Num() >= BeaconTotal - 1) Director()->PrefetchRiverside();
+    if (!MeadowLit.IsEmpty()) Director()->PrefetchRiverside();
     if (Index <= 0 || !GetPawn()) return;
     if (Index == 1 && NeedsBridgeWyvern())
     {
@@ -1168,15 +1169,30 @@ void AAelorOpeningController::ShowFinalLightStage(int32 Stage)
 
 void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
-    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 4.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
+    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : 3.6f;
     auto* Camera = MeadowCamera.Get();
+    const float PreviousElapsed = MeadowShotElapsed;
     MeadowShotElapsed += DeltaTime;
+    TickRiversideEntrance(PreviousElapsed);
     if (Camera && bPillarCrossingShot && MeadowShotElapsed >= ShotDuration)
         bShowRiversideArrivalReveal = true;
     if (!Camera || MeadowShotElapsed >= ShotDuration)
     {
         FinishMeadowCinematic(true);
+        return;
+    }
+    if (bRiversideArrivalShot)
+    {
+        const int32 Index = FMath::Min(RiversideArrivalViews.Num() - 1,
+            FMath::FloorToInt(MeadowShotElapsed / ShotDuration * RiversideArrivalViews.Num()));
+        if (Index != RiversideArrivalViewIndex && RiversideArrivalViews.IsValidIndex(Index))
+        {
+            const FTransform& View = RiversideArrivalViews[Index];
+            Camera->SetActorLocationAndRotation(View.GetLocation(), View.GetRotation());
+            if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+            RiversideArrivalViewIndex = Index;
+        }
         return;
     }
     const float T = FMath::SmoothStep(0.f, ShotDuration, MeadowShotElapsed);
@@ -1230,10 +1246,13 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     const bool bReunion = bVillageReunionShot;
     const bool bArrivalReveal = bRiversideArrivalShot;
     bRiversideArrivalShot = false;
+    RiversideArrivalViews.Reset();
     const bool bHadCamera = MeadowCamera.IsValid();
     bPillarCrossingShot = bVillageReunionShot = false;
     if (bRiversideScene)
     {
+        if (bRiversideEntranceFade && PlayerCameraManager) PlayerCameraManager->StopCameraFade();
+        bRiversideEntranceFade = false;
         bRiversideScene = false;
         if (bRestoreControl) ArmRiversideBoss();
     }

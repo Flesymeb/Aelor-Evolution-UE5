@@ -859,7 +859,7 @@ void AAelorOpeningController::ResumeGame()
 void AAelorOpeningController::ToggleInventory()
 {
     if (!IsPlaying() || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsRiverside()) ||
-        (RiversideBoss.IsValid() && !bRiversideRampageDefeated) ||
+        (bRiversideBossRevealed && !bRiversideRampageDefeated) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return;
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     if (!Hero || Hero->IsBusyForInventory()) return;

@@ -335,6 +335,7 @@ private:
     EArrivalResult PrepareRiverside(ULevel* Level, const APlayerStart& Start);
     void InspectRiversideLookout();
     void TickRiverside();
+    void TickRiversideEntrance(float PreviousElapsed);
     void RetryRiversideFight();
     void RetireRiversideBoss();
     void ArmRiversideBoss();
@@ -526,6 +527,8 @@ private:
     bool bMeadowRiversideTravel = false;
     bool bShowRiversideArrivalReveal = false;
     bool bRiversideArrivalShot = false;
+    TArray<FTransform, TInlineAllocator<3>> RiversideArrivalViews;
+    int32 RiversideArrivalViewIndex = 0;
     bool bMeadowPillarUnlocked = false;
     TWeakObjectPtr<ULevel> MeadowLevel;
     TWeakObjectPtr<APlayerStart> MeadowArrival;
@@ -539,10 +542,12 @@ private:
     FVector RiversideArenaCenter = FVector::ZeroVector;
     double RiversideHitRecoveryUntil = 0.;
     double RiversideSpawnAttemptAt = 0.;
+    double RiversideBossRenderDeadline = 0.;
     double RiversideRescueAfter = 0.;
     bool bRiversideArenaReady = false;
     bool bRiversidePackChanged = false;
     bool bRiversideScene = false;
+    bool bRiversideEntranceFade = false;
     bool bRiversideRescueScene = false;
     bool bRiversideOrenRescued = false;
     bool bRiversideRescueLamp = false;

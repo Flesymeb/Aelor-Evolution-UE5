@@ -3,7 +3,9 @@
 #include "Chapters/Ch02_Meadow.h"
 #include "Chapters/RiversideRampage.h"
 #include "Animation/AnimSequence.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -17,10 +19,13 @@
 #include "Engine/Level.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
+#include "MaterialShaderPrecompileMode.h"
+#include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "TimerManager.h"
+#include "UI/AelorOpeningUI.h"
 
 #define LOCTEXT_NAMESPACE "AelorRiverside"
 
@@ -428,20 +433,34 @@ void AAelorOpeningController::TickRiverside()
         }
         return;
     }
-    if (!bLookoutInspected || !bRiversideArenaReady) return;
-    if (FVector::DistSquared2D(RiversideArenaCenter, Hero->GetActorLocation()) > FMath::Square(760.)) return;
+    if (!bRiversideArenaReady) return;
+    const double ArenaDistanceSq = FVector::DistSquared2D(RiversideArenaCenter, Hero->GetActorLocation());
+    if (ArenaDistanceSq > FMath::Square(2400.)) return;
     if (auto* StagedBoss = RiversideBoss.Get())
     {
-        if (!StagedBoss->IsHidden() || StagedBoss->GetMesh()->IsPSOPrecaching() ||
-            !AAelorRiversideRampage::AssetsReady()) return;
+        if (!bLookoutInspected || !StagedBoss->IsHidden() || ArenaDistanceSq > FMath::Square(760.)) return;
+        auto* Mesh = StagedBoss->GetMesh();
+        const int32 SlotCount = Mesh->GetNumMaterials();
+        int32 ReadySlots = 0;
+        for (int32 Index = 0; Index < SlotCount; ++Index)
+            if (const auto* Material = Mesh->GetMaterial(Index);
+                Material && !Material->IsCompiling() && Material->IsComplete())
+                ++ReadySlots;
+        const bool bPSOPending = Mesh->IsPSOPrecaching();
+        const bool bRenderReady = SlotCount > 0 && ReadySlots == SlotCount && !bPSOPending;
+        if (!bRenderReady && FPlatformTime::Seconds() < RiversideBossRenderDeadline) return;
         const auto* HeroCapsule = Cast<UCapsuleComponent>(Hero->GetRootComponent());
         const double RequiredGap = StagedBoss->GetCapsuleComponent()->GetScaledCapsuleRadius() +
             (HeroCapsule ? HeroCapsule->GetScaledCapsuleRadius() : 34.) + 10.;
         if (FVector::DistSquared2D(StagedBoss->GetActorLocation(), Hero->GetActorLocation()) <
             FMath::Square(RequiredGap)) return;
 
+        StagedBoss->SetActorRotation((Hero->GetActorLocation() - StagedBoss->GetActorLocation())
+            .GetSafeNormal2D().Rotation());
         StagedBoss->SetActorEnableCollision(true);
         StagedBoss->SetActorHiddenInGame(false);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Rampage first reveal ready_slots=%d/%d pso_pending=%d timed_out=%d"),
+            ReadySlots, SlotCount, bPSOPending, !bRenderReady);
         BeginRiversideBossScene(*StagedBoss, false);
         return;
     }
@@ -464,13 +483,27 @@ void AAelorOpeningController::TickRiverside()
     RiversideBoss = Boss;
     Boss->SetActorEnableCollision(false);
     Boss->SetActorHiddenInGame(true);
-    Boss->GetMesh()->PrecachePSOs();
+    auto* Mesh = Boss->GetMesh();
+#if WITH_EDITOR
+    TSet<UMaterialInterface*> Requested;
+    for (int32 Index = 0; Index < Mesh->GetNumMaterials(); ++Index)
+    {
+        auto* Material = Mesh->GetMaterial(Index);
+        if (!Material || Requested.Contains(Material)) continue;
+        Requested.Add(Material);
+        if (!Material->IsComplete() && !Material->IsCompiling())
+            Material->CacheShaders(EMaterialShaderPrecompileMode::Background);
+    }
+#endif
+    Mesh->PrestreamTextures(20.f, true);
+    Mesh->PrecachePSOs();
+    RiversideBossRenderDeadline = FPlatformTime::Seconds() + 8.;
 }
 
 void AAelorOpeningController::BeginRiversideBossScene(AAelorRiversideRampage& Boss, bool bPhaseTwo)
 {
     if (!IsPlaying() || RiversideBoss.Get() != &Boss || !GetPawn()) return;
-    Boss.HoldForScene(bPhaseTwo);
+    if (bPhaseTwo) Boss.HoldForScene(true);
     const FVector At = Boss.GetActorLocation() + FVector(0, 0, 80);
     const FVector TowardPlayer = (GetPawn()->GetActorLocation() - At).GetSafeNormal2D();
     const FVector Side(-TowardPlayer.Y, TowardPlayer.X, 0);
@@ -484,9 +517,33 @@ void AAelorOpeningController::BeginRiversideBossScene(AAelorRiversideRampage& Bo
             *CameraPoint = Obstruction.Location + (At - *CameraPoint).GetSafeNormal() * 35.;
     MeadowCameraAim = MeadowCameraEndAim = At;
     bRiversideScene = BeginMeadowCinematic(*Boss.GetLevel(), bPhaseTwo ? 49.f : 55.f);
-    if (!bRiversideScene) ArmRiversideBoss();
+    bRiversideEntranceFade = bRiversideScene && !bPhaseTwo && PlayerCameraManager;
+    if (bRiversideEntranceFade)
+    {
+        PlayerCameraManager->SetManualCameraFade(1.f, FLinearColor::Black, false);
+        if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(Boss.EncounterName());
+    }
+    else if (bRiversideScene && !bPhaseTwo) Boss.HoldForScene(false);
+    else if (!bRiversideScene) ArmRiversideBoss();
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside boss scene phase=%d started=%d"),
         bPhaseTwo ? 2 : 1, bRiversideScene);
+}
+
+void AAelorOpeningController::TickRiversideEntrance(float PreviousElapsed)
+{
+    if (!bRiversideEntranceFade || !PlayerCameraManager) return;
+    // A view through the entrance camera requests the same draw passes as the reveal.
+    constexpr float DrawLead = 1.5f;
+    constexpr float FadeEnd = DrawLead + .3f;
+    if (PreviousElapsed >= FadeEnd) return;
+    const float Opacity = 1.f - FMath::SmoothStep(DrawLead, FadeEnd, MeadowShotElapsed);
+    PlayerCameraManager->SetManualCameraFade(Opacity, FLinearColor::Black, false);
+    if (PreviousElapsed < DrawLead && MeadowShotElapsed >= DrawLead)
+    {
+        if (auto* Boss = RiversideBoss.Get()) Boss->HoldForScene(false);
+        if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(FText::GetEmpty());
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG07 first reveal camera lead-in complete"));
+    }
 }
 
 void AAelorOpeningController::ArmRiversideBoss()
@@ -580,23 +637,45 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
     {
         FActorSpawnParameters Spawn;
         Spawn.OverrideLevel = &Level;
-        const FVector Point = RiversideArenaCenter + FVector(0, 0, 30);
+        const FVector Point = RiversideArenaCenter + FVector(0, 0, 115);
+        const auto* Lookout = RiversideLookout.Get();
+        const FVector TowardBank = Lookout ? (Lookout->GetActorLocation() - Point).GetSafeNormal2D() : FVector::ForwardVector;
         if (auto* Core = GetWorld()->SpawnActor<AActor>(Point, FRotator::ZeroRotator, Spawn))
         {
             auto* Anchor = NewObject<USceneComponent>(Core);
             Core->SetRootComponent(Anchor);
             Anchor->RegisterComponent();
-            Core->SetActorLocation(Point);
+            Core->SetActorLocationAndRotation(Point, TowardBank.Rotation());
             Core->Tags.Add(TEXT("CH03Core"));
             RiversideCore = Core;
             if (auto* Effect = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(CoreEffect))
             {
                 auto* Rift = NewObject<UNiagaraComponent>(Core);
                 Rift->SetupAttachment(Anchor);
+#if WITH_EDITOR
+                if (Effect->NeedsRequestCompile()) Effect->RequestCompile(false);
+#endif
+                Rift->SetAutoActivate(false);
                 Rift->SetAsset(Effect);
-                Rift->SetSystemFixedBounds(FBox(FVector(-550), FVector(550)));
+                // The Lyra emitter's surface is normal to its local Y axis and starts closed.
+                Rift->SetRelativeRotation(FRotator(0, 90, 0));
+                Rift->SetRelativeLocation(FVector(0, 0, -95));
+                Rift->SetSystemFixedBounds(FBox(FVector(-500), FVector(500)));
                 Rift->RegisterComponent();
+                Rift->SetVariableBool(TEXT("User.SystemEntered"), true);
+                Rift->SetVariableFloat(TEXT("User.PortalWidth"), 190.f);
+                Rift->SetVariableFloat(TEXT("User.PortalHeight"), 220.f);
+                Rift->SetVariableFloat(TEXT("User.Brightness"), .85f);
+                Rift->Activate(true);
                 RiversideCoreEffect = Rift;
+
+                auto* Light = NewObject<UPointLightComponent>(Core);
+                Light->SetupAttachment(Anchor);
+                Light->SetLightColor(FLinearColor(.43f, .10f, .83f));
+                Light->SetIntensity(5800.f);
+                Light->SetAttenuationRadius(720.f);
+                Light->SetCastShadows(false);
+                Light->RegisterComponent();
             }
         }
     }
@@ -695,6 +774,7 @@ void AAelorOpeningController::PresentOrenRescue(bool bAnimate)
     {
         Core->SetActorHiddenInGame(true);
         Core->SetActorEnableCollision(false);
+        if (auto* Light = Core->FindComponentByClass<UPointLightComponent>()) Light->SetVisibility(false);
         if (bAnimate)
             if (auto* Cue = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::BeaconChime))
                 UGameplayStatics::PlaySoundAtLocation(this, Cue, Core->GetActorLocation());
