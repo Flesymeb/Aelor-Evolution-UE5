@@ -36,6 +36,7 @@
 namespace
 {
 const FString MeadowSlot(TEXT("Aelor_Meadow_Diagnostic_v1"));
+const FString MeadowCampaignSlot(TEXT("Aelor_Meadow_Campaign_Recovery"));
 struct FMeadowSite
 {
     FName Beacon, Enemy, Checkpoint, Nav, Reward;
@@ -133,6 +134,8 @@ void AAelorOpeningController::SeedMeadowDraughtForPIE()
     FAelorInventory Trial = State.Inventory;
     if (!Trial.TryAdd(Trial.HealingDraught, 2) || !Trial.TryBindQuickItem(Trial.HealingDraught)) return;
     bMeadowDraughtSeeded = true;
+    bMeadowEntrySeeded = true;
+    bMeadowRunHasCheckpoint = false;
     State.Inventory = MoveTemp(Trial);
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
     SetFeedback(LOCTEXT("DraughtDiagnostic", "Diagnostic kit: two healing draughts assigned."), 2.f);
@@ -272,8 +275,10 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
         NewPillar->Tags.Add(PillarId);
         NewPillar->ConfigurePillar();
     }
-    const bool bDiagnostic = State.Inventory.Count(FAelorInventory::OldLamp) == 0 || !State.Inventory.HasSwordEquipped();
-    const FOpeningState Entry = bDiagnostic ? MeadowSeed() : State;
+    const bool bHasCampaignKit = ActiveChapter == UChapterDirectorSubsystem::VillageId &&
+        State.Step == EOpeningStep::Checkpoint && State.Inventory.Count(FAelorInventory::OldLamp) == 1 &&
+        State.Inventory.HasSwordEquipped() && State.bBowChestClaimed;
+    const FOpeningState Entry = bHasCampaignKit ? State : MeadowSeed();
     if (!SpawnAt(Start, Entry, Route[0].Lamp.Get(), Route[0].Squad[0].Get()))
     {
         RetireNew();
@@ -290,7 +295,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
     MeadowPillar = NewPillar;
     UpdateMeadowPillar();
     MeadowEntryProgress = Entry;
-    bMeadowEntrySeeded = bDiagnostic;
+    bMeadowEntrySeeded = bArrivalDiagnostic || !bHasCampaignKit;
     Isha.Reset();
     Chest.Reset();
     ArrivalProgress = Entry;
@@ -401,6 +406,7 @@ void AAelorOpeningController::LockOldMeadow()
     MeadowLevel.Reset();
     MeadowArrival.Reset();
     bMeadowRunHasCheckpoint = bMeadowCheckpointWritten = bMeadowRiversideTravel = false;
+    bMeadowEntrySeeded = true;
 #if WITH_EDITOR
     bMeadowDraughtSeeded = false;
 #endif
@@ -537,6 +543,7 @@ void AAelorOpeningController::SpawnMeadowReward(int32 Index)
 void AAelorOpeningController::TickMeadow()
 {
     const int32 Index = MeadowRouteIndex();
+    if (Index == INDEX_NONE && bMeadowPillarUnlocked) Director()->PrefetchRiverside();
     if (Index <= 0 || !GetPawn()) return;
     if (Index == 1 && NeedsBridgeWyvern())
     {
@@ -1188,7 +1195,7 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
 
 void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
-    const float ShotDuration = bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
+    const float ShotDuration = bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : 3.6f;
     auto* Camera = MeadowCamera.Get();
     MeadowShotElapsed += DeltaTime;
@@ -1232,6 +1239,11 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
 {
     if (!bMeadowCinematic) return;
     bMeadowCinematic = false;
+    if (bRiversideScene)
+    {
+        bRiversideScene = false;
+        if (bRestoreControl) ArmRiversideBoss();
+    }
     const bool bSlope = bSlopeLampShot;
     const bool bFinal = bFinalLampShot;
     bSlopeLampShot = bFinalLampShot = false;
@@ -1306,7 +1318,9 @@ bool AAelorOpeningController::WriteMeadowCheckpoint()
     Save->DefeatedIds = MeadowDefeated;
     Save->LitBeaconIds = MeadowLit;
     Save->MeadowRewardClaims = MeadowClaimed;
-    const bool bSaved = UGameplayStatics::SaveGameToSlot(Save, MeadowSlot, 0);
+    Save->bMeadowCampaignEligible = !bMeadowEntrySeeded;
+    const bool bSaved = UGameplayStatics::SaveGameToSlot(Save,
+        bMeadowEntrySeeded ? MeadowSlot : MeadowCampaignSlot, 0);
     bMeadowRunHasCheckpoint |= bSaved;
     if (bSaved && MeadowLit.Num() == BeaconTotal && !bMeadowPillarUnlocked)
     {
@@ -1319,9 +1333,11 @@ bool AAelorOpeningController::WriteMeadowCheckpoint()
 bool AAelorOpeningController::ReadMeadowCheckpoint(FOpeningState& Out, TSet<FName>& Defeated, TSet<FName>& Lit,
     TSet<FName>& Claimed, FName& Anchor) const
 {
-    const auto* Save = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(MeadowSlot, 0));
+    const auto* Save = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(
+        bMeadowEntrySeeded ? MeadowSlot : MeadowCampaignSlot, 0));
     FOpeningState Progress;
-    if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId || !Save->ResolveProgress(2, Progress) ||
+    if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId ||
+        Save->bMeadowCampaignEligible == bMeadowEntrySeeded || !Save->ResolveProgress(2, Progress) ||
         Progress.Inventory.Count(FAelorInventory::OldLamp) != 1 || !Progress.Inventory.HasSwordEquipped())
         return false;
 

@@ -3,6 +3,7 @@
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/Ch02_Meadow.h"
+#include "Chapters/RiversideRampage.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
@@ -132,7 +133,8 @@ void AAelorFieldArrow::Impact(const FHitResult& Contact)
     if (auto* Hero = SourcePawn.Get())
     {
         auto* Guard = Cast<AAelorMeadowGuard>(Contact.GetActor());
-        const bool bDamaged = Guard && Guard->ReceiveStrike(*Hero, Damage);
+        auto* Boss = Cast<AAelorRiversideRampage>(Contact.GetActor());
+        const bool bDamaged = Guard ? Guard->ReceiveStrike(*Hero, Damage) : Boss && Boss->ReceiveStrike(*Hero, Damage);
         Hero->PlayContact(Contact.bStartPenetrating ? GetActorLocation() : FVector(Contact.ImpactPoint), !bDamaged);
         UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow impact actor=%s damage=%d blocked=%d"),
             *GetNameSafe(Contact.GetActor()), bDamaged ? Damage : 0, !bDamaged);
@@ -453,7 +455,7 @@ bool AAelorOpeningController::IsBowPreparing() const
 bool AAelorOpeningController::CanUseBow(const AAelorOpeningPawn& Hero) const
 {
     return IsPlaying() && GetPawn() == &Hero && State.CurrentHealth > 0 &&
-        (ActiveChapter == UChapterDirectorSubsystem::VillageId || IsMeadow()) && !Director()->IsPending() &&
+        (ActiveChapter == UChapterDirectorSubsystem::VillageId || IsMeadow() || IsRiverside()) && !Director()->IsPending() &&
         State.bBowChestClaimed && State.Inventory.HasBowEquipped();
 }
 

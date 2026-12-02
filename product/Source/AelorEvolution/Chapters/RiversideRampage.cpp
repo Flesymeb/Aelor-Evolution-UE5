@@ -1,0 +1,511 @@
+#include "Chapters/RiversideRampage.h"
+
+#include "Animation/AnimSequence.h"
+#include "BehaviorTree/BehaviorTree.h"
+#include "BehaviorTree/BehaviorTreeComponent.h"
+#include "BehaviorTree/BlackboardComponent.h"
+#include "BehaviorTree/BlackboardData.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Bool.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Float.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Int.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Object.h"
+#include "BehaviorTree/Blackboard/BlackboardKeyType_Vector.h"
+#include "BehaviorTree/Composites/BTComposite_Selector.h"
+#include "BehaviorTree/Composites/BTComposite_Sequence.h"
+#include "BehaviorTree/Tasks/BTTask_Wait.h"
+#include "Chapters/Ch01_Village.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/ChapterArrivalAssets.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
+#include "NavigationSystem.h"
+#include "Particles/ParticleSystem.h"
+#include "Perception/AIPerceptionComponent.h"
+#include "Perception/AISense_Hearing.h"
+#include "Perception/AISenseConfig_Hearing.h"
+#include "Perception/AISenseConfig_Sight.h"
+#include "Sound/SoundBase.h"
+
+#define LOCTEXT_NAMESPACE "RiversideRampage"
+
+namespace
+{
+#define RAMPAGE_PATH TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/ParagonRampage/")
+#define RAMPAGE_HERO RAMPAGE_PATH TEXT("Characters/Heroes/Rampage/")
+constexpr auto RampageMesh = RAMPAGE_HERO TEXT("Meshes/Rampage.Rampage");
+constexpr auto Idle = RAMPAGE_HERO TEXT("Animations/Idle_Biped.Idle_Biped");
+constexpr auto Run = RAMPAGE_HERO TEXT("Animations/Jog_Biped_Fwd.Jog_Biped_Fwd");
+constexpr auto Claw = RAMPAGE_HERO TEXT("Animations/Attack_Biped_Melee_A.Attack_Biped_Melee_A");
+constexpr auto Rip = RAMPAGE_HERO TEXT("Animations/Ability_RipNToss_Rip.Ability_RipNToss_Rip");
+constexpr auto Effort = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Effort_Ability_E_01.Rampage_Effort_Ability_E_01");
+constexpr auto Snarl = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Ability_LMB_Engage_010.Rampage_Ability_LMB_Engage_010");
+constexpr auto RockMesh = RAMPAGE_PATH TEXT("FX/Meshes/Debris/SM_Rampage_Rock_FragA.SM_Rampage_Rock_FragA");
+constexpr auto ContactFX = RAMPAGE_PATH TEXT("FX/Particles/Abilities/Primary/FX/P_Rampage_Melee_Impact.P_Rampage_Melee_Impact");
+constexpr auto Telegraph = TEXT("/Game/Aelor/Chapters/CH03/M_RiverSlamWarning210.M_RiverSlamWarning210");
+#undef RAMPAGE_HERO
+#undef RAMPAGE_PATH
+
+const FName TargetKey(TEXT("TargetActor")), LastKey(TEXT("LastKnownLocation")), SightKey(TEXT("HasLineOfSight")),
+    HomeKey(TEXT("HomeLocation")), LeashKey(TEXT("LeashRadius")), PhaseKey(TEXT("Phase")),
+    CooldownKey(TEXT("AttackCooldown")), HearingKey(TEXT("HearingAlert"));
+
+bool HasClearLine(const AActor& From, const AActor& To)
+{
+    FHitResult Hit;
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(RampageVisibility), false, &From);
+    return !From.GetWorld()->LineTraceSingleByChannel(Hit, From.GetActorLocation() + FVector(0, 0, 65),
+        To.GetActorLocation() + FVector(0, 0, 30), ECC_Visibility, Query) || Hit.GetActor() == &To;
+}
+}
+
+void UAelorRampageDecision::SetDecision(ERampageDecision InDecision)
+{
+    Decision = InDecision;
+    const TCHAR* Names[] = {TEXT("Hold through reveal, windup and recovery"), TEXT("Engage visible target"),
+        TEXT("Investigate last sensed location"), TEXT("Return to arena home")};
+    NodeName = Names[static_cast<int32>(Decision)];
+}
+
+EBTNodeResult::Type UAelorRampageDecision::ExecuteTask(UBehaviorTreeComponent& Owner, uint8*)
+{
+    auto* Brain = Cast<AAelorRampageBrain>(Owner.GetAIOwner());
+    return Brain && Brain->RunDecision(Decision) ? EBTNodeResult::Succeeded : EBTNodeResult::Failed;
+}
+
+AAelorRampageBrain::AAelorRampageBrain()
+{
+    Senses = CreateDefaultSubobject<UAIPerceptionComponent>(TEXT("ArenaPerception"));
+    SetPerceptionComponent(*Senses);
+    auto* Sight = CreateDefaultSubobject<UAISenseConfig_Sight>(TEXT("ArenaSight"));
+    Sight->SightRadius = 2000.f;
+    Sight->LoseSightRadius = 2300.f;
+    Sight->PeripheralVisionAngleDegrees = 120.f;
+    Sight->DetectionByAffiliation.bDetectNeutrals = true;
+    Sight->SetMaxAge(3.f);
+    auto* Hearing = CreateDefaultSubobject<UAISenseConfig_Hearing>(TEXT("ArenaHearing"));
+    Hearing->HearingRange = 1700.f;
+    Hearing->DetectionByAffiliation.bDetectNeutrals = true;
+    Hearing->SetMaxAge(3.f);
+    Senses->ConfigureSense(*Sight);
+    Senses->ConfigureSense(*Hearing);
+    Senses->SetDominantSense(Sight->GetSenseImplementation());
+    Senses->OnTargetPerceptionUpdated.AddDynamic(this, &AAelorRampageBrain::OnSensed);
+}
+
+void AAelorRampageBrain::OnPossess(APawn* InPawn)
+{
+    Super::OnPossess(InPawn);
+    Home = InPawn->GetActorLocation();
+    Tree = NewObject<UBehaviorTree>(this, TEXT("RampageBehavior"));
+    Tree->BlackboardAsset = NewObject<UBlackboardData>(Tree, TEXT("RampageBlackboard"));
+    const auto AddKey = [this](FName Key, UClass* Type)
+    {
+        auto& Entry = Tree->BlackboardAsset->Keys.AddDefaulted_GetRef();
+        Entry.EntryName = Key;
+        Entry.KeyType = NewObject<UBlackboardKeyType>(Tree->BlackboardAsset, Type);
+        if (auto* Object = Cast<UBlackboardKeyType_Object>(Entry.KeyType)) Object->BaseClass = APawn::StaticClass();
+    };
+    AddKey(TargetKey, UBlackboardKeyType_Object::StaticClass());
+    for (FName Key : {HomeKey, LastKey}) AddKey(Key, UBlackboardKeyType_Vector::StaticClass());
+    for (FName Key : {SightKey, HearingKey}) AddKey(Key, UBlackboardKeyType_Bool::StaticClass());
+    for (FName Key : {LeashKey, CooldownKey}) AddKey(Key, UBlackboardKeyType_Float::StaticClass());
+    AddKey(PhaseKey, UBlackboardKeyType_Int::StaticClass());
+    Tree->RootNode = NewObject<UBTComposite_Selector>(Tree, TEXT("RampagePriorities"));
+    for (const auto Decision : {ERampageDecision::Hold, ERampageDecision::Fight,
+        ERampageDecision::Investigate, ERampageDecision::Return})
+    {
+        auto* Sequence = NewObject<UBTComposite_Sequence>(Tree);
+        Tree->RootNode->Children.AddDefaulted_GetRef().ChildComposite = Sequence;
+        auto* Task = NewObject<UAelorRampageDecision>(Tree);
+        Task->SetDecision(Decision);
+        Sequence->Children.AddDefaulted_GetRef().ChildTask = Task;
+        auto* Wait = NewObject<UBTTask_Wait>(Tree);
+        Wait->WaitTime = .25f;
+        Wait->RandomDeviation = 0.f;
+        Sequence->Children.AddDefaulted_GetRef().ChildTask = Wait;
+    }
+    if (RunBehaviorTree(Tree))
+    {
+        GetBlackboardComponent()->SetValueAsVector(HomeKey, Home);
+        GetBlackboardComponent()->SetValueAsFloat(LeashKey, AAelorRiversideRampage::Leash);
+    }
+}
+
+void AAelorRampageBrain::OnSensed(AActor* Subject, FAIStimulus Stimulus)
+{
+    if (!Cast<AAelorOpeningPawn>(Subject) || !Stimulus.WasSuccessfullySensed() ||
+        Stimulus.Type != UAISense::GetSenseID<UAISense_Hearing>() ||
+        FVector::DistSquared2D(Home, Stimulus.StimulusLocation) > FMath::Square(AAelorRiversideRampage::Leash)) return;
+    HeardUntil = GetWorld()->GetTimeSeconds() + 2.2;
+    if (const auto* BB = GetBlackboardComponent(); BB && !BB->GetValueAsBool(SightKey))
+    {
+        LastKnown = Stimulus.StimulusLocation;
+        InvestigateUntil = HeardUntil + 1.8;
+    }
+}
+
+bool AAelorRampageBrain::Sees(const APawn& Target) const
+{
+    if (!GetPawn() || FVector::DistSquared2D(Home, Target.GetActorLocation()) >
+        FMath::Square(AAelorRiversideRampage::Leash) || !HasClearLine(*GetPawn(), Target)) return false;
+    TArray<AActor*> Visible;
+    Senses->GetCurrentlyPerceivedActors(UAISense_Sight::StaticClass(), Visible);
+    return Visible.Contains(&Target);
+}
+
+bool AAelorRampageBrain::RunDecision(ERampageDecision Decision)
+{
+    auto* Boss = Cast<AAelorRiversideRampage>(GetPawn());
+    auto* BB = GetBlackboardComponent();
+    if (!Boss || !BB) return Decision == ERampageDecision::Hold;
+    const double Now = GetWorld()->GetTimeSeconds();
+    auto* PC = Cast<AAelorOpeningController>(GetWorld()->GetFirstPlayerController());
+    auto* Target = PC ? PC->GetPawn<AAelorOpeningPawn>() : nullptr;
+    const bool bVisible = Boss->CanAct() && Target && Sees(*Target);
+    if (Decision == ERampageDecision::Hold)
+    {
+        if (bVisible)
+        {
+            LastKnown = Target->GetActorLocation();
+            InvestigateUntil = Now + 4.;
+            Boss->MarkEngaged();
+        }
+        BB->SetValueAsObject(TargetKey, bVisible ? Target : nullptr);
+        BB->SetValueAsVector(LastKey, LastKnown);
+        BB->SetValueAsBool(SightKey, bVisible);
+        BB->SetValueAsBool(HearingKey, Now < HeardUntil);
+        BB->SetValueAsInt(PhaseKey, Boss->Phase());
+        BB->SetValueAsFloat(CooldownKey, FMath::Max(0., Boss->ReadyAt() - Now));
+        return !Boss->CanAct() || Boss->IsBusy();
+    }
+    if (Decision == ERampageDecision::Fight)
+    {
+        if (!bVisible) return false;
+        const double Distance = FVector::Dist2D(Boss->GetActorLocation(), Target->GetActorLocation());
+        if (Distance <= 1500.)
+        {
+            StopMovement();
+            Boss->BeginAttack(*Target, Distance);
+        }
+        else
+        {
+            Boss->GetCharacterMovement()->MaxWalkSpeed = 375.f;
+            MoveToActor(Target, 760.f, false, true, false, nullptr, false);
+        }
+        return true;
+    }
+    if (Decision == ERampageDecision::Investigate && Now >= InvestigateUntil) return false;
+    Boss->GetCharacterMovement()->MaxWalkSpeed = 260.f;
+    const FVector Destination = Decision == ERampageDecision::Investigate ? LastKnown : Home;
+    MoveToLocation(Destination, 100.f, true, true, true, false, nullptr, false);
+    return true;
+}
+
+TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
+{
+    return {FSoftObjectPath(RampageMesh), FSoftObjectPath(Idle), FSoftObjectPath(Run), FSoftObjectPath(Claw),
+        FSoftObjectPath(Rip), FSoftObjectPath(Effort), FSoftObjectPath(Snarl), FSoftObjectPath(ContactFX),
+        FSoftObjectPath(Telegraph), FSoftObjectPath(RockMesh)};
+}
+
+bool AAelorRiversideRampage::AssetsReady()
+{
+    return AelorArrivalAssets::FindLoaded<USkeletalMesh>(RampageMesh) && AelorArrivalAssets::FindLoaded<UAnimSequence>(Idle)
+        && AelorArrivalAssets::FindLoaded<UAnimSequence>(Run) && AelorArrivalAssets::FindLoaded<UAnimSequence>(Claw)
+        && AelorArrivalAssets::FindLoaded<UAnimSequence>(Rip) && AelorArrivalAssets::FindLoaded<UStaticMesh>(RockMesh)
+        && AelorArrivalAssets::FindLoaded<UMaterialInterface>(Telegraph);
+}
+
+AAelorRiversideRampage::AAelorRiversideRampage()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+    AIControllerClass = AAelorRampageBrain::StaticClass();
+    GetCapsuleComponent()->InitCapsuleSize(Radius, HalfHeight);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+    GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+    GetCapsuleComponent()->SetCanEverAffectNavigation(false);
+    GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GetMesh()->SetRelativeLocation(FVector(0, 0, -HalfHeight));
+    GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
+    GetMesh()->SetRelativeScale3D(FVector(1.25));
+    GetCharacterMovement()->bOrientRotationToMovement = true;
+    GetCharacterMovement()->RotationRate = FRotator(0, 350, 0);
+    bUseControllerRotationYaw = false;
+}
+
+void AAelorRiversideRampage::BeginPlay()
+{
+    Super::BeginPlay();
+    Home = GetActorLocation();
+    GetMesh()->SetSkeletalMesh(AelorArrivalAssets::FindLoaded<USkeletalMesh>(RampageMesh));
+    PlayPose(Idle, 0.f, true);
+}
+
+void AAelorRiversideRampage::EndPlay(EEndPlayReason::Type Reason)
+{
+    CancelAttack();
+    Super::EndPlay(Reason);
+}
+
+AAelorOpeningController* AAelorRiversideRampage::Opening() const
+{
+    return Cast<AAelorOpeningController>(GetWorld()->GetFirstPlayerController());
+}
+
+bool AAelorRiversideRampage::CanAct() const
+{
+    const auto* PC = Opening();
+    return Health > 0 && PC && PC->CanFightRiverside(*this);
+}
+
+bool AAelorRiversideRampage::IsBusy() const { return Attack != EAttack::None || GetWorld()->GetTimeSeconds() < RecoverUntil; }
+bool AAelorRiversideRampage::IsEngaged() const
+{
+    const auto* PC = Opening();
+    const APawn* Hero = PC ? PC->GetPawn() : nullptr;
+    return CanAct() && Hero && FVector::DistSquared2D(Home, Hero->GetActorLocation()) <= FMath::Square(Leash)
+        && GetWorld()->GetTimeSeconds() < EngagedUntil;
+}
+float AAelorRiversideRampage::HealthFraction() const { return Health / 510.f; }
+FText AAelorRiversideRampage::EncounterName() const { return LOCTEXT("Rampage", "The Rift Rampage"); }
+
+void AAelorRiversideRampage::MarkEngaged() { EngagedUntil = GetWorld()->GetTimeSeconds() + 4.; }
+
+bool AAelorRiversideRampage::ReceiveStrike(APawn& Source, int32 Damage)
+{
+    auto* PC = Opening();
+    if (!CanAct() || !PC || PC->GetPawn() != &Source || Damage <= 0 ||
+        FVector::DistSquared2D(Home, Source.GetActorLocation()) > FMath::Square(Leash)) return false;
+    const int32 Previous = Health;
+    Health = FMath::Max(0, Health - Damage);
+    MarkEngaged();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage hit hp=%d previous=%d phase=%d"), Health, Previous, Phase());
+    if (Health == 0)
+    {
+        HoldForScene();
+        GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        PC->OnRiversideRampageDefeated(*this);
+    }
+    else if (!bEnraged && Health <= 255)
+    {
+        bEnraged = true;
+        PC->BeginRiversideBossScene(*this, true);
+    }
+    return true;
+}
+
+void AAelorRiversideRampage::PlayPose(const TCHAR* Path, float Duration, bool bLoop)
+{
+    const FName Pose(Path);
+    if (CurrentPose == Pose && bLoop) return;
+    if (auto* Anim = AelorArrivalAssets::FindLoaded<UAnimSequence>(Path))
+    {
+        CurrentPose = Pose;
+        GetMesh()->PlayAnimation(Anim, bLoop);
+        if (Duration > 0.f) GetMesh()->SetPlayRate(Anim->GetPlayLength() / Duration);
+    }
+}
+
+void AAelorRiversideRampage::HoldForScene()
+{
+    CancelAttack();
+    if (auto* AI = Cast<AAIController>(GetController())) AI->StopMovement();
+    GetCharacterMovement()->StopMovementImmediately();
+    PlayPose(Rip, 2.3f);
+    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(Effort))
+        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation());
+}
+
+void AAelorRiversideRampage::ArmAfterScene()
+{
+    RecoverUntil = GetWorld()->GetTimeSeconds() + 1.25;
+    MarkEngaged();
+}
+
+void AAelorRiversideRampage::BeginAttack(APawn& Target, double Distance)
+{
+    if (IsBusy() || !CanAct()) return;
+    ++AttackCount;
+    if (Distance < 340.) Attack = bEnraged ? EAttack::Rake : EAttack::Claw;
+    else if (bEnraged && Distance < 580. && AttackCount % 3 == 0) Attack = EAttack::Quake;
+    else Attack = Distance < 830. ? EAttack::Pounce : EAttack::Rock;
+    Aim = Target.GetActorLocation();
+    AttackTarget = &Target;
+    AttackDirection = (Aim - GetActorLocation()).GetSafeNormal2D();
+    SetActorRotation(AttackDirection.Rotation());
+    GetCharacterMovement()->StopMovementImmediately();
+    Elapsed = 0.f;
+    HitsResolved = 0;
+    bRockReleased = false;
+    Windup = Attack == EAttack::Rock || Attack == EAttack::Quake ? .95f : .62f;
+    const bool bHeavy = Attack == EAttack::Rock || Attack == EAttack::Quake;
+    PlayPose(bHeavy ? Rip : Claw, Windup + .45f);
+    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(bHeavy ? Effort : Snarl))
+        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), .85f);
+
+    if (Attack == EAttack::Rock || Attack == EAttack::Quake)
+    {
+        const FVector At = Attack == EAttack::Rock ? Aim : GetActorLocation();
+        const float Size = Attack == EAttack::Rock ? 125.f : 270.f;
+        Warning = UGameplayStatics::SpawnDecalAtLocation(this,
+            AelorArrivalAssets::FindLoaded<UMaterialInterface>(Telegraph), FVector(185.f, Size, Size),
+            At, FRotator(-90, 0, 0), 0.f);
+    }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage windup phase=%d attack=%d range=%.0f"),
+        Phase(), static_cast<int32>(Attack), Distance);
+}
+
+void AAelorRiversideRampage::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+    if (Attack == EAttack::None)
+    {
+        if (CanAct() && !IsBusy()) PlayPose(GetVelocity().SizeSquared2D() > 100. ? Run : Idle, 0.f, true);
+        return;
+    }
+    auto* Target = AttackTarget.Get();
+    if (!CanAct() || !Target ||
+        FVector::DistSquared2D(Home, Target->GetActorLocation()) > FMath::Square(Leash))
+    {
+        CancelAttack();
+        return;
+    }
+    Elapsed += DeltaSeconds;
+    if (Elapsed < Windup) return;
+    ResolveAttack(*Target, DeltaSeconds);
+}
+
+void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
+{
+    if (Attack == EAttack::Rock)
+    {
+        ResolveRock(Target, DeltaSeconds);
+        return;
+    }
+    if (Attack == EAttack::Pounce)
+    {
+        if (StepPounce(Target, DeltaSeconds)) return;
+    }
+    else
+    {
+        const int32 MaxHits = Attack == EAttack::Claw ? 1 : Attack == EAttack::Rake ? 2 : 3;
+        if (Elapsed < Windup + HitsResolved * .58f) return;
+        const bool bWave = Attack == EAttack::Quake;
+        const float Reach = bWave ? 270.f + 125.f * HitsResolved : 306.f;
+        const FVector Offset = Target.GetActorLocation() - GetActorLocation();
+        const bool bInArc = bWave || FVector::DotProduct(Offset.GetSafeNormal2D(), AttackDirection) >= .30;
+        if (bInArc && Offset.SizeSquared2D() <= FMath::Square(Reach) && FMath::Abs(Offset.Z) < 205. &&
+            HasClearLine(*this, Target))
+        {
+            if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, bWave ? 18 : 22))
+                Impact(Target.GetActorLocation());
+        }
+        if (++HitsResolved < MaxHits)
+        {
+            if (bWave && Warning) Warning->DecalSize = FVector(185, Reach + 125, Reach + 125);
+            else PlayPose(Claw, .58f);
+            return;
+        }
+    }
+    CancelAttack();
+}
+
+bool AAelorRiversideRampage::StepPounce(APawn& Target, float DeltaSeconds)
+{
+    if (Elapsed >= Windup + .54f) return false;
+    const FVector Next = GetActorLocation() + AttackDirection * 850.f * FMath::Min(.05f, DeltaSeconds);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(RampagePounceFloor), false, this);
+    FHitResult Floor;
+    if (FVector::DistSquared2D(Next, Home) > FMath::Square(Leash) ||
+        !GetWorld()->LineTraceSingleByChannel(Floor, Next, Next - FVector(0, 0, HalfHeight + 43.f),
+        ECC_Visibility, Query) || !Floor.GetActor() || Floor.GetActor()->GetLevel() != GetLevel() ||
+        Floor.ImpactNormal.Z < .65 || Floor.GetActor() == &Target) return false;
+    FHitResult Contact;
+    SetActorLocation(FVector(Next.X, Next.Y, Floor.ImpactPoint.Z + HalfHeight + 2.f), true, &Contact);
+    if (Contact.GetActor() == &Target && HasClearLine(*this, Target))
+        if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, 27)) Impact(Contact.ImpactPoint);
+    return !Contact.bBlockingHit;
+}
+
+void AAelorRiversideRampage::ResolveRock(APawn& Target, float DeltaSeconds)
+{
+    const FVector Gravity(0, 0, -690);
+    if (!bRockReleased)
+    {
+        if (Warning) { Warning->DestroyComponent(); Warning = nullptr; }
+        if (!HasClearLine(*this, Target)) { CancelAttack(); return; }
+        bRockReleased = true;
+        RockPosition = GetActorLocation() + AttackDirection * 115 + FVector(0, 0, 92);
+        constexpr float Flight = .85f;
+        RockVelocity = (Aim - RockPosition - Gravity * (.5f * Flight * Flight)) / Flight;
+        if (auto* Visual = NewObject<UStaticMeshComponent>(this))
+        {
+            auto* Model = AelorArrivalAssets::FindLoaded<UStaticMesh>(RockMesh);
+            Visual->SetStaticMesh(Model);
+            Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Visual->SetMobility(EComponentMobility::Movable);
+            Visual->SetWorldLocation(RockPosition);
+            Visual->SetWorldScale3D(FVector(36. / FMath::Max(1., static_cast<double>(Model->GetBounds().SphereRadius))));
+            Visual->RegisterComponent();
+            RockVisual = Visual;
+        }
+        return;
+    }
+
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(RampageRockSweep), false, this);
+    const auto Shape = FCollisionShape::MakeSphere(36.f);
+    for (float Remaining = FMath::Min(DeltaSeconds, 1.5f); Remaining > KINDA_SMALL_NUMBER;)
+    {
+        const float Step = FMath::Min(Remaining, 1.f / 60.f);
+        Remaining -= Step;
+        const FVector Next = RockPosition + RockVelocity * Step + Gravity * (.5f * Step * Step);
+        FHitResult Hit, PawnHit;
+        bool bHit = GetWorld()->SweepSingleByChannel(Hit, RockPosition, Next, FQuat::Identity,
+            ECC_Visibility, Shape, Query);
+        if (GetWorld()->SweepSingleByObjectType(PawnHit, RockPosition, Next, FQuat::Identity,
+            FCollisionObjectQueryParams(ECC_Pawn), Shape, Query) && (!bHit || PawnHit.Time < Hit.Time))
+        {
+            Hit = PawnHit;
+            bHit = true;
+        }
+        if (bHit)
+        {
+            if (Hit.GetActor() == &Target)
+                if (auto* PC = Opening()) PC->TakeRiversideHit(*this, 30);
+            Impact(Hit.ImpactPoint);
+            CancelAttack();
+            return;
+        }
+        RockPosition = Next;
+        RockVelocity += Gravity * Step;
+    }
+    if (RockVisual) RockVisual->SetWorldLocation(RockPosition);
+    if (Elapsed > Windup + 1.65f) CancelAttack();
+}
+
+void AAelorRiversideRampage::Impact(const FVector& At)
+{
+    if (auto* Effect = AelorArrivalAssets::FindLoaded<UParticleSystem>(ContactFX))
+        UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Effect, At, FRotator::ZeroRotator,
+            FVector::OneVector, true, EPSCPoolMethod::AutoRelease);
+}
+
+void AAelorRiversideRampage::CancelAttack()
+{
+    const bool bWasAttacking = Attack != EAttack::None;
+    Attack = EAttack::None;
+    AttackTarget.Reset();
+    if (Warning) { Warning->DestroyComponent(); Warning = nullptr; }
+    if (RockVisual) { RockVisual->DestroyComponent(); RockVisual = nullptr; }
+    if (bWasAttacking) RecoverUntil = GetWorld()->GetTimeSeconds() + (bEnraged ? .72 : 1.10);
+}
+
+#undef LOCTEXT_NAMESPACE

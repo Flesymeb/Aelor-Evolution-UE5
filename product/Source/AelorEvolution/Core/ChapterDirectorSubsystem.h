@@ -29,10 +29,11 @@ public:
     static const FName RiversideId;
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
-    bool StreamToChapter(UObject* Context, FName ChapterId);
+    bool StreamToChapter(UObject* Context, FName ChapterId, bool bDiagnostic = false);
     bool BootDirect(AAelorOpeningController& Controller);
     void PrefetchVillage(UWorld* World);
     void ScheduleMeadowPrefetch(UWorld* World);
+    void PrefetchRiverside();
     FName GetActiveChapterId() const { return ActiveId; }
     bool IsPending() const { return !PendingId.IsNone(); }
 

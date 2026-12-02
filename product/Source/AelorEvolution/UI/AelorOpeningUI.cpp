@@ -1,3 +1,4 @@
+#include "Chapters/RiversideRampage.h"
 #include "UI/AelorOpeningUI.h"
 #include "Chapters/StoneBridgeCaptain.h"
 #include "UI/AelorTheme.h"
@@ -422,18 +423,20 @@ void UAelorOpeningHUD::RefreshState()
 void UAelorOpeningHUD::RefreshBoss(float Delta)
 {
     const auto* PC = GetOwningPlayer<AAelorOpeningController>();
-    auto* Boss = Cast<AAelorStoneBridgeCaptain>(PC ? PC->ActiveMeadowBoss() : nullptr);
+    auto* MeadowBoss = Cast<AAelorStoneBridgeCaptain>(PC ? PC->ActiveMeadowBoss() : nullptr);
+    auto* RiversideBoss = PC ? PC->ActiveRiversideBoss() : nullptr;
+    AActor* Boss = MeadowBoss ? static_cast<AActor*>(MeadowBoss) : RiversideBoss;
     BossRow->SetVisibility(Boss ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     if (!Boss)
     {
         PreviousBoss.Reset();
         return;
     }
-    const float Fraction = Boss->HealthFraction();
+    const float Fraction = MeadowBoss ? MeadowBoss->HealthFraction() : RiversideBoss->HealthFraction();
     if (PreviousBoss.Get() != Boss)
     {
         PreviousBoss = Boss;
-        BossName->SetText(Boss->EncounterName());
+        BossName->SetText(MeadowBoss ? MeadowBoss->EncounterName() : RiversideBoss->EncounterName());
         BossTrail->SetPercent(Fraction);
         BossTrailDelay = 0.f;
     }

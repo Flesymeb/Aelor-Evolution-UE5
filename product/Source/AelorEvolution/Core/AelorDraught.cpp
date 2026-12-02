@@ -240,12 +240,13 @@ void AAelorOpeningController::NotifyDraughtInterrupted()
 
 bool AAelorOpeningController::SetQuickItem(FName Id)
 {
-    if (Mode != EMode::Inventory || ActiveChapter != UChapterDirectorSubsystem::VillageId ||
+    if (Mode != EMode::Inventory || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsRiverside()) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return false;
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || !State.Inventory.TryBindQuickItem(Id)) return false;
     if (!Id.IsNone()) Hero->PrimeDraughtAssets();
-    if (State.Step == EOpeningStep::Checkpoint)
+    if (IsRiverside()) bRiversidePackChanged = true;
+    else if (State.Step == EOpeningStep::Checkpoint)
     {
         bCheckpointWritten = false;
         WriteCheckpoint(false);

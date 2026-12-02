@@ -28,7 +28,7 @@ static FAutoConsoleCommandWithWorldAndArgs AelorLoadChapter(
         if (!World || !World->IsGameWorld() || !World->GetGameInstance() || Args.IsEmpty()) return;
         if (Args.Num() > 1 && !Args[1].Equals(TEXT("stream"), ESearchCase::IgnoreCase)) return;
         if (auto* Director = World->GetGameInstance()->GetSubsystem<UChapterDirectorSubsystem>())
-            Director->StreamToChapter(World, FName(*Args[0]));
+            Director->StreamToChapter(World, FName(*Args[0]), true);
     }));
 
 void UChapterDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -107,7 +107,7 @@ bool UChapterDirectorSubsystem::BootDirect(AAelorOpeningController& Controller)
         PrepareDeadline = 0.;
         RequestTime = FPlatformTime::Seconds();
         Deadline = RequestTime + 300.;
-        Controller.BeginArrival(Id, RequestTime);
+        Controller.BeginArrival(Id, RequestTime, true);
         QueueArrivalAssets(Id, false);
         World->GetTimerManager().SetTimer(TransitionTimer, this,
             &UChapterDirectorSubsystem::PollTransition, .08f, true);
@@ -175,7 +175,19 @@ void UChapterDirectorSubsystem::PrefetchMeadow()
     CSV_EVENT_GLOBAL(TEXT("AelorMeadowPrefetchQueued"));
 }
 
-bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterId)
+void UChapterDirectorSubsystem::PrefetchRiverside()
+{
+    auto* World = StreamWorld.Get();
+    if (!World || IsPending() || bDirectActive || ActiveId != MeadowId || PrefetchedStream.IsValid()) return;
+    PrefetchedStream = QueueHiddenLevel(*World, RiversideId);
+    if (!PrefetchedStream.IsValid()) return;
+    PrefetchedId = RiversideId;
+    PrefetchedStream->SetPriority(-5);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));
+    CSV_EVENT_GLOBAL(TEXT("AelorRiversidePrefetchQueued"));
+}
+
+bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterId, bool bDiagnostic)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(AelorChapterQueueRequest);
     UWorld* World = GEngine->GetWorldFromContextObject(Context, EGetWorldErrorMode::ReturnNull);
@@ -241,7 +253,7 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     PrepareDeadline = 0.;
     bReportedLoaded = false;
     UE_LOG(LogTemp, Display, TEXT("Aelor: chapter request id=%s"), *ChapterId.ToString());
-    Controller->BeginArrival(ChapterId, RequestTime);
+    Controller->BeginArrival(ChapterId, RequestTime, bDiagnostic);
     QueueArrivalAssets(ChapterId, Controller->NeedsSwordForVillageArrival());
     World->GetTimerManager().SetTimer(TransitionTimer, this,
         &UChapterDirectorSubsystem::PollTransition, .05f, true);
@@ -260,6 +272,7 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
         for (const TCHAR* Path : AelorArrivalAssets::Hero) RequiredArrivalPaths.Emplace(Path);
         if (bNeedsSword || ChapterId == RiversideId)
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::PatrolSword);
+        if (ChapterId == RiversideId) RequiredArrivalPaths.Emplace(AelorArrivalAssets::DraughtPickup);
     }
     // Only the requested destination and equipment are required at handback.
     PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(RequiredArrivalPaths);

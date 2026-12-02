@@ -345,12 +345,13 @@ void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     if (HUD) HUD->RemoveFromParent();
     if (InventoryPanel) InventoryPanel->RemoveFromParent();
+    LockOldRiverside();
     Super::EndPlay(Reason);
 }
 
 bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
 {
-    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != CurrentVersion) return false;
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != CurrentVersion) return false;
     FOpeningState Decoded = Progress;
     if (Version == LegacyVersion)
     {
@@ -392,7 +393,7 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
         if (Save->CheckpointId != UChapterDirectorSubsystem::RiversideId ||
             !Save->ResolveProgress(2, P) || P.Step != EOpeningStep::Checkpoint ||
             !HasRiversideBeaconHistory(Save->LitBeaconIds) ||
-            P.Inventory.Count(FAelorInventory::OldLamp) != 1 || !P.Inventory.HasSwordEquipped() ||
+            P.Inventory.Count(FAelorInventory::OldLamp) != 1 || P.Inventory.Count(FAelorInventory::PatrolSword) != 1 ||
             P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
             P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0)
             return false;
@@ -507,8 +508,9 @@ FText AAelorOpeningController::LoadingText() const
     return LOCTEXT("LoadingVillage", "Entering the village…");
 }
 
-void AAelorOpeningController::BeginArrival(FName ChapterId, double RequestTime)
+void AAelorOpeningController::BeginArrival(FName ChapterId, double RequestTime, bool bDiagnostic)
 {
+    bArrivalDiagnostic = bDiagnostic;
     ArrivalRequestTime = RequestTime;
     bArrivalMoveRequested = false;
     ArrivalChapter = ChapterId;
@@ -740,7 +742,8 @@ void AAelorOpeningController::ResumeGame()
 
 void AAelorOpeningController::ToggleInventory()
 {
-    if (Mode != EMode::Playing || ActiveChapter != UChapterDirectorSubsystem::VillageId ||
+    if (!IsPlaying() || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsRiverside()) ||
+        (RiversideBoss.IsValid() && !bRiversideRampageDefeated) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return;
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     if (!Hero || Hero->IsBusyForInventory()) return;
@@ -778,6 +781,13 @@ void AAelorOpeningController::CloseInventory()
     SetPause(false);
     if (HUD) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
     BindGameInput();
+    if (IsRiverside() && bRiversidePackChanged)
+    {
+        bRiversidePackChanged = false;
+        CommitRiversideState();
+        if (bRiversideSavePending)
+            SetFeedback(LOCTEXT("RiversidePackSave", "Checkpoint unavailable. Press E to retry."), 0.f);
+    }
     UE_LOG(LogTemp, Display, TEXT("Aelor: inventory closed"));
 }
 
@@ -796,7 +806,7 @@ void AAelorOpeningController::QuitGame()
 
 AActor* AAelorOpeningController::ObjectiveTarget() const
 {
-    if (IsRiverside()) return bLookoutInspected ? nullptr : RiversideLookout.Get();
+    if (IsRiverside()) return RiversideObjective();
     if (IsMeadow()) return MeadowObjective();
     if (State.Step == EOpeningStep::FindIsha) return Isha.Get();
     return State.Step == EOpeningStep::Checkpoint ? OutpostObjective() : Chest.Get();
@@ -811,7 +821,7 @@ FVector AAelorOpeningController::ObjectivePoint() const
 
 FText AAelorOpeningController::ObjectiveName() const
 {
-    if (IsRiverside()) return LOCTEXT("RiversideLookoutName", "Riverside Lookout");
+    if (IsRiverside()) return RiversideObjectiveName();
     if (IsMeadow()) return MeadowObjectiveName();
     if (State.Step == EOpeningStep::Checkpoint)
         return State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
@@ -821,9 +831,7 @@ FText AAelorOpeningController::ObjectiveName() const
 
 FText AAelorOpeningController::ObjectiveText() const
 {
-    if (IsRiverside())
-        return bLookoutInspected ? LOCTEXT("LookoutComplete", "Lookout surveyed")
-            : LOCTEXT("ReachLookout", "Survey the riverside lookout");
+    if (IsRiverside()) return RiversideObjectiveText();
     if (IsMeadow()) return MeadowObjectiveText();
     switch (State.Step)
     {
@@ -839,7 +847,9 @@ FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
     if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
-    if (IsRiverside()) return LOCTEXT("LookoutPrompt", "E   Survey the ruins");
+    if (IsRiverside()) return Focus.Get() == RiversideSupply.Get()
+        ? LOCTEXT("RiversideSupplyPrompt", "E   Take 2 healing draughts")
+        : LOCTEXT("LookoutPrompt", "E   Survey the ruins");
     if (IsMeadow()) return MeadowPrompt();
     switch (State.Step)
     {
@@ -908,6 +918,7 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
     TickOutpost();
     TickRidge();
     if (IsMeadow()) TickMeadow();
+    if (IsRiverside()) TickRiverside();
     UpdateFocus();
     if (FeedbackExpires > 0 && FPlatformTime::Seconds() >= FeedbackExpires)
         SetFeedback(FText::GetEmpty(), 0);
@@ -931,13 +942,18 @@ void AAelorOpeningController::UseFocusedTarget()
     if (!IsPlaying()) return;
     if (IsRiverside() && bRiversideSavePending)
     {
-        bRiversideSavePending = !SaveRiversideProgress();
+        CommitRiversideState();
         SetFeedback(bRiversideSavePending ? LOCTEXT("RiversideSaveRetry", "Checkpoint unavailable. Press E to retry.")
             : LOCTEXT("RiversideSaved", "Riverside checkpoint saved."), bRiversideSavePending ? 0.f : 4.f);
         return;
     }
     if (!Target || !CanUse(*Target)) return;
-    if (IsRiverside()) { if (Target == RiversideLookout.Get()) InspectRiversideLookout(); return; }
+    if (IsRiverside())
+    {
+        if (Target == RiversideLookout.Get()) InspectRiversideLookout();
+        else if (Target == RiversideSupply.Get()) ClaimRiversideSupply();
+        return;
+    }
     if (IsMeadow()) { UseMeadowTarget(*Target); return; }
     if (HasOutpostFocus()) { UseOutpostTarget(*Target); return; }
     if (State.Step != EOpeningStep::Checkpoint && Target != ObjectiveTarget()) return;
@@ -979,8 +995,8 @@ void AAelorOpeningController::UseFocusedTarget()
 bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip)
 {
     if ((Mode != EMode::Playing && Mode != EMode::Inventory) ||
-        ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth <= 0 ||
-        Director()->IsPending()) return false;
+        (ActiveChapter != UChapterDirectorSubsystem::VillageId && !(IsRiverside() && Mode == EMode::Inventory)) ||
+        State.CurrentHealth <= 0 || Director()->IsPending()) return false;
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     const bool bMelee = Slot == EAelorEquipmentSlot::Melee && Id == FAelorInventory::PatrolSword;
     const bool bRanged = Slot == EAelorEquipmentSlot::Ranged && Id == FAelorInventory::PatrolBow;
@@ -1010,9 +1026,13 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         SwordEquippedAt = FPlatformTime::Seconds();
         CSV_EVENT_GLOBAL(TEXT("AelorOutpostSwordEquipped"));
     }
-    bCheckpointWritten = false;
-    WriteCheckpoint();
-    PrimeOutpost();
+    if (IsRiverside()) bRiversidePackChanged = true;
+    else
+    {
+        bCheckpointWritten = false;
+        WriteCheckpoint();
+        PrimeOutpost();
+    }
     OnStateChanged.Broadcast();
     UE_LOG(LogTemp, Display, TEXT("Aelor: inventory melee equipped=%d saved=%d step=%d"),
         State.Inventory.HasSwordEquipped(), bCheckpointWritten, static_cast<int32>(State.Step));

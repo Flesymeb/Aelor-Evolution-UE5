@@ -55,7 +55,7 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> BossName;
     UPROPERTY() TObjectPtr<UProgressBar> BossHealth;
     UPROPERTY() TObjectPtr<UProgressBar> BossTrail;
-    TWeakObjectPtr<AAelorMeadowGuard> PreviousBoss;
+    TWeakObjectPtr<AActor> PreviousBoss;
     float BossTrailDelay = 0.f;
     UPROPERTY() TObjectPtr<UTextBlock> Objective;
     UPROPERTY() TObjectPtr<UTextBlock> Compass;

@@ -27,6 +27,8 @@ class UAelorInventoryPanel;
 class UChapterDirectorSubsystem;
 class APlayerStart;
 class AAelorMeadowBeacon;
+class AAelorRiversideRampage;
+class AAelorMeadowNavBounds;
 class AAelorMeadowGuard;
 class AAelorOutpostLandmark;
 class ATargetPoint;
@@ -71,7 +73,7 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
-    static constexpr int32 CurrentVersion = 6;
+    static constexpr int32 CurrentVersion = 7;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
@@ -81,10 +83,14 @@ public:
     UPROPERTY() TSet<FName> LitBeaconIds;
     UPROPERTY() TSet<FName> MeadowRewardClaims;
     UPROPERTY() int64 CampaignGeneration = 0;
+    UPROPERTY() bool bMeadowCampaignEligible = false;
+    UPROPERTY() bool bRiversideLookoutSurveyed = false;
+    UPROPERTY() bool bRiversideSupplyClaimed = false;
+    UPROPERTY() bool bRiversideRampageDefeated = false;
 };
 
 UENUM()
-enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout, OutpostMarker, BowChest, OutpostDrop, RidgeMarker, MeadowPillar, MeadowReward };
+enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout, RiversideSupply, OutpostMarker, BowChest, OutpostDrop, RidgeMarker, MeadowPillar, MeadowReward };
 
 UCLASS()
 class AELOREVOLUTION_API AAelorOpeningLandmark : public AActor
@@ -254,7 +260,7 @@ public:
     void NoteArrivalMoveInput();
     void UseFocusedTarget();
 
-    void BeginArrival(FName ChapterId, double RequestTime);
+    void BeginArrival(FName ChapterId, double RequestTime, bool bDiagnostic);
     bool CanBeginArrival() const { return Mode == EMode::Title || IsPlaying(); }
     FText LoadingText() const;
     bool NeedsSwordForVillageArrival() const
@@ -280,6 +286,11 @@ public:
     bool IsMeadow() const;
     AAelorMeadowGuard* ActiveMeadowBoss() const;
     bool IsRiverside() const;
+    AAelorRiversideRampage* ActiveRiversideBoss() const;
+    bool CanFightRiverside(const AAelorRiversideRampage& Boss) const;
+    bool TakeRiversideHit(AAelorRiversideRampage& Boss, int32 Damage);
+    void OnRiversideRampageDefeated(AAelorRiversideRampage& Boss);
+    void BeginRiversideBossScene(AAelorRiversideRampage& Boss, bool bPhaseTwo);
     bool IsCombatEnabled() const { return IsPlaying() && State.CurrentHealth > 0 && State.Inventory.HasSwordEquipped(); }
     void CompleteArrival(bool bDirect);
     void ShowArrivalFailure();
@@ -314,6 +325,16 @@ private:
     EArrivalResult PrepareMeadow(ULevel* Level, const APlayerStart& Start);
     EArrivalResult PrepareRiverside(ULevel* Level, const APlayerStart& Start);
     void InspectRiversideLookout();
+    void TickRiverside();
+    void RetryRiversideFight();
+    void RetireRiversideBoss();
+    void ArmRiversideBoss();
+    void CommitRiversideState();
+    void ClaimRiversideSupply();
+    void UpdateRiversideSupply();
+    AActor* RiversideObjective() const;
+    FText RiversideObjectiveName() const;
+    FText RiversideObjectiveText() const;
     void LockOldRiverside();
     void PresentRiversideArrival(bool bDirect);
     bool SaveRiversideProgress();
@@ -462,13 +483,29 @@ private:
     TSet<FName> MeadowClaimed;
     TWeakObjectPtr<AAelorOpeningLandmark> MeadowPillar;
     FOpeningState MeadowEntryProgress;
+    bool bArrivalDiagnostic = false;
     bool bMeadowEntrySeeded = true;
     bool bMeadowRiversideTravel = false;
     bool bMeadowPillarUnlocked = false;
     TWeakObjectPtr<ULevel> MeadowLevel;
     TWeakObjectPtr<APlayerStart> MeadowArrival;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideLookout;
+    TWeakObjectPtr<AAelorOpeningLandmark> RiversideSupply;
+    TWeakObjectPtr<AAelorRiversideRampage> RiversideBoss;
+    TWeakObjectPtr<APlayerStart> RiversideArrival;
+    TWeakObjectPtr<AAelorMeadowNavBounds> RiversideNavBounds;
+    TSharedPtr<FStreamableHandle> RiversideBossAssets;
+    FOpeningState RiversideRecoveryState;
+    FVector RiversideArenaCenter = FVector::ZeroVector;
+    double RiversideHitRecoveryUntil = 0.;
+    double RiversideSpawnAttemptAt = 0.;
+    bool bRiversideArenaReady = false;
+    bool bRiversidePackChanged = false;
+    bool bRiversideScene = false;
+    bool bRiversideBossRevealed = false;
+    bool bRiversideRampageDefeated = false;
     bool bLookoutInspected = false;
+    bool bRiversideSupplyClaimed = false;
     bool bRiversideCampaign = false;
     bool bRiversideSavePending = false;
     TSet<FName> RiversideMeadowDefeated;

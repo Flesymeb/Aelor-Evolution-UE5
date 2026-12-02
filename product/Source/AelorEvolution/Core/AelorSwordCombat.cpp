@@ -1,5 +1,6 @@
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/Ch02_Meadow.h"
+#include "Chapters/RiversideRampage.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimInstance.h"
@@ -101,6 +102,23 @@ void AAelorOpeningPawn::ResolveStrike()
         {
             StrikeHitActors.Add(Target);
             PlayContact(bBlocked ? Wall.ImpactPoint : To - Offset.GetSafeNormal2D() * 28.f, false);
+        }
+    }
+    for (const FOverlapResult& Overlap : Potential)
+    {
+        auto* Boss = Cast<AAelorRiversideRampage>(Overlap.GetActor());
+        if (!IsValid(Boss) || StrikeHitActors.Contains(Boss)) continue;
+        const FVector Offset = Boss->GetActorLocation() - Center;
+        if (FVector::DotProduct(Forward, Offset.GetSafeNormal2D()) < .55) continue;
+        // Trace to the capsule at sword height so a large target is hittable from its edge.
+        const FVector To(Offset.X + Center.X, Offset.Y + Center.Y, Center.Z);
+        FHitResult Hit;
+        if (!GetWorld()->LineTraceSingleByChannel(Hit, Center, To, ECC_Visibility, Query) ||
+            Hit.GetActor() != Boss || Hit.Distance > Reach + 24.f) continue;
+        if (Boss->ReceiveStrike(*this, 34))
+        {
+            StrikeHitActors.Add(Boss);
+            PlayContact(Hit.ImpactPoint, false);
         }
     }
     if (!bSolidContact && bObstructed && !Contacts.IsEmpty())
