@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`
+  - Cycles 13 and 14 report two first-attempt uses of viewport input to resume a focused pause menu, with successful Slate recovery in both roles. The current replay and player support already expose the Slate path. The role prompts omit the routing distinction, and Tester independently hit one recipe rejection because its save-policy hint omits the field location. Put both corrections at the point of use in the relevant prompts.
 
 </details>
 
