@@ -33,7 +33,12 @@ Cycle 13 targets Slope Camp’s remaining tactical behaviors and a skippable fir
 
 ### Developer
 
-No summary has been published.
+# Cycle 13 Developer summary
+
+The loaded Win64 Editor verified assisted Slope combat, the 1/3 beacon checkpoint, and camera watch, pause, skip and movement handback. Hound pounce and Sparrow textures are pending independent verification. Fresh Meadow ended after 162.51 s without handing back control. Warm control-ready took 9.47 s. Flank, cover, shield contact and the lamp-lift animation remain open.
+
+
+[Full record](.hoh/receipts/loop-0013/developer-200b49381dcd.json)
 
 ### Tester
 
@@ -41,7 +46,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
   - Five archived ordinary MCP invocations in cycles 6, 8, 9 and 12 returned the same known pre-dispatch disconnect. Three matching requests later passed on the same owned Editor processes. The current framework already supports a read-only exact-project readiness probe. The role quick reference covers build loading and PIE recovery but does not show how to check the ordinary MCP endpoint before authoring. Add that recipe to the role’s cold Editor workflow.
 
 </details>
