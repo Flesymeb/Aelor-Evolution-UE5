@@ -16,6 +16,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 | 42 | 9 | 51 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
+The last recorded counts are awaiting refresh.
 
 See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
 
@@ -40,7 +41,10 @@ Cycle 11 restored the Win64 Editor link and built the three-beacon Meadow route.
 
 ### Tester
 
-No summary has been published.
+Cycle 11 QA is partial. The UE 5.8.4 Editor build loaded. Normal inputs with seeded positions lit all three Meadow beacons and crossed to controllable Riverside. Fresh Village movement passed in both runs. Fresh Meadow took 19.22 s and Riverside took 64.04 s to return control. Submitted 7 verified closures, 12 new findings and 10 follow-ups. Both original saves passed checksum verification.
+
+
+[Full record](.hoh/receipts/loop-0011/tester-bfc6eced14fd.json)
 
 ### Meta
 
