@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 16</summary>
+
+### Planner
+
+Cycle 16 targets a playable Riverside Rampage fight, with a durable arrival checkpoint and repairs to the transfer wait and lookout clue. Cycle 15 verified Windows cook selection. Player observation timed out, so restoring playable runtime comes first and the Meadow gameplay retests remain unresolved.
+
+
+[Full record](.hoh/receipts/loop-0016/planner-dacc5c5b50b3.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 15</summary>
 
 ### Planner
