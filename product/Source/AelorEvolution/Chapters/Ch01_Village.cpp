@@ -1,7 +1,11 @@
 #include "Chapters/Ch01_Village.h"
+#include "Chapters/Ch01_Outpost.h"
+#include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Chapters/Ch02_Meadow.h"
 #include "UI/AelorOpeningUI.h"
+#include "UI/AelorInventoryPanel.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -34,9 +38,6 @@ const FString OpeningSlot(TEXT("Aelor_Opening_Auto_v1"));
 const FName SwordSocket(TEXT("hand_r"));
 constexpr float Reach = 215.f;
 
-constexpr TCHAR Greystone[] = TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Meshes/Greystone.Greystone");
-constexpr TCHAR TravelAnim[] = TEXT("/Game/Aelor/Animation/Unarmed/ABP_AelorUnarmedTravel.ABP_AelorUnarmedTravel_C");
-constexpr TCHAR PatrolSword[] = TEXT("/Game/MS/3D/Sword_uitlbiaga/SM_Sword_uitlbiaga_00_N1.SM_Sword_uitlbiaga_00_N1");
 }
 
 AAelorOpeningLandmark::AAelorOpeningLandmark()
@@ -98,6 +99,11 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Sword->SetVisibility(false);
 
+    DraughtProp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DraughtProp"));
+    DraughtProp->SetupAttachment(GetMesh());
+    DraughtProp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    DraughtProp->SetVisibility(false);
+
     Mapping = CreateDefaultSubobject<UInputMappingContext>(TEXT("OpeningInput"));
     MoveAction = CreateDefaultSubobject<UInputAction>(TEXT("Move"));
     MoveAction->ValueType = EInputActionValueType::Axis2D;
@@ -106,6 +112,8 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     JumpAction = CreateDefaultSubobject<UInputAction>(TEXT("Jump"));
     InteractAction = CreateDefaultSubobject<UInputAction>(TEXT("Interact"));
     PauseAction = CreateDefaultSubobject<UInputAction>(TEXT("Pause"));
+    InventoryAction = CreateDefaultSubobject<UInputAction>(TEXT("Inventory"));
+    Mapping->MapKey(InventoryAction, EKeys::I);
     auto Key = [&](UInputAction* Action, FKey Button, bool bY, bool bNegate)
     {
         auto& Binding = Mapping->MapKey(Action, Button);
@@ -130,6 +138,25 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     StrikeAction = CreateDefaultSubobject<UInputAction>(TEXT("Strike"));
     StrikeAction->ValueType = EInputActionValueType::Boolean;
     Mapping->MapKey(StrikeAction, EKeys::LeftMouseButton);
+    AimBowAction = CreateDefaultSubobject<UInputAction>(TEXT("AimBow"));
+    Mapping->MapKey(AimBowAction, EKeys::RightMouseButton);
+    WeaponSwapAction = CreateDefaultSubobject<UInputAction>(TEXT("SwitchWeapon"));
+    Mapping->MapKey(WeaponSwapAction, EKeys::Two);
+    Bow = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PatrolBow"));
+    Bow->SetupAttachment(GetMesh(), TEXT("hand_l"));
+    Bow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Bow->SetCanEverAffectNavigation(false);
+    Bow->bDisableMorphTarget = true;
+    Bow->SetVisibility(false);
+    NockedArrow = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NockedFieldArrow"));
+    NockedArrow->SetupAttachment(GetMesh(), TEXT("hand_r"));
+    NockedArrow->SetAbsolute(false, true, false);
+    NockedArrow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    NockedArrow->SetCanEverAffectNavigation(false);
+    NockedArrow->SetVisibility(false);
+    QuickUseAction = CreateDefaultSubobject<UInputAction>(TEXT("UseQuickItem"));
+    QuickUseAction->ValueType = EInputActionValueType::Boolean;
+    Mapping->MapKey(QuickUseAction, EKeys::Four);
 }
 
 void AAelorOpeningPawn::PawnClientRestart()
@@ -149,7 +176,9 @@ void AAelorOpeningPawn::BeginPlay()
     Super::BeginPlay();
     if (!GetMesh()->GetSkeletalMeshAsset())
     {
-        GetMesh()->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr, Greystone));
+        auto* HeroMesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(AelorArrivalAssets::Greystone);
+        if (!HeroMesh) HeroMesh = LoadObject<USkeletalMesh>(nullptr, AelorArrivalAssets::Greystone);
+        GetMesh()->SetSkeletalMesh(HeroMesh);
         // Paragon's blade/shield are skinned into Greystone, not the PatrolSword component.
         // Suppress the source gear in every pose; only the equipped prop represents inventory.
         for (const FName Bone : {FName(TEXT("sword_top")), FName(TEXT("sword_bottom")),
@@ -168,7 +197,9 @@ void AAelorOpeningPawn::BeginPlay()
                     if (Param.Name == TEXT("LeatherPantsColor") || Param.Name == TEXT("Fabric Color"))
                         Cloth->SetVectorParameterValueByInfo(Param, FLinearColor(.16f, .1f, .065f));
         }
-        if (UClass* Anim = LoadClass<UAnimInstance>(nullptr, TravelAnim)) GetMesh()->SetAnimInstanceClass(Anim);
+        UClass* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim);
+        if (!Anim) Anim = LoadClass<UAnimInstance>(nullptr, AelorArrivalAssets::TravelAnim);
+        if (Anim) GetMesh()->SetAnimInstanceClass(Anim);
     }
 }
 
@@ -178,6 +209,9 @@ void AAelorOpeningPawn::UnPossessed()
         Manager->RemoveMappingContext(Mapping);
     MappingOwner.Reset();
     CancelStrike();
+    CancelDraught();
+    CancelBow();
+    ClearArrows();
     Super::UnPossessed();
 }
 
@@ -193,15 +227,24 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
         Input->BindAction(JumpAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::JumpReleased);
         Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Interact);
         Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Pause);
-        Input->BindAction(StrikeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Strike);
+        Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::ToggleInventory);
+        Input->BindAction(StrikeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::PressPrimary);
+        Input->BindAction(StrikeAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::ReleasePrimary);
+        Input->BindAction(StrikeAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelBow);
+        Input->BindAction(AimBowAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartBowAim);
+        Input->BindAction(AimBowAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopBowAim);
+        Input->BindAction(AimBowAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::StopBowAim);
+        Input->BindAction(WeaponSwapAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::SwitchWeapons);
+        Input->BindAction(QuickUseAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::UseDraught);
     }
 }
 
 void AAelorOpeningPawn::Move(const FInputActionValue& Value)
 {
-    if (bStriking || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
+    if (bStriking || bDrinking || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
     const FVector2D Axis = Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
     const FRotationMatrix Yaw(FRotator(0, Controller->GetControlRotation().Yaw, 0));
+    if (!Axis.IsNearlyZero()) CastChecked<AAelorOpeningController>(Controller)->NoteArrivalMoveInput();
     AddMovementInput(Yaw.GetUnitAxis(EAxis::X), Axis.Y);
     AddMovementInput(Yaw.GetUnitAxis(EAxis::Y), Axis.X);
 }
@@ -216,7 +259,7 @@ void AAelorOpeningPawn::Look(const FInputActionValue& Value)
 
 void AAelorOpeningPawn::Interact()
 {
-    if (!bStriking) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
+    if (!bStriking && !bDrinking && !bBowAiming) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
 }
 
 void AAelorOpeningPawn::Pause()
@@ -224,10 +267,36 @@ void AAelorOpeningPawn::Pause()
     if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->TogglePause();
 }
 
+void AAelorOpeningPawn::JumpPressed()
+{
+    if (const auto* PC = Cast<AAelorOpeningController>(Controller); PC && PC->IsPlaying() && !bStriking && !bDrinking)
+    {
+        CancelBow();
+        Jump();
+    }
+}
+
+void AAelorOpeningPawn::ToggleInventory()
+{
+    if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->ToggleInventory();
+}
+
+bool AAelorOpeningPawn::IsBusyForInventory() const
+{
+    return bStriking || bDrinking || !GetCharacterMovement()->IsMovingOnGround();
+}
+
+void AAelorOpeningPawn::SetSwordVisible(bool bVisible) { Sword->SetVisibility(bVisible); }
+
 bool AAelorOpeningPawn::EquipSwordVisual()
 {
     if (!GetMesh()->DoesSocketExist(SwordSocket)) return false;
-    if (!Sword->GetStaticMesh()) Sword->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, PatrolSword));
+    if (!Sword->GetStaticMesh())
+    {
+        auto* SwordMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::PatrolSword);
+        if (!SwordMesh) SwordMesh = LoadObject<UStaticMesh>(nullptr, AelorArrivalAssets::PatrolSword);
+        Sword->SetStaticMesh(SwordMesh);
+    }
     if (!Sword->GetStaticMesh()) return false;
     Sword->SetRelativeLocationAndRotation(FVector(4, 1, 0), FRotator(0, 0, 90));
     Sword->SetVisibility(true);
@@ -249,26 +318,81 @@ void AAelorOpeningController::BeginPlay()
 {
     Super::BeginPlay();
     if (!IsLocalController()) return;
-    if (!Director()->BootDirect(*this)) OpenMenu();
+    if (!Director()->BootDirect(*this))
+    {
+        const double TitleStart = FPlatformTime::Seconds();
+        OpenMenu();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: title input mode ready build_ms=%.1f"),
+            (FPlatformTime::Seconds() - TitleStart) * 1000.);
+        CSV_EVENT_GLOBAL(TEXT("AelorTitleInputReady"));
+        Director()->PrefetchVillage(GetWorld());
+    }
 }
 
 void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     if (HUD) HUD->RemoveFromParent();
+    if (InventoryPanel) InventoryPanel->RemoveFromParent();
     Super::EndPlay(Reason);
 }
 
-const UAelorOpeningSave* AAelorOpeningController::ReadCheckpoint() const
+bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
+{
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != CurrentVersion) return false;
+    FOpeningState Decoded = Progress;
+    if (Version == LegacyVersion)
+    {
+        Decoded.Inventory = FAelorInventory{};
+        if (Progress.Medicine < 0 || (Progress.bSwordEquipped && !Progress.bPatrolSword)) return false;
+        if (Progress.bOldLamp && !Decoded.Inventory.TryAdd(FAelorInventory::OldLamp, 1)) return false;
+        if (Progress.bPatrolSword && !Decoded.Inventory.TryAdd(FAelorInventory::PatrolSword, 1)) return false;
+        if (Progress.Medicine > 0 && !Decoded.Inventory.TryAdd(FAelorInventory::HealingDraught, Progress.Medicine)) return false;
+        if (Progress.bSwordEquipped && !Decoded.Inventory.TrySetEquipment(
+            FAelorInventory::PatrolSword, EAelorEquipmentSlot::Melee, true)) return false;
+    }
+    if (Version < 4) Decoded.Inventory.QuickItem = NAME_None;
+    if (Version < 5)
+    {
+        Decoded.OutpostDefeats.Reset();
+        Decoded.OutpostCollected.Reset();
+        Decoded.bBowChestOpened = Decoded.bBowChestClaimed = false;
+    }
+    if (Version < 6)
+    {
+        Decoded.FieldArrowsSpent = 0;
+        Decoded.bRidgeGuardDefeated = false;
+        if (Decoded.Inventory.HasBowEquipped()) return false;
+    }
+    if (LegacyVersion == 1 && !AAelorOpeningController::ValidateOutpostProgress(Decoded)) return false;
+    Decoded.Medicine = 0;
+    Decoded.bOldLamp = Decoded.bPatrolSword = Decoded.bSwordEquipped = false;
+    if (!Decoded.Inventory.IsValid()) return false;
+    Out = MoveTemp(Decoded);
+    return true;
+}
+
+bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out) const
 {
     const auto* Save = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(OpeningSlot, 0));
-    if (!Save || Save->Version != 1) return nullptr;
-    const auto& P = Save->Progress;
-    return P.Step == EOpeningStep::Checkpoint && P.bOldLamp && P.bSwordEquipped && P.bPatrolSword &&
-        P.Level == 1 && P.XP == 0 && P.SkillPoints == 0 && P.ActiveSkills == 0 && P.Medicine == 2 &&
-        P.CurrentHealth > 0 && P.CurrentHealth <= P.MaxHealth && P.MaxHealth == 100 ? Save : nullptr;
+    FOpeningState P;
+    if (!Save || !Save->ResolveProgress(1, P)) return false;
+    const FName ExpectedAnchor = P.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
+    if (Save->Version >= 3 &&
+        (Save->ChapterId != UChapterDirectorSubsystem::VillageId || Save->CheckpointId != ExpectedAnchor))
+        return false;
+    if (P.Step != EOpeningStep::Checkpoint || P.Inventory.Count(FAelorInventory::OldLamp) != 1 ||
+        P.Inventory.Count(FAelorInventory::PatrolSword) != 1 || P.Level != 1 || !ValidateOutpostProgress(P) ||
+        P.SkillPoints != 0 || P.ActiveSkills != 0 ||
+        (Save->Version < 4
+            ? P.Inventory.Count(FAelorInventory::HealingDraught) != 2
+            : P.Inventory.Count(FAelorInventory::HealingDraught) > 2) ||
+        P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth || P.MaxHealth != 100 ||
+        (Save->Version == 1 && !P.Inventory.HasSwordEquipped())) return false;
+    Out = MoveTemp(P);
+    return true;
 }
-bool AAelorOpeningController::HasCheckpoint() const { return ReadCheckpoint() != nullptr; }
+bool AAelorOpeningController::HasCheckpoint() const { FOpeningState P; return ReadCheckpoint(P); }
 
 FText AAelorOpeningController::ContinueReason() const
 {
@@ -282,15 +406,15 @@ void AAelorOpeningController::EnterVillage(bool bContinue)
     if (Mode != EMode::Title || Director()->IsPending()) return;
     if (bContinue)
     {
-        const auto* Save = ReadCheckpoint();
-        if (!Save)
+        if (!ReadCheckpoint(ArrivalProgress))
         {
             OpenMenu();
             return;
         }
-        ArrivalProgress = Save->Progress;
     }
     else ArrivalProgress = FOpeningState{};
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Village frontend action=%s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
+    CSV_EVENT_GLOBAL(TEXT("AelorVillageFrontend %s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
     bContinueRequested = bContinue;
     if (!Director()->StreamToChapter(GetWorld(), UChapterDirectorSubsystem::VillageId))
         ShowArrivalFailure();
@@ -308,12 +432,23 @@ FText AAelorOpeningController::LoadingText() const
     return LOCTEXT("LoadingVillage", "Entering the village…");
 }
 
-void AAelorOpeningController::BeginArrival(FName ChapterId)
+void AAelorOpeningController::BeginArrival(FName ChapterId, double RequestTime)
 {
+    ArrivalRequestTime = RequestTime;
+    bArrivalMoveRequested = false;
     ArrivalChapter = ChapterId;
     ModeBeforeArrival = Mode;
     if (Mode != EMode::Title) bContinueRequested = false;
-    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->CancelStrike();
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
+    {
+        Hero->CancelStrike();
+        Hero->CancelDraught();
+    }
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
+    {
+        Hero->CancelBow();
+        Hero->ClearArrows();
+    }
     Mode = EMode::Loading;
     OpenMenu();
 }
@@ -325,6 +460,7 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     for (AActor* Actor : Level->Actors)
         if (auto* Target = Cast<AAelorOpeningLandmark>(Actor); IsValid(Target))
         {
+            if (Target->Kind != EOpeningLandmark::Isha && Target->Kind != EOpeningLandmark::SwordChest) continue;
             auto*& Found = Target->Kind == EOpeningLandmark::Isha ? DestIsha : DestChest;
             if (Found) return false;
             Found = Target;
@@ -335,8 +471,10 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     if (ArrivalProgress.Step == EOpeningStep::Checkpoint)
     {
         Arrival = nullptr;
+        const FName AnchorTag = ArrivalProgress.OutpostDefeats.IsEmpty()
+            ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
         for (AActor* Actor : Level->Actors)
-            if (const auto* Point = Cast<APlayerStart>(Actor); IsValid(Point) && Point->PlayerStartTag == TEXT("Ch01_SwordCheckpoint"))
+            if (const auto* Point = Cast<APlayerStart>(Actor); IsValid(Point) && Point->PlayerStartTag == AnchorTag)
             {
                 Arrival = Point;
                 break;
@@ -348,6 +486,8 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     LockOldRiverside();
     Isha = DestIsha;
     Chest = DestChest;
+    BindOutpost(*Level);
+    BindRidge(*Level);
     return true;
 }
 
@@ -385,7 +525,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
         return false;
     }
     // The new pawn initializes presentation on BeginPlay. Restore before transferring focus.
-    if (Progress.bSwordEquipped && !OpeningPawn->EquipSwordVisual())
+    if (Progress.Inventory.HasSwordEquipped() && !OpeningPawn->EquipSwordVisual())
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: saved sword could not attach at chapter arrival"));
         OpeningPawn->Destroy();
@@ -400,14 +540,23 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
     }
     if (IsValid(PreviousPawn)) PreviousPawn->Destroy();
     SetControlRotation(FRotator(-9, Arrival.GetActorRotation().Yaw, 0));
+    if (ArrivalRequestTime > 0.)
+        UE_LOG(LogTemp, Display, TEXT("Aelor: pawn possessed id=%s ms=%.1f"),
+            *ArrivalChapter.ToString(), (FPlatformTime::Seconds() - ArrivalRequestTime) * 1000.);
+    CSV_EVENT_GLOBAL(TEXT("AelorChapterPossessed %s"), *ArrivalChapter.ToString());
     return true;
 }
 
 void AAelorOpeningController::CompleteArrival(bool bDirect)
 {
     State = ArrivalProgress;
+    if (State.bBowChestClaimed)
+        if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
+    if (!State.Inventory.QuickItem.IsNone())
+        if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
     ActiveChapter = ArrivalChapter;
     bCheckpointWritten = bContinueRequested;
+    bFirstEquipPending = false;
     Feedback = FText::GetEmpty();
     Focus.Reset();
     Mode = EMode::Playing;
@@ -419,26 +568,37 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     OnStateChanged.Broadcast();
     if (IsRiverside())
     {
+        ClearOutpostRuntime(true);
+        ClearRidge(true);
         PresentRiversideArrival(bDirect);
         return;
     }
     if (IsMeadow())
     {
-        if (!bMeadowBeaconLit)
+        ClearOutpostRuntime(true);
+        ClearRidge(true);
+        if (MeadowLit.IsEmpty())
             SetFeedback(LOCTEXT("MeadowArrival", "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."), 10.f);
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=1 direct=%d guard_defeated=%d beacons=%d/6 xp=%d"),
-            bDirect, bMeadowGuardDefeated, bMeadowBeaconLit, State.XP);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=%d direct=%d defeated=%d beacons=%d/3 xp=%d"),
+            bMeadowEntrySeeded, bDirect, MeadowDefeated.Num(), MeadowLit.Num(), State.XP);
         return;
     }
+    if (auto* Crate = BowChest.Get())
+        Crate->PresentChest(State.OutpostDefeats.Num() < 2, State.bBowChestOpened, State.bBowChestClaimed, false);
+    if (State.Step == EOpeningStep::Checkpoint) PrimeOutpost();
     UE_LOG(LogTemp, Display, TEXT("Aelor: opening ready direct=%d continue=%d step=%d level=%d xp=%d points=%d sword=%d medicine=%d lamp=%d active_skills=%d"),
         bDirect, bContinueRequested, static_cast<int32>(State.Step), State.Level, State.XP, State.SkillPoints,
-        State.bPatrolSword, State.Medicine, State.bOldLamp, State.ActiveSkills);
+        State.Inventory.Count(FAelorInventory::PatrolSword), State.Inventory.Count(FAelorInventory::HealingDraught),
+        State.Inventory.Count(FAelorInventory::OldLamp), State.ActiveSkills);
 }
 
 void AAelorOpeningController::ShowArrivalFailure()
 {
     Mode = Mode == EMode::Loading ? ModeBeforeArrival : Mode;
+    ArrivalRequestTime = 0.;
+    bArrivalMoveRequested = false;
     ArrivalProgress = State;
+    bMeadowRiversideTravel = false;
     bContinueRequested = false;
     if (Mode == EMode::Playing)
     {
@@ -453,6 +613,7 @@ void AAelorOpeningController::ShowArrivalFailure()
 
 void AAelorOpeningController::BindGameInput()
 {
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->RebuildGameplayMappings();
     FlushPressedKeys();
     bShowMouseCursor = false;
     FInputModeGameOnly Input;
@@ -479,7 +640,12 @@ void AAelorOpeningController::OpenMenu()
 void AAelorOpeningController::TogglePause()
 {
     if (Mode != EMode::Playing || !SetPause(true)) return;
-    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->CancelStrike();
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
+    {
+        Hero->CancelStrike();
+        Hero->CancelDraught();
+        Hero->CancelBow();
+    }
     Mode = EMode::Paused;
     if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
     OpenMenu();
@@ -492,6 +658,49 @@ void AAelorOpeningController::ResumeGame()
     Mode = EMode::Playing;
     if (HUD) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
     BindGameInput();
+}
+
+void AAelorOpeningController::ToggleInventory()
+{
+    if (Mode != EMode::Playing || ActiveChapter != UChapterDirectorSubsystem::VillageId ||
+        State.CurrentHealth <= 0 || Director()->IsPending()) return;
+    auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
+    if (!Hero || Hero->IsBusyForInventory()) return;
+    auto* Panel = CreateWidget<UAelorInventoryPanel>(this, UAelorInventoryPanel::StaticClass());
+    if (!Panel || !SetPause(true)) return;
+    Mode = EMode::Inventory;
+    Hero->CancelBow();
+    Hero->StopJumping();
+    Hero->ConsumeMovementInputVector();
+    Hero->GetCharacterMovement()->StopMovementImmediately();
+    if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
+    InventoryPanel = Panel;
+    Panel->AddToViewport(10);
+    Panel->CaptureHero();
+    bShowMouseCursor = true;
+    FlushPressedKeys();
+    FInputModeUIOnly Input;
+    Input.SetWidgetToFocus(Panel->KeyboardTarget());
+    Input.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    SetInputMode(Input);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: inventory opened occupied=%d quest=%d"),
+        State.Inventory.Bag.Num(), State.Inventory.Quest.Num());
+}
+
+void AAelorOpeningController::CloseInventory()
+{
+    if (Mode != EMode::Inventory) return;
+    if (InventoryPanel)
+    {
+        InventoryPanel->ReleaseHero();
+        InventoryPanel->RemoveFromParent();
+        InventoryPanel = nullptr;
+    }
+    Mode = EMode::Playing;
+    SetPause(false);
+    if (HUD) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
+    BindGameInput();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: inventory closed"));
 }
 
 void AAelorOpeningController::ReturnToTitle()
@@ -510,21 +719,25 @@ void AAelorOpeningController::QuitGame()
 AActor* AAelorOpeningController::ObjectiveTarget() const
 {
     if (IsRiverside()) return bLookoutInspected ? nullptr : RiversideLookout.Get();
-    if (IsMeadow()) return bMeadowBeaconLit ? nullptr : Beacon.Get();
+    if (IsMeadow()) return MeadowObjective();
     if (State.Step == EOpeningStep::FindIsha) return Isha.Get();
-    return State.Step == EOpeningStep::Checkpoint ? nullptr : Chest.Get();
+    return State.Step == EOpeningStep::Checkpoint ? OutpostObjective() : Chest.Get();
 }
 
 FVector AAelorOpeningController::ObjectivePoint() const
 {
     if (const auto* Target = Cast<AAelorOpeningLandmark>(ObjectiveTarget())) return Target->GetMarkerPoint();
+    if (const auto* Actor = ObjectiveTarget()) return Actor->GetActorLocation() + FVector(0, 0, 170);
     return FVector::ZeroVector;
 }
 
 FText AAelorOpeningController::ObjectiveName() const
 {
     if (IsRiverside()) return LOCTEXT("RiversideLookoutName", "Riverside Lookout");
-    if (IsMeadow()) return LOCTEXT("MeadowBeaconName", "Slope Beacon");
+    if (IsMeadow()) return MeadowObjectiveName();
+    if (State.Step == EOpeningStep::Checkpoint)
+        return State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
+            State.bBowChestClaimed ? LOCTEXT("RidgeName", "Watch Ridge") : LOCTEXT("BowChestName", "Bow Chest");
     return State.Step == EOpeningStep::FindIsha ? LOCTEXT("IshaName", "Isha") : LOCTEXT("ChestName", "Supply Chest");
 }
 
@@ -533,32 +746,23 @@ FText AAelorOpeningController::ObjectiveText() const
     if (IsRiverside())
         return bLookoutInspected ? LOCTEXT("LookoutComplete", "Lookout surveyed")
             : LOCTEXT("ReachLookout", "Survey the riverside lookout");
-    if (IsMeadow())
-    {
-        if (bMeadowBeaconLit) return LOCTEXT("MeadowLit", "Lamps rekindled  1/6");
-        if (bMeadowGuardDefeated) return LOCTEXT("MeadowLight", "Light the slope beacon  ·  0/6");
-        return LOCTEXT("MeadowClear", "Clear the slope camp  ·  0/1  ·  Lamps 0/6");
-    }
+    if (IsMeadow()) return MeadowObjectiveText();
     switch (State.Step)
     {
         case EOpeningStep::FindIsha: return LOCTEXT("FindIsha", "Speak with Isha");
         case EOpeningStep::OpenChest: return LOCTEXT("FindChest", "Find the patrol sword");
         case EOpeningStep::ClaimSupplies: return LOCTEXT("Claim", "Take the patrol supplies");
         case EOpeningStep::EquipSword: return LOCTEXT("Equip", "Equip the patrol sword");
-        default: return LOCTEXT("OpeningComplete", "The outpost route is not yet open");
+        default: return OutpostObjectiveText();
     }
 }
 
 FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
+    if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
     if (IsRiverside()) return LOCTEXT("LookoutPrompt", "E   Survey the ruins");
-    if (IsMeadow())
-    {
-        if (!bMeadowGuardDefeated) return LOCTEXT("BeaconLocked", "The camp guard bars the beacon");
-        if (!bMeadowBeaconLit) return LOCTEXT("UseLamp", "E   Rekindle with the Old Lamp");
-        return bMeadowCheckpointWritten ? FText::GetEmpty() : LOCTEXT("RetryMeadow", "E   Retry checkpoint");
-    }
+    if (IsMeadow()) return MeadowPrompt();
     switch (State.Step)
     {
         case EOpeningStep::FindIsha: return LOCTEXT("TalkPrompt", "E   Speak with Isha");
@@ -586,8 +790,8 @@ bool AAelorOpeningController::CanUse(const AAelorOpeningLandmark& Target) const
 void AAelorOpeningController::UpdateFocus()
 {
     auto* Candidate = IsRiverside() ? Cast<AAelorOpeningLandmark>(ObjectiveTarget()) :
-        IsMeadow() ? (bMeadowCheckpointWritten ? nullptr : Cast<AAelorOpeningLandmark>(Beacon.Get())) :
-        ((State.Step == EOpeningStep::Checkpoint && !bCheckpointWritten) ? Chest.Get() :
+        IsMeadow() ? FindMeadowFocus() :
+        (State.Step == EOpeningStep::Checkpoint ? FindOutpostFocus() :
             Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
     AAelorOpeningLandmark* Next = Candidate && CanUse(*Candidate) ? Candidate : nullptr;
     if (Next != Focus.Get())
@@ -597,10 +801,30 @@ void AAelorOpeningController::UpdateFocus()
     }
 }
 
+void AAelorOpeningController::NoteArrivalMoveInput()
+{
+    if (ArrivalRequestTime <= 0. || bArrivalMoveRequested || !GetPawn()) return;
+    ArrivalInputOrigin = GetPawn()->GetActorLocation();
+    bArrivalMoveRequested = true;
+}
+
 void AAelorOpeningController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
     if (!IsPlaying()) return;
+    if (bArrivalMoveRequested && GetPawn() &&
+        FVector::DistSquared2D(ArrivalInputOrigin, GetPawn()->GetActorLocation()) >= 1.)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: first movement response id=%s ms=%.1f"),
+            *ActiveChapter.ToString(), (FPlatformTime::Seconds() - ArrivalRequestTime) * 1000.);
+        CSV_EVENT_GLOBAL(TEXT("AelorChapterMoveResponse %s"), *ActiveChapter.ToString());
+        if (ActiveChapter == UChapterDirectorSubsystem::VillageId) Director()->ScheduleMeadowPrefetch(GetWorld());
+        ArrivalRequestTime = 0.;
+        bArrivalMoveRequested = false;
+    }
+    TickOutpost();
+    TickRidge();
+    if (IsMeadow()) TickMeadow();
     UpdateFocus();
     if (FeedbackExpires > 0 && FPlatformTime::Seconds() >= FeedbackExpires)
         SetFeedback(FText::GetEmpty(), 0);
@@ -616,14 +840,17 @@ void AAelorOpeningController::SetFeedback(FText Text, float Seconds)
 void AAelorOpeningController::UseFocusedTarget()
 {
     auto* Target = Focus.Get();
-    if (!IsPlaying() || !Target || !CanUse(*Target)) return;
+    if (!IsPlaying()) return;
+    if (IsMeadow() && SkipMeadowIntro()) return;
+    if (!Target || !CanUse(*Target)) return;
     if (IsRiverside()) { if (Target == RiversideLookout.Get()) InspectRiversideLookout(); return; }
-    if (IsMeadow()) { if (Target == Beacon.Get()) UseMeadowBeacon(); return; }
+    if (IsMeadow()) { UseMeadowTarget(*Target); return; }
+    if (HasOutpostFocus()) { UseOutpostTarget(*Target); return; }
     if (State.Step != EOpeningStep::Checkpoint && Target != ObjectiveTarget()) return;
     switch (State.Step)
     {
         case EOpeningStep::FindIsha:
-            State.bOldLamp = true;
+            if (!State.Inventory.TryAdd(FAelorInventory::OldLamp, 1)) return;
             State.Step = EOpeningStep::OpenChest;
             SetFeedback(LOCTEXT("Commission", "Isha: Veyn took my father, Oren. Please bring him home. Take our Old Lamp, then fetch a sword from the supply chest."), 11.f);
             break;
@@ -632,19 +859,16 @@ void AAelorOpeningController::UseFocusedTarget()
             SetFeedback(LOCTEXT("ChestOpen", "Supply chest opened."), 3.f);
             break;
         case EOpeningStep::ClaimSupplies:
-            State.bPatrolSword = true;
-            State.Medicine = 2;
+            if (!State.Inventory.TryClaimOpeningChest())
+            {
+                SetFeedback(LOCTEXT("BagFull", "Make room in your pack. The supplies remain in the chest."), 4.f);
+                return;
+            }
             State.Step = EOpeningStep::EquipSword;
             SetFeedback(LOCTEXT("LootClaimed", "Taken from the supply chest: Patrol Sword and two healing draughts."), 4.f);
             break;
         case EOpeningStep::EquipSword:
-            if (auto* OpeningPawn = Cast<AAelorOpeningPawn>(GetPawn()); OpeningPawn && OpeningPawn->EquipSwordVisual())
-            {
-                State.bSwordEquipped = true;
-                State.Step = EOpeningStep::Checkpoint;
-                WriteCheckpoint();
-            }
-            else SetFeedback(LOCTEXT("EquipFailed", "The patrol sword could not be equipped. Try again."), 4.f);
+            SetInventoryEquipment(FAelorInventory::PatrolSword, EAelorEquipmentSlot::Melee, true);
             break;
         case EOpeningStep::Checkpoint:
             if (!bCheckpointWritten && Target == Chest.Get()) WriteCheckpoint();
@@ -653,16 +877,75 @@ void AAelorOpeningController::UseFocusedTarget()
     UpdateFocus();
     OnStateChanged.Broadcast();
     UE_LOG(LogTemp, Display, TEXT("Aelor: opening step=%d lamp=%d sword=%d equipped=%d medicine=%d saved=%d"),
-        static_cast<int32>(State.Step), State.bOldLamp, State.bPatrolSword, State.bSwordEquipped, State.Medicine, bCheckpointWritten);
+        static_cast<int32>(State.Step), State.Inventory.Count(FAelorInventory::OldLamp),
+        State.Inventory.Count(FAelorInventory::PatrolSword), State.Inventory.HasSwordEquipped(),
+        State.Inventory.Count(FAelorInventory::HealingDraught), bCheckpointWritten);
 }
-void AAelorOpeningController::WriteCheckpoint()
+
+bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip)
+{
+    if ((Mode != EMode::Playing && Mode != EMode::Inventory) ||
+        ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth <= 0 ||
+        Director()->IsPending()) return false;
+    auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
+    const bool bMelee = Slot == EAelorEquipmentSlot::Melee && Id == FAelorInventory::PatrolSword;
+    const bool bRanged = Slot == EAelorEquipmentSlot::Ranged && Id == FAelorInventory::PatrolBow;
+    if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || (!bMelee && !bRanged)) return false;
+    if (bRanged && bEquip && !Hero->IsBowReady())
+    {
+        Hero->PrimeBowAssets();
+        SetFeedback(LOCTEXT("BowPreparing", "The patrol bow is not ready. Try again in a moment."), 4.f);
+        return false;
+    }
+    FAelorInventory Proposed = State.Inventory;
+    if (!Proposed.TrySetEquipment(Id, Slot, bEquip)) return false;
+    if (bMelee && bEquip && !Hero->IsBowActive() && !Hero->EquipSwordVisual())
+    {
+        SetFeedback(LOCTEXT("EquipFailed", "The patrol sword could not be equipped. Try again."), 4.f);
+        return false;
+    }
+    if (bMelee && !bEquip) Hero->HideSwordVisual();
+    State.Inventory = MoveTemp(Proposed);
+    if (bRanged || (State.Inventory.HasBowEquipped() && !State.Inventory.HasSwordEquipped()))
+        Hero->SetBowActive(State.Inventory.HasBowEquipped() &&
+            (Hero->IsBowActive() || !State.Inventory.HasSwordEquipped()));
+    if (State.Step == EOpeningStep::EquipSword && bEquip && bMelee)
+    {
+        State.Step = EOpeningStep::Checkpoint;
+        bFirstEquipPending = true;
+        SwordEquippedAt = FPlatformTime::Seconds();
+        CSV_EVENT_GLOBAL(TEXT("AelorOutpostSwordEquipped"));
+    }
+    bCheckpointWritten = false;
+    WriteCheckpoint();
+    PrimeOutpost();
+    OnStateChanged.Broadcast();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: inventory melee equipped=%d saved=%d step=%d"),
+        State.Inventory.HasSwordEquipped(), bCheckpointWritten, static_cast<int32>(State.Step));
+    return true;
+}
+
+void AAelorOpeningController::WriteCheckpoint(bool bEquipmentChange)
 {
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || bCheckpointWritten ||
-        State.Step != EOpeningStep::Checkpoint) return;
+        State.Step != EOpeningStep::Checkpoint || VillageCombatUncommitted()) return;
+    bCheckpointWritten = SaveVillageProgress();
+    const bool bFirst = bFirstEquipPending;
+    if (bCheckpointWritten) bFirstEquipPending = false;
+    SetFeedback(bCheckpointWritten ?
+        (bFirst ? LOCTEXT("Saved", "Patrol sword equipped. Checkpoint saved.") :
+            (bEquipmentChange ? LOCTEXT("KitSaved", "Equipment saved.") : LOCTEXT("PackSaved", "Pack saved."))) :
+        LOCTEXT("SaveFailed", "Checkpoint not saved. Try again at the supply chest."), 5.f);
+}
+bool AAelorOpeningController::SaveVillageProgress()
+{
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.Step != EOpeningStep::Checkpoint ||
+        VillageCombatUncommitted() || !ValidateOutpostProgress(State)) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
+    Save->Version = UAelorOpeningSave::CurrentVersion;
+    Save->ChapterId = ActiveChapter;
+    Save->CheckpointId = State.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
     Save->Progress = State;
-    bCheckpointWritten = UGameplayStatics::SaveGameToSlot(Save, OpeningSlot, 0);
-    SetFeedback(bCheckpointWritten ? LOCTEXT("Saved", "Patrol sword equipped. Checkpoint saved.")
-        : LOCTEXT("SaveFailed", "Checkpoint not saved. Try again at the supply chest."), 5.f);
+    return UGameplayStatics::SaveGameToSlot(Save, OpeningSlot, 0);
 }
 #undef LOCTEXT_NAMESPACE

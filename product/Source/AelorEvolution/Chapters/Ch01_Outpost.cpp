@@ -1,0 +1,596 @@
+#include "Chapters/Ch01_Outpost.h"
+#include "Core/ChapterArrivalAssets.h"
+#include "Core/ChapterDirectorSubsystem.h"
+#include "AI/Navigation/NavigationTypes.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/Level.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/TargetPoint.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
+#include "NavigationSystem.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+#include "BrainComponent.h"
+#include "Algo/Count.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+#define LOCTEXT_NAMESPACE "AelorOutpost"
+
+namespace
+{
+const FName Required[] = {TEXT("Village_Outpost_Watch"), TEXT("Village_Outpost_Reaver")};
+const FName Patrol[] = {TEXT("Village_Outpost_WatchPatrol"), TEXT("Village_Outpost_ReaverPatrol")};
+const FName SafeTag(TEXT("Ch01_OutpostCheckpoint"));
+constexpr int32 GuardXP = 55;
+constexpr int32 RidgeXP = 55;
+const FName RidgeId(TEXT("Village_WatchRidgeGuard"));
+constexpr int32 DropArrows = 3;
+constexpr TCHAR DropMesh[] = TEXT("/Game/Viking_Village_Pack/Meshes/SM_Box_1.SM_Box_1");
+
+template<class T>
+T* UniqueTagged(ULevel& Level, FName Tag)
+{
+    T* Result = nullptr;
+    for (AActor* Actor : Level.Actors)
+        if (auto* Found = Cast<T>(Actor); IsValid(Found) && Found->ActorHasTag(Tag))
+        {
+            if (Result) return nullptr;
+            Result = Found;
+        }
+    return Result;
+}
+}
+
+AAelorOutpostGuard::AAelorOutpostGuard()
+{
+    SetStartingHealth(68);
+    GetMesh()->SetRelativeScale3D(FVector(.91));
+    GetCapsuleComponent()->InitCapsuleSize(40.f, 92.f);
+    GetMesh()->SetRelativeLocation(FVector(0, 0, -92));
+}
+
+AAelorOutpostLandmark::AAelorOutpostLandmark()
+{
+    Kind = EOpeningLandmark::BowChest;
+    Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    LidHinge = CreateDefaultSubobject<USceneComponent>(TEXT("LidHinge"));
+    LidHinge->SetupAttachment(Solid);
+    Lid = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Lid"));
+    Lid->SetupAttachment(LidHinge);
+    Lid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Lid->SetCanEverAffectNavigation(false);
+    Supplies = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Supplies"));
+    Supplies->SetupAttachment(Solid);
+    Supplies->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Supplies->SetCanEverAffectNavigation(false);
+    Supplies->SetVisibility(false);
+    LatchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("LatchLight"));
+    LatchLight->SetupAttachment(Solid);
+    LatchLight->SetRelativeLocation(FVector(0, 0, 57));
+    LatchLight->SetAttenuationRadius(155.f);
+    LatchLight->SetIntensity(1000.f);
+    LatchLight->SetCastShadows(false);
+    LatchLight->SetLightColor(FLinearColor(1.f, .24f, .035f));
+}
+
+void AAelorOutpostLandmark::PresentChest(bool bLocked, bool bOpen, bool bClaimed, bool bPlayCue)
+{
+    LidHinge->SetRelativeRotation(FRotator(bOpen ? -82.f : 0.f, 0.f, 0.f));
+    Supplies->SetVisibility(bOpen && !bClaimed);
+    LatchLight->SetVisibility(!bClaimed);
+    LatchLight->SetLightColor(bLocked ? FLinearColor(1.f, .24f, .035f) : FLinearColor(.4f, 1.f, .32f));
+    if (bPlayCue)
+        if (auto* Cue = AelorArrivalAssets::FindLoaded<USoundBase>(
+                bOpen ? AelorArrivalAssets::GuardTell : AelorArrivalAssets::BeaconChime))
+            UGameplayStatics::PlaySoundAtLocation(this, Cue, GetActorLocation());
+}
+
+void AAelorOutpostLandmark::PresentDrop(FName Id, UStaticMesh* Mesh)
+{
+    Kind = EOpeningLandmark::OutpostDrop;
+    DropId = Id;
+    LatchLight->SetVisibility(false);
+    Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Prop->SetStaticMesh(Mesh);
+    Prop->SetRelativeScale3D(FVector(.30));
+}
+
+bool AAelorOpeningController::BindOutpost(ULevel& Level)
+{
+    ClearOutpostRuntime(true);
+    BowChest = UniqueTagged<AAelorOutpostLandmark>(Level, TEXT("Village_OutpostBowChest"));
+    OutpostMarker = UniqueTagged<AAelorOpeningLandmark>(Level, TEXT("Village_OutpostRoute"));
+    for (AActor* Actor : Level.Actors)
+        if (auto* Start = Cast<APlayerStart>(Actor); IsValid(Start))
+        {
+            if (Start->PlayerStartTag == SafeTag) OutpostCheckpoint = Start;
+            if (Start->PlayerStartTag == TEXT("Ch01_SwordCheckpoint")) VillageSwordCheckpoint = Start;
+        }
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Required); ++Index)
+    {
+        OutpostSites.Add(Required[Index], UniqueTagged<ATargetPoint>(Level, Required[Index]));
+        OutpostPatrol.Add(Required[Index], UniqueTagged<ATargetPoint>(Level, Patrol[Index]));
+    }
+    const bool bReady = BowChest.IsValid() && OutpostMarker.IsValid() && OutpostCheckpoint.IsValid() &&
+        VillageSwordCheckpoint.IsValid() && OutpostSites.FindRef(Required[0]).IsValid() &&
+        OutpostSites.FindRef(Required[1]).IsValid() && OutpostPatrol.FindRef(Required[0]).IsValid() &&
+        OutpostPatrol.FindRef(Required[1]).IsValid();
+    if (!bReady)
+    {
+        // Older copies remain playable through the sword checkpoint during map authoring.
+        ClearOutpostRuntime(true);
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: Village outpost authored site set is incomplete"));
+    }
+    return bReady;
+}
+
+void AAelorOpeningController::ClearOutpostRuntime(bool bClearSites)
+{
+    for (const auto& Pair : OutpostGuards)
+        if (auto* Sentry = Pair.Value.Get()) Sentry->Retire();
+    for (const auto& Pair : OutpostDrops)
+        if (auto* Drop = Pair.Value.Get()) Drop->Destroy();
+    OutpostGuards.Reset();
+    OutpostDrops.Reset();
+    OutpostAttackOwner.Reset();
+    OutpostAttackUntil = NextOutpostAttempt = 0.;
+    bOutpostEngaged = bOutpostActorsRestored = false;
+    if (bClearSites)
+    {
+        OutpostAssets.Reset();
+        OutpostRequestedAt = SwordEquippedAt = 0.;
+        bReportedOutpostAssets = bReportedOutpostNav = false;
+        BowChest.Reset();
+        OutpostMarker.Reset();
+        VillageSwordCheckpoint.Reset();
+        OutpostCheckpoint.Reset();
+        OutpostSites.Reset();
+        OutpostPatrol.Reset();
+    }
+}
+
+void AAelorOpeningController::PrimeOutpost()
+{
+    if (!BowChest.IsValid() || OutpostAssets || ActiveChapter != UChapterDirectorSubsystem::VillageId ||
+        (State.bBowChestClaimed && State.bRidgeGuardDefeated && State.OutpostCollected.Num() == UE_ARRAY_COUNT(Required))) return;
+    using namespace AelorArrivalAssets;
+    TArray<FSoftObjectPath> Paths;
+    if (State.OutpostDefeats.Num() < UE_ARRAY_COUNT(Required) || !State.bRidgeGuardDefeated)
+        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardDeath}) Paths.Emplace(Path);
+    for (const TCHAR* Path : {GuardTell, BeaconChime, DropMesh}) Paths.Emplace(Path);
+    OutpostRequestedAt = FPlatformTime::Seconds();
+    OutpostAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+    CSV_EVENT_GLOBAL(TEXT("AelorOutpostAssetsRequested"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: outpost assets requested story_step=%d"), static_cast<int32>(State.Step));
+}
+
+void AAelorOpeningController::TickOutpost()
+{
+    if (!IsPlaying() || ActiveChapter != UChapterDirectorSubsystem::VillageId || !OutpostMarker.IsValid() || !GetPawn()) return;
+    // Overlap the earlier Village objectives, never make these assets a
+    // dependency of New Game possession or first movement.
+    if (ArrivalRequestTime <= 0.) PrimeOutpost();
+    if (!OutpostAssets || !OutpostAssets->HasLoadCompleted()) return;
+    if (!bReportedOutpostAssets)
+    {
+        bReportedOutpostAssets = true;
+        CSV_EVENT_GLOBAL(TEXT("AelorOutpostAssetsReady"));
+        UE_LOG(LogTemp, Display, TEXT("Aelor: outpost asset batch completed request_ms=%.1f equip_ms=%.1f"),
+            (FPlatformTime::Seconds() - OutpostRequestedAt) * 1000.,
+            SwordEquippedAt > 0. ? (FPlatformTime::Seconds() - SwordEquippedAt) * 1000. : -1.);
+    }
+    if (State.Step == EOpeningStep::Checkpoint && !bOutpostActorsRestored &&
+        GetWorld()->GetTimeSeconds() >= NextOutpostAttempt)
+    {
+        NextOutpostAttempt = GetWorld()->GetTimeSeconds() + .4;
+        RestoreOutpostActors();
+    }
+}
+
+void AAelorOpeningController::RestoreOutpostActors()
+{
+    using namespace AelorArrivalAssets;
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    bool bReady = true;
+    bool bAllNavReady = true;
+    for (const FName Id : Required)
+    {
+        auto* Site = OutpostSites.FindRef(Id).Get();
+        auto* PatrolEnd = OutpostPatrol.FindRef(Id).Get();
+        if (!Site || !PatrolEnd) return;
+        if (const FVector* Location = State.OutpostDefeats.Find(Id))
+        {
+            if (!State.OutpostCollected.Contains(Id) && !OutpostDrops.FindRef(Id).IsValid())
+            {
+                FActorSpawnParameters Params;
+                Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+                if (auto* Drop = GetWorld()->SpawnActor<AAelorOutpostLandmark>(
+                        *Location, FRotator::ZeroRotator, Params))
+                {
+                    Drop->PresentDrop(Id, FindLoaded<UStaticMesh>(DropMesh));
+                    OutpostDrops.Add(Id, Drop);
+                }
+                else bReady = false;
+            }
+            continue;
+        }
+        if (OutpostGuards.FindRef(Id).IsValid()) continue;
+        FNavLocation Projected, PatrolProjected;
+        if (!Nav || !Nav->ProjectPointToNavigation(Site->GetActorLocation(), Projected, FVector(100, 100, 250)) ||
+            !Nav->ProjectPointToNavigation(PatrolEnd->GetActorLocation(), PatrolProjected, FVector(100, 100, 250)))
+        {
+            bReady = bAllNavReady = false;
+            continue;
+        }
+        if (!FindLoaded<USkeletalMesh>(GuardMesh) || !FindLoaded<UAnimSequence>(GuardIdle) ||
+            !FindLoaded<UAnimSequence>(GuardJog) || !FindLoaded<UAnimSequence>(GuardAttack) ||
+            !FindLoaded<UAnimSequence>(GuardFlinch) || !FindLoaded<UAnimSequence>(GuardDeath))
+        {
+            bReady = false;
+            continue;
+        }
+        FTransform Pose = Site->GetActorTransform();
+        Pose.SetLocation(Projected.Location + FVector(0, 0, 94));
+        auto* Sentry = GetWorld()->SpawnActorDeferred<AAelorOutpostGuard>(AAelorOutpostGuard::StaticClass(),
+            Pose, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding);
+        if (!Sentry) { bReady = false; continue; }
+        Sentry->OutpostId = Id;
+        Sentry->OutpostPatrolEnd = PatrolProjected.Location;
+        Sentry->Tags.Add(Id);
+        OutpostGuards.Add(Id, Sentry);
+        Sentry->FinishSpawning(Pose);
+        auto* Brain = Cast<AAelorMeadowGuardBrain>(Sentry->GetController());
+        if (!Brain || !Brain->GetBrainComponent() || !Brain->GetBrainComponent()->IsRunning())
+        {
+            OutpostGuards.Remove(Id);
+            Sentry->Retire();
+            bReady = false;
+            continue;
+        }
+        CSV_EVENT_GLOBAL(TEXT("AelorOutpostGuardRegistered %s"), *Id.ToString());
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Village outpost guard registered id=%s position=%s patrol=%s equip_ms=%.1f"),
+            *Id.ToString(), *Projected.Location.ToCompactString(), *PatrolProjected.Location.ToCompactString(),
+            SwordEquippedAt > 0. ? (FPlatformTime::Seconds() - SwordEquippedAt) * 1000. : -1.);
+    }
+    if (!bReportedOutpostNav && bAllNavReady && State.OutpostDefeats.IsEmpty())
+    {
+        bReportedOutpostNav = true;
+        CSV_EVENT_GLOBAL(TEXT("AelorOutpostNavReady"));
+        UE_LOG(LogTemp, Display, TEXT("Aelor: outpost navigation ready equip_ms=%.1f"),
+            SwordEquippedAt > 0. ? (FPlatformTime::Seconds() - SwordEquippedAt) * 1000. : -1.);
+    }
+    const bool bReadinessChanged = bOutpostActorsRestored != bReady;
+    bOutpostActorsRestored = bReady;
+    if (bReadinessChanged) OnStateChanged.Broadcast();
+}
+
+bool AAelorOpeningController::IsRouteGuardActive(const AAelorMeadowGuard& GuardActor) const
+{
+    if (!GuardActor.IsOutpostGuard()) return IsMeadowGuardActive(GuardActor);
+    if (GuardActor.OutpostId == RidgeId) return IsActiveRidgeGuard(GuardActor);
+    return ActiveChapter == UChapterDirectorSubsystem::VillageId && IsPlaying() &&
+        State.CurrentHealth > 0 && State.Step == EOpeningStep::Checkpoint &&
+        OutpostGuards.FindRef(GuardActor.OutpostId).Get() == &GuardActor &&
+        !State.OutpostDefeats.Contains(GuardActor.OutpostId);
+}
+
+bool AAelorOpeningController::ReserveOutpostAttack(AAelorMeadowGuard& GuardActor)
+{
+    if (!IsRouteGuardActive(GuardActor)) return false;
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (OutpostAttackOwner.IsValid() && OutpostAttackOwner.Get() != &GuardActor &&
+        !OutpostAttackOwner->IsDefeated() && Now < OutpostAttackUntil) return false;
+    OutpostAttackOwner = &GuardActor;
+    OutpostAttackUntil = Now + 1.18;
+    if (GuardActor.OutpostId == RidgeId) bRidgeEngaged = true;
+    else bOutpostEngaged = true;
+    return true;
+}
+
+bool AAelorOpeningController::VillageCombatUncommitted() const
+{
+    return ActiveChapter == UChapterDirectorSubsystem::VillageId &&
+        ((State.OutpostDefeats.Num() < UE_ARRAY_COUNT(Required) &&
+          (bOutpostEngaged || !State.OutpostDefeats.IsEmpty())) ||
+         (bRidgeEngaged && !State.bRidgeGuardDefeated));
+}
+
+bool AAelorOpeningController::TakeRouteGuardHit(const AAelorMeadowGuard& GuardActor, int32 Amount)
+{
+    if (!GuardActor.IsOutpostGuard()) return TakeMeadowHit(Amount);
+    if (!IsRouteGuardActive(GuardActor) || Amount <= 0) return false;
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
+    {
+        Hero->CancelDraught();
+        Hero->CancelStrike();
+        Hero->CancelBow();
+    }
+    State.CurrentHealth = FMath::Max(0, State.CurrentHealth - Amount);
+    OnStateChanged.Broadcast();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: outpost landed id=%s health=%d"), *GuardActor.OutpostId.ToString(), State.CurrentHealth);
+    if (!State.CurrentHealth)
+        GetWorldTimerManager().SetTimerForNextTick(this, &AAelorOpeningController::RestoreOutpostCheckpoint);
+    return true;
+}
+
+void AAelorOpeningController::RestoreOutpostCheckpoint()
+{
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth != 0) return;
+    FOpeningState Saved;
+    if (!ReadCheckpoint(Saved) || !VillageSwordCheckpoint.IsValid()) return;
+    auto* Anchor = Saved.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required) && OutpostCheckpoint.IsValid()
+        ? OutpostCheckpoint.Get() : VillageSwordCheckpoint.Get();
+    Saved.CurrentHealth = Saved.MaxHealth;
+    if (!SpawnAt(*Anchor, Saved, BowChest.Get(), Chest.Get())) return;
+    ClearOutpostRuntime(false);
+    ClearRidge(false);
+    State = MoveTemp(Saved);
+    bCheckpointWritten = true;
+    BindGameInput();
+    PrimeOutpost();
+    if (State.bBowChestClaimed)
+        if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
+    if (auto* Crate = BowChest.Get())
+        Crate->PresentChest(State.OutpostDefeats.Num() != UE_ARRAY_COUNT(Required),
+            State.bBowChestOpened, State.bBowChestClaimed, false);
+    if (!State.Inventory.QuickItem.IsNone())
+        if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
+    UpdateFocus();
+    SetFeedback(LOCTEXT("Restored", "Back at the last safe checkpoint."), 4.f);
+}
+
+void AAelorOpeningController::OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor)
+{
+    if (!GuardActor.IsOutpostGuard()) { OnMeadowGuardDefeated(GuardActor); return; }
+    if (GuardActor.OutpostId == RidgeId) { FinishRidge(GuardActor); return; }
+    if (!IsRouteGuardActive(GuardActor) || !GuardActor.IsDefeated()) return;
+    const auto* Site = OutpostSites.FindRef(GuardActor.OutpostId).Get();
+    if (!Site) return;
+    const FVector Center = GuardActor.GetActorLocation();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(OutpostLootGround), false, &GuardActor);
+    if (GetPawn()) Query.AddIgnoredActor(GetPawn());
+    FHitResult Hit;
+    FVector Location = Site->GetActorLocation();
+    if (GetWorld()->LineTraceSingleByChannel(Hit, Center, Center - FVector(0, 0, 160), ECC_Visibility, Query) &&
+        Hit.ImpactNormal.Z > .72f && !Hit.bStartPenetrating && !Cast<APawn>(Hit.GetActor()))
+        Location = Hit.ImpactPoint + FVector(0, 0, 5);
+    State.OutpostDefeats.Add(GuardActor.OutpostId, Location);
+    State.XP += GuardXP;
+    bOutpostActorsRestored = false;
+    NextOutpostAttempt = 0.;
+    const bool bClear = State.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required);
+    if (bClear)
+    {
+        bOutpostEngaged = false;
+        if (auto* Crate = BowChest.Get()) Crate->PresentChest(false, false, false, true);
+        bCheckpointWritten = SaveVillageProgress();
+        SetFeedback(bCheckpointWritten
+            ? LOCTEXT("Clear", "+55 XP. Outpost clear. The bow chest is unlocked.")
+            : LOCTEXT("ClearUnsaved", "+55 XP. Bow chest unlocked. Checkpoint not saved."), 5.f);
+    }
+    else SetFeedback(LOCTEXT("GuardDown", "+55 XP. One outpost guard remains."), 4.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: outpost defeated id=%s count=%d xp=%d checkpoint=%d"),
+        *GuardActor.OutpostId.ToString(), State.OutpostDefeats.Num(), State.XP, bClear && bCheckpointWritten);
+}
+
+AAelorOpeningLandmark* AAelorOpeningController::OutpostObjective() const
+{
+    if (State.bBowChestClaimed) return State.bRidgeGuardDefeated ? nullptr : RidgeMarker.Get();
+    if (State.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required)) return BowChest.Get();
+    return OutpostMarker.Get();
+}
+
+FText AAelorOpeningController::OutpostObjectiveText() const
+{
+    if (!BowChest.IsValid()) return LOCTEXT("RouteMissing", "The outpost route is not yet open");
+    if (State.bBowChestClaimed)
+    {
+        if (State.bRidgeGuardDefeated) return LOCTEXT("RidgeClear", "Watch Ridge secured");
+        if (!RidgeMarker.IsValid()) return LOCTEXT("RidgeMissing", "Outpost clear");
+        if (!State.Inventory.HasBowEquipped()) return LOCTEXT("EquipBow", "Equip the patrol bow in your pack");
+        return LOCTEXT("ReachRidge", "Secure Watch Ridge");
+    }
+    const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
+    if (Remaining > 0)
+    {
+        const bool bPatrolPresent = State.OutpostDefeats.Num() +
+            Algo::CountIf(OutpostGuards, [](const auto& Pair)
+                { return Pair.Value.IsValid() && !Pair.Value->IsDefeated(); }) == UE_ARRAY_COUNT(Required);
+        if (!bPatrolPresent) return LOCTEXT("OutpostPreparing", "Approach the outpost · Patrol not yet in place");
+        return FText::Format(LOCTEXT("Remaining", "Clear the outpost  ·  {0} remaining"), Remaining);
+    }
+    return State.bBowChestOpened ? LOCTEXT("TakeBow", "Take the patrol bow") : LOCTEXT("OpenBow", "Open the bow chest");
+}
+
+AAelorOpeningLandmark* AAelorOpeningController::FindOutpostFocus() const
+{
+    if (auto* Crate = BowChest.Get(); !State.bBowChestClaimed && Crate && CanUse(*Crate)) return Crate;
+    AAelorOutpostLandmark* Nearest = nullptr;
+    double Best = TNumericLimits<double>::Max();
+    for (const auto& Pair : OutpostDrops)
+        if (auto* Drop = Pair.Value.Get(); Drop && CanUse(*Drop))
+        {
+            const double Distance = GetPawn()->GetSquaredDistanceTo(Drop);
+            if (Distance < Best) { Best = Distance; Nearest = Drop; }
+        }
+    if (Nearest) return Nearest;
+    if (auto* First = Chest.Get(); !bCheckpointWritten && !VillageCombatUncommitted() && First && CanUse(*First))
+        return First;
+    return nullptr;
+}
+
+bool AAelorOpeningController::HasOutpostFocus() const
+{
+    const auto* Site = Focus.Get();
+    return Site && (Site->Kind == EOpeningLandmark::BowChest || Site->Kind == EOpeningLandmark::OutpostDrop);
+}
+
+FText AAelorOpeningController::OutpostPrompt(const AAelorOpeningLandmark& Target) const
+{
+    if (Target.Kind == EOpeningLandmark::OutpostDrop) return LOCTEXT("PickUp", "E   Collect three field arrows");
+    const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
+    if (Remaining > 0) return FText::Format(LOCTEXT("Locked", "Bow chest locked  ·  {0} remaining"), Remaining);
+    return State.bBowChestOpened ? LOCTEXT("Claim", "E   Take bow and arrows") : LOCTEXT("Open", "E   Open bow chest");
+}
+
+void AAelorOpeningController::UseOutpostTarget(AAelorOpeningLandmark& Target)
+{
+    if (Target.Kind == EOpeningLandmark::OutpostDrop)
+    {
+        auto* Drop = Cast<AAelorOutpostLandmark>(&Target);
+        if (!Drop || OutpostDrops.FindRef(Drop->DropId).Get() != Drop || State.OutpostCollected.Contains(Drop->DropId)) return;
+        if (!State.Inventory.TryAdd(FAelorInventory::FieldArrow, DropArrows))
+        {
+            SetFeedback(LOCTEXT("FullDrop", "Pack full. The arrows stay here."), 4.f);
+            return;
+        }
+        State.OutpostCollected.Add(Drop->DropId);
+        OutpostDrops.Remove(Drop->DropId);
+        Drop->Destroy();
+        if (!VillageCombatUncommitted()) bCheckpointWritten = SaveVillageProgress();
+        SetFeedback(LOCTEXT("PickedUp", "Collected three field arrows."), 3.f);
+    }
+    else if (&Target == BowChest.Get() && !State.bBowChestClaimed)
+    {
+        if (State.OutpostDefeats.Num() != UE_ARRAY_COUNT(Required))
+        {
+            SetFeedback(OutpostPrompt(Target), 3.f);
+            return;
+        }
+        if (!State.bBowChestOpened)
+        {
+            State.bBowChestOpened = true;
+            BowChest->PresentChest(false, true, false, true);
+            bCheckpointWritten = SaveVillageProgress();
+            SetFeedback(LOCTEXT("Opened", "Bow chest opened. The supplies are inside."), 4.f);
+        }
+        else if (State.Inventory.TryClaimBowChest())
+        {
+            State.bBowChestClaimed = true;
+            if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
+            BowChest->PresentChest(false, true, true, false);
+            bCheckpointWritten = SaveVillageProgress();
+            SetFeedback(bCheckpointWritten ? LOCTEXT("Claimed", "Patrol Bow and 12 field arrows taken. Checkpoint saved.")
+                : LOCTEXT("ClaimUnsaved", "Patrol Bow and arrows taken. Checkpoint not saved."), 5.f);
+        }
+        else SetFeedback(LOCTEXT("FullChest", "Make room in your pack. The bow and arrows stay in the chest."), 5.f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: bow chest opened=%d claimed=%d bow=%d arrows=%d saved=%d"),
+            State.bBowChestOpened, State.bBowChestClaimed, State.Inventory.Count(FAelorInventory::PatrolBow),
+            State.Inventory.Count(FAelorInventory::FieldArrow), bCheckpointWritten);
+    }
+    UpdateFocus();
+}
+
+bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progress)
+{
+    for (const auto& Pair : Progress.OutpostDefeats)
+        if ((Pair.Key != Required[0] && Pair.Key != Required[1]) || Pair.Value.ContainsNaN()) return false;
+    for (const auto Id : Progress.OutpostCollected)
+        if (!Progress.OutpostDefeats.Contains(Id)) return false;
+    // A checkpoint never commits one defeat from a still-active fight.
+    const int32 Count = Progress.OutpostDefeats.Num();
+    const int32 ArrowGrant = Progress.OutpostCollected.Num() * DropArrows +
+        (Progress.bBowChestClaimed ? FAelorInventory::BowChestArrows : 0);
+    return (Count == 0 || Count == UE_ARRAY_COUNT(Required)) &&
+        Progress.XP == Count * GuardXP + (Progress.bRidgeGuardDefeated ? RidgeXP : 0) &&
+        (!Progress.bRidgeGuardDefeated || Progress.bBowChestClaimed) &&
+        Progress.FieldArrowsSpent >= 0 && Progress.FieldArrowsSpent <= ArrowGrant &&
+        (Progress.bBowChestClaimed || Progress.FieldArrowsSpent == 0) &&
+        (!Progress.bBowChestOpened || Count == UE_ARRAY_COUNT(Required)) &&
+        (!Progress.bBowChestClaimed || Progress.bBowChestOpened) &&
+        Progress.Inventory.Count(FAelorInventory::PatrolBow) == static_cast<int32>(Progress.bBowChestClaimed) &&
+        Progress.Inventory.Count(FAelorInventory::FieldArrow) == ArrowGrant - Progress.FieldArrowsSpent;
+}
+
+void AAelorOpeningController::BindRidge(ULevel& Level)
+{
+    ClearRidge(true);
+    RidgeMarker = UniqueTagged<AAelorOpeningLandmark>(Level, TEXT("Village_WatchRidgeRoute"));
+    RidgeSite = UniqueTagged<ATargetPoint>(Level, RidgeId);
+    RidgePatrol = UniqueTagged<ATargetPoint>(Level, TEXT("Village_WatchRidgePatrol"));
+}
+
+bool AAelorOpeningController::IsActiveRidgeGuard(const AAelorMeadowGuard& Candidate) const
+{
+    return ActiveChapter == UChapterDirectorSubsystem::VillageId && IsPlaying() &&
+        State.CurrentHealth > 0 && State.bBowChestClaimed && !State.bRidgeGuardDefeated &&
+        RidgeGuard.Get() == &Candidate;
+}
+
+void AAelorOpeningController::ClearRidge(bool bClearSites)
+{
+    if (auto* Sentry = RidgeGuard.Get()) Sentry->Retire();
+    RidgeGuard.Reset();
+    NextRidgeAttempt = 0.;
+    bRidgeEngaged = false;
+    if (bClearSites)
+    {
+        RidgeSite.Reset();
+        RidgePatrol.Reset();
+        RidgeMarker.Reset();
+    }
+}
+
+void AAelorOpeningController::TickRidge()
+{
+    using namespace AelorArrivalAssets;
+    auto* Site = RidgeSite.Get();
+    auto* End = RidgePatrol.Get();
+    auto* PlayerPawn = GetPawn().Get();
+    if (!IsPlaying() || ActiveChapter != UChapterDirectorSubsystem::VillageId || !State.bBowChestClaimed ||
+        State.bRidgeGuardDefeated || RidgeGuard.IsValid() || !Site || !End || !PlayerPawn || !RidgeMarker.IsValid() ||
+        !OutpostAssets || !OutpostAssets->HasLoadCompleted() ||
+        FVector::DistSquared2D(PlayerPawn->GetActorLocation(), Site->GetActorLocation()) > FMath::Square(630.f) ||
+        GetWorld()->GetTimeSeconds() < NextRidgeAttempt) return;
+    NextRidgeAttempt = GetWorld()->GetTimeSeconds() + .35;
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    FNavLocation Center, PatrolEnd;
+    const FVector QueryExtent(75, 75, 100);
+    if (!Nav || !Nav->ProjectPointToNavigation(Site->GetActorLocation(), Center, QueryExtent) ||
+        !Nav->ProjectPointToNavigation(End->GetActorLocation(), PatrolEnd, QueryExtent) ||
+        !FindLoaded<USkeletalMesh>(GuardMesh) || !FindLoaded<UAnimSequence>(GuardAttack)) return;
+    FTransform Pose = Site->GetActorTransform();
+    Pose.SetLocation(Center.Location + FVector(0, 0, 94));
+    auto* Sentry = GetWorld()->SpawnActorDeferred<AAelorOutpostGuard>(AAelorOutpostGuard::StaticClass(), Pose,
+        nullptr, nullptr, ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding);
+    if (!Sentry) return;
+    Sentry->OutpostId = RidgeId;
+    Sentry->OutpostPatrolEnd = PatrolEnd.Location;
+    Sentry->Tags.Add(RidgeId);
+    RidgeGuard = Sentry;
+    Sentry->FinishSpawning(Pose);
+    auto* Brain = Cast<AAelorMeadowGuardBrain>(Sentry->GetController());
+    if (!Brain || !Brain->GetBrainComponent() || !Brain->GetBrainComponent()->IsRunning())
+    {
+        RidgeGuard.Reset();
+        Sentry->Retire();
+        return;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Watch Ridge guard registered position=%s patrol=%s"),
+        *Center.Location.ToCompactString(), *PatrolEnd.Location.ToCompactString());
+}
+
+void AAelorOpeningController::FinishRidge(AAelorMeadowGuard& Candidate)
+{
+    if (!IsActiveRidgeGuard(Candidate) || !Candidate.IsDefeated()) return;
+    State.bRidgeGuardDefeated = true;
+    State.XP += RidgeXP;
+    bRidgeEngaged = false;
+    bCheckpointWritten = SaveVillageProgress();
+    SetFeedback(bCheckpointWritten ? LOCTEXT("RidgeDefeat", "+55 XP. Watch Ridge is secure.") :
+        LOCTEXT("RidgeDefeatUnsaved", "+55 XP. Ridge secure. Checkpoint not saved."), 5.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Watch Ridge secured xp=%d arrows=%d saved=%d"),
+        State.XP, State.Inventory.Count(FAelorInventory::FieldArrow), bCheckpointWritten);
+}
+
+#undef LOCTEXT_NAMESPACE

@@ -1,5 +1,6 @@
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/Ch02_Meadow.h"
+#include "Core/ChapterArrivalAssets.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/AnimInstance.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -27,7 +28,7 @@ constexpr TCHAR SwordAudioPath[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Depen
 void AAelorOpeningPawn::Strike()
 {
     auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (!PC || !PC->IsCombatEnabled() || bStriking || !GetCharacterMovement()->IsMovingOnGround()) return;
+    if (!PC || !PC->IsCombatEnabled() || bStriking || bDrinking || FPlatformTime::Seconds() < GameplayInputResumedAt || !GetCharacterMovement()->IsMovingOnGround()) return;
     if (!SwordAttack) SwordAttack = LoadObject<UAnimSequence>(nullptr, Attack);
     if (!StrikeSound) StrikeSound = LoadObject<USoundBase>(nullptr, *(FString(SwordAudioPath) + TEXT("knifeSlice.knifeSlice")));
     GetCharacterMovement()->StopMovementImmediately();
@@ -50,6 +51,8 @@ void AAelorOpeningPawn::Strike()
 void AAelorOpeningPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TickDraught();
+    TickBow(DeltaSeconds);
     if (!bStriking) return;
     auto* PC = Cast<AAelorOpeningController>(Controller);
     if (!PC || !PC->IsCombatEnabled() || !GetCharacterMovement()->IsMovingOnGround())
@@ -64,6 +67,7 @@ void AAelorOpeningPawn::Tick(float DeltaSeconds)
 
 void AAelorOpeningPawn::ResolveStrike()
 {
+    const auto* PC = CastChecked<AAelorOpeningController>(Controller);
     const FVector Center = GetActorLocation() + FVector(0, 0, 14);
     const FVector Forward = GetActorForwardVector();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorSwordHit), false, this);
@@ -87,6 +91,12 @@ void AAelorOpeningPawn::ResolveStrike()
         const FVector To = Target->GetActorLocation() + FVector(0, 0, 16);
         const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Wall, Center, To, ECC_Visibility, Query);
         if (bBlocked && Wall.GetActor() != Target) continue;
+        if (PC->IsRouteGuardActive(*Target) && Target->BlocksStrikeFrom(GetActorLocation()))
+        {
+            StrikeHitActors.Add(Target);
+            PlayContact(bBlocked ? Wall.ImpactPoint : To - Offset.GetSafeNormal2D() * 28.f, true);
+            continue;
+        }
         if (Target->ReceiveStrike(*this, 34))
         {
             StrikeHitActors.Add(Target);
@@ -114,6 +124,18 @@ void AAelorOpeningPawn::PlayContact(const FVector& At, bool bSolid)
     if (ContactEffect)
         UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ContactEffect, At, FRotator::ZeroRotator,
             FVector(bSolid ? .5f : .8f), true, EPSCPoolMethod::AutoRelease);
+}
+
+void AAelorOpeningPawn::ReactToMeadowHit(const FVector& Origin)
+{
+    if (auto* Hurt = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::HeroHurt))
+    {
+        GetMesh()->PlayAnimation(Hurt, false);
+        GetMesh()->SetPlayRate(Hurt->GetPlayLength() / .31f);
+        GetWorldTimerManager().SetTimer(MeadowHurtTimer, this, &AAelorOpeningPawn::RestoreTravelPose, .31f, false);
+    }
+    GameplayInputResumedAt = FMath::Max(GameplayInputResumedAt, FPlatformTime::Seconds() + .31);
+    GetCharacterMovement()->AddImpulse((GetActorLocation() - Origin).GetSafeNormal2D() * 155.f, true);
 }
 
 void AAelorOpeningPawn::FinishStrike()

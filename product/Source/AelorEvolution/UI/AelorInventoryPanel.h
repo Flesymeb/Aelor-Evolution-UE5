@@ -1,0 +1,78 @@
+#pragma once
+
+#include "Blueprint/UserWidget.h"
+#include "Components/Button.h"
+#include "Core/AelorInventory.h"
+#include "AelorInventoryPanel.generated.h"
+
+class ASceneCapture2D;
+class UImage;
+class UTextBlock;
+class UTextureRenderTarget2D;
+
+UCLASS()
+class UAelorInventoryButton : public UButton
+{
+    GENERATED_BODY()
+public:
+    FSimpleDelegate Action;
+    void Connect() { OnClicked.AddDynamic(this, &ThisClass::Dispatch); }
+private:
+    UFUNCTION() void Dispatch() { Action.ExecuteIfBound(); }
+};
+
+UCLASS()
+class UAelorInventoryPanel : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    TSharedRef<SWidget> KeyboardTarget();
+    void Refresh();
+    void CaptureHero();
+    void ReleaseHero();
+
+protected:
+    void NativeOnInitialized() override;
+    void NativeDestruct() override;
+    TSharedRef<SWidget> RebuildWidget() override;
+    FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+    FReply NativeOnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event) override;
+
+private:
+    enum class EFilter : uint8 { All, Equipment, Consumables, Quest };
+    void ChangeFilter(EFilter Next);
+    void Select(int32 Index);
+    void ChangeEquipment();
+    void ChangeQuickItem();
+    void Close();
+    void ShowSlot(EAelorEquipmentSlot EquipmentSlot);
+    bool Matches(FName Id) const;
+
+    UPROPERTY() TArray<TObjectPtr<UAelorInventoryButton>> Tabs;
+    UPROPERTY() TArray<TObjectPtr<UAelorInventoryButton>> Cells;
+    UPROPERTY() TArray<TObjectPtr<UImage>> Icons;
+    UPROPERTY() TArray<TObjectPtr<UTextBlock>> Quantities;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> QuestCell;
+    UPROPERTY() TObjectPtr<UImage> QuestIcon;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> SwordAction;
+    UPROPERTY() TObjectPtr<UTextBlock> SwordActionText;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> QuickAction;
+    UPROPERTY() TObjectPtr<UTextBlock> QuickActionText;
+    UPROPERTY() TObjectPtr<UTextBlock> PackQuickText;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> MeleeButton;
+    UPROPERTY() TObjectPtr<UTextBlock> MeleeText;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> RangedButton;
+    UPROPERTY() TObjectPtr<UTextBlock> RangedText;
+    UPROPERTY() TObjectPtr<UTextBlock> CapacityText;
+    UPROPERTY() TObjectPtr<UTextBlock> NameText;
+    UPROPERTY() TObjectPtr<UTextBlock> DetailText;
+    UPROPERTY() TObjectPtr<UTextBlock> StateText;
+    UPROPERTY() TObjectPtr<UTextBlock> StatusText;
+    UPROPERTY() TObjectPtr<UImage> HeroImage;
+    UPROPERTY() TObjectPtr<UTextureRenderTarget2D> HeroTexture;
+    TWeakObjectPtr<ASceneCapture2D> CaptureActor;
+    EFilter Filter = EFilter::All;
+    int32 Selection = INDEX_NONE;
+    bool bClosing = false;
+    FKey PendingCloseKey;
+};

@@ -1,0 +1,50 @@
+#pragma once
+
+#include "Chapters/Ch02_Meadow.h"
+#include "StoneBridgeCaptain.generated.h"
+
+UCLASS()
+class AAelorStoneBridgeCaptain : public AAelorMeadowGuard
+{
+    GENERATED_BODY()
+public:
+    AAelorStoneBridgeCaptain();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual bool IsRecovering() const override;
+    virtual bool TryWindup(APawn& Target) override;
+    virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage) override;
+    virtual bool BlocksStrikeFrom(const FVector& Origin) const override;
+    virtual bool IsBridgeCaptain() const override { return true; }
+    virtual bool IsGuardian() const { return false; }
+    virtual FText EncounterName() const { return NSLOCTEXT("AelorMeadow", "Captain", "Stone Bridge Captain"); }
+    bool IsReady() const;
+    void PlayEncounterReveal();
+    void ArmAfterIntro();
+    static constexpr int32 MaxHealth = 238;
+
+private:
+    enum class EPhase : uint8 { Intro, Guard, Sweep, ReadyCharge, Charge, Recovery };
+    void Recover(double Now, double Seconds, const TCHAR* Outcome);
+    void StepCharge(float Delta, double Now);
+    void SetShockWarning(bool bVisible);
+    bool HitPlayer(APawn& Target, int32 Damage);
+    bool SweepReaches(const APawn& Target) const;
+    EPhase Phase = EPhase::Intro;
+    double PhaseEnd = 0.;
+    double StaggerImmuneUntil = 0.;
+    FVector ChargeFacing = FVector::ForwardVector;
+    FVector ChargeOrigin = FVector::ZeroVector;
+    TWeakObjectPtr<APawn> AttackVictim;
+    UPROPERTY() TObjectPtr<UAnimSequence> ChargeClip;
+    UPROPERTY() TObjectPtr<class UDecalComponent> ShockDecal;
+};
+
+UCLASS()
+class AAelorCorruptedGuardian : public AAelorStoneBridgeCaptain
+{
+    GENERATED_BODY()
+public:
+    virtual bool IsGuardian() const override { return true; }
+    virtual FText EncounterName() const override { return NSLOCTEXT("AelorMeadow", "Guardian", "Corrupted Guardian"); }
+};

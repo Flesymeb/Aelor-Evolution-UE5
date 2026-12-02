@@ -50,10 +50,13 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
 
     FOpeningState Diagnostic;
     Diagnostic.Step = EOpeningStep::Checkpoint;
-    Diagnostic.bOldLamp = Diagnostic.bPatrolSword = Diagnostic.bSwordEquipped = true;
+    Diagnostic.Inventory = FAelorInventory::DiagnosticKit();
+    const bool bFromPillar = IsMeadow() && bMeadowRiversideTravel;
+    if (bFromPillar) Diagnostic = State;
     if (!SpawnAt(Start, Diagnostic, Destination, nullptr)) return EArrivalResult::Rejected;
 
     LockOldMeadow();
+    bMeadowRiversideTravel = bFromPillar;
     LockOldRiverside();
     Isha.Reset();
     Chest.Reset();
@@ -72,7 +75,8 @@ void AAelorOpeningController::LockOldRiverside()
 void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
 {
     SetFeedback(LOCTEXT("LookoutArrival", "Follow the bank to the lookout. The old lamp is pulling toward the ruins."), 7.f);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside ready diagnostic_seed=1 direct=%d campaign_write=0"), bDirect);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside ready diagnostic_seed=%d direct=%d campaign_write=0 xp=%d"),
+        !bMeadowRiversideTravel, bDirect, State.XP);
 }
 
 void AAelorOpeningController::InspectRiversideLookout()

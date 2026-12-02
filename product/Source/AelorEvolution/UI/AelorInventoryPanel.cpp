@@ -1,0 +1,511 @@
+#include "UI/AelorInventoryPanel.h"
+#include "UI/AelorTheme.h"
+#include "Chapters/Ch01_Village.h"
+
+#include "Blueprint/WidgetTree.h"
+#include "Components/ButtonSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/SceneCapture2D.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "Input/Events.h"
+
+#define LOCTEXT_NAMESPACE "AelorPack"
+namespace
+{
+const FLinearColor Ivory(.94f, .88f, .72f);
+const FLinearColor Brass(.95f, .74f, .44f);
+const FLinearColor Muted(.75f, .68f, .57f);
+constexpr int32 QuestIndex = FAelorInventory::Capacity;
+
+void Row(UVerticalBox& Parent, UWidget& Child, float Top = 0)
+{
+    Parent.AddChildToVerticalBox(&Child)->SetPadding(FMargin(0, Top, 0, 0));
+}
+
+void Column(UHorizontalBox& Parent, UWidget& Child, float Left = 0)
+{
+    Parent.AddChildToHorizontalBox(&Child)->SetPadding(FMargin(Left, 0, 0, 0));
+}
+
+USizeBox* Fit(UWidgetTree& Tree, UWidget& Child, float W, float H)
+{
+    auto* Box = Tree.ConstructWidget<USizeBox>();
+    if (W > 0) Box->SetWidthOverride(W);
+    if (H > 0) Box->SetHeightOverride(H);
+    Box->AddChild(&Child);
+    return Box;
+}
+
+void Style(UButton& Button, bool bGrid, bool bSelected = false)
+{
+    FButtonStyle S = Button.GetStyle();
+    S.SetNormal(AelorTheme::Art(bSelected ? TEXT("T_ButtonHover") :
+        bGrid ? TEXT("T_IconSlot") : TEXT("T_Button"), true));
+    S.SetHovered(AelorTheme::Art(TEXT("T_ButtonHover"), true));
+    S.SetPressed(AelorTheme::Art(TEXT("T_ButtonPressed"), true));
+    auto Disabled = AelorTheme::Art(bGrid ? TEXT("T_IconSlot") : TEXT("T_Button"), true);
+    Disabled.TintColor = FSlateColor(bGrid ? FLinearColor(.85f, .78f, .65f, .85f)
+        : FLinearColor(.62f, .60f, .57f, .85f));
+    S.SetDisabled(Disabled);
+    S.SetNormalPadding(FMargin(0));
+    S.SetPressedPadding(FMargin(0, 1, 0, 0));
+    Button.SetStyle(S);
+    Button.SetColorAndOpacity(FLinearColor::White);
+}
+
+void PutLabel(UButton& Button, UTextBlock& Label)
+{
+    auto* LabelSlot = CastChecked<UButtonSlot>(Button.AddChild(&Label));
+    LabelSlot->SetPadding(FMargin(6, 0));
+    LabelSlot->SetHorizontalAlignment(HAlign_Center);
+    LabelSlot->SetVerticalAlignment(VAlign_Center);
+    Label.SetJustification(ETextJustify::Center);
+}
+
+void SetIcon(UImage& Icon, const FAelorItemDefinition* Item)
+{
+    if (Item && Item->IconPath && Item->IconPath[0])
+        if (auto* Texture = LoadObject<UTexture2D>(nullptr, Item->IconPath))
+        {
+            Icon.SetBrushFromTexture(Texture);
+            Icon.SetVisibility(ESlateVisibility::HitTestInvisible);
+            return;
+        }
+    Icon.SetVisibility(ESlateVisibility::Hidden);
+}
+}
+
+void UAelorInventoryPanel::NativeOnInitialized()
+{
+    Super::NativeOnInitialized();
+    SetIsFocusable(true);
+}
+
+void UAelorInventoryPanel::NativeDestruct()
+{
+    ReleaseHero();
+    Super::NativeDestruct();
+}
+
+TSharedRef<SWidget> UAelorInventoryPanel::KeyboardTarget()
+{
+    return Tabs.IsEmpty() ? TakeWidget() : Tabs[0]->TakeWidget();
+}
+
+FReply UAelorInventoryPanel::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+    if (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::I)
+    {
+        // Wait for release inside this modal. Closing on key-down can hand a held
+        // Escape/I back to Enhanced Input and immediately open another modal.
+        if (!Event.IsRepeat()) PendingCloseKey = Event.GetKey();
+        return FReply::Handled();
+    }
+    return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
+FReply UAelorInventoryPanel::NativeOnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event)
+{
+    if (PendingCloseKey.IsValid() && Event.GetKey() == PendingCloseKey)
+    {
+        PendingCloseKey = FKey();
+        Close();
+        return FReply::Handled();
+    }
+    return Super::NativeOnKeyUp(Geometry, Event);
+}
+
+TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
+{
+    if (WidgetTree->RootWidget) return Super::RebuildWidget();
+    auto& Tree = *WidgetTree;
+    auto* Root = Tree.ConstructWidget<UCanvasPanel>();
+    WidgetTree->RootWidget = Root;
+    auto* Scale = Tree.ConstructWidget<UScaleBox>();
+    Scale->SetStretch(EStretch::ScaleToFit);
+    Scale->SetStretchDirection(EStretchDirection::DownOnly);
+    auto* ScalePlace = Root->AddChildToCanvas(Scale);
+    ScalePlace->SetAnchors(FAnchors(0, 0, 1, 1));
+    ScalePlace->SetOffsets(FMargin(26));
+
+    auto* Surface = Tree.ConstructWidget<UOverlay>();
+    Scale->AddChild(Fit(Tree, *Surface, 1120, 650));
+    Surface->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(1120, 650)));
+    auto* Body = Tree.ConstructWidget<UVerticalBox>();
+    Surface->AddChildToOverlay(Body)->SetPadding(FMargin(46, 35, 46, 32));
+
+    auto NewButton = [&](FName Id, FSimpleDelegate Action, bool bGrid = false)
+    {
+        auto* Button = Tree.ConstructWidget<UAelorInventoryButton>(UAelorInventoryButton::StaticClass(), Id);
+        Button->Action = MoveTemp(Action);
+        Button->Connect();
+        Style(*Button, bGrid);
+        return Button;
+    };
+    auto Label = [&](FText Value, float Size, FLinearColor Color = Ivory, bool bHeading = false)
+        { return AelorTheme::Text(Tree, Value, Size, Color, bHeading); };
+    auto ButtonWithLabel = [&](FName Id, FText Value, FSimpleDelegate Action)
+    {
+        auto* Button = NewButton(Id, MoveTemp(Action));
+        PutLabel(*Button, *Label(Value, 18));
+        return Button;
+    };
+
+    auto* Header = Tree.ConstructWidget<UHorizontalBox>();
+    auto* Title = Label(LOCTEXT("Title", "Inventory"), 38, Ivory, true);
+    Header->AddChildToHorizontalBox(Title)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+    auto* Back = ButtonWithLabel(TEXT("InventoryClose"), LOCTEXT("Close", "Close   Esc"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::Close));
+    Column(*Header, *Fit(Tree, *Back, 142, 39));
+    Row(*Body, *Header);
+    Row(*Body, *Label(LOCTEXT("Subheading", "Aelor’s travelling kit"), 19, Brass), 0);
+
+    auto* Columns = Tree.ConstructWidget<UHorizontalBox>();
+    Row(*Body, *Columns, 17);
+    auto* BagColumn = Tree.ConstructWidget<UVerticalBox>();
+    Column(*Columns, *Fit(Tree, *BagColumn, 425, 0));
+    auto* Filters = Tree.ConstructWidget<UHorizontalBox>();
+    Row(*BagColumn, *Filters);
+    const FText FilterText[] = {LOCTEXT("All", "All"), LOCTEXT("Gear", "Gear"),
+        LOCTEXT("Supplies", "Supplies"), LOCTEXT("Quest", "Quest")};
+    const FName FilterNames[] = {TEXT("PackAll"), TEXT("PackGear"), TEXT("PackSupplies"), TEXT("PackQuest")};
+    constexpr float TabWidths[] = {80, 84, 122, 96};
+    for (int32 Index = 0; Index < 4; ++Index)
+    {
+        auto* Tab = ButtonWithLabel(FilterNames[Index], FilterText[Index],
+            FSimpleDelegate::CreateUObject(this, &ThisClass::ChangeFilter, static_cast<EFilter>(Index)));
+        Tabs.Add(Tab);
+        Column(*Filters, *Fit(Tree, *Tab, TabWidths[Index], 38), Index ? 6.f : 0.f);
+    }
+    CapacityText = Label(FText::GetEmpty(), 17, Muted);
+    Row(*BagColumn, *CapacityText, 8);
+
+    auto MakeCell = [&](int32 Index, UImage*& OutIcon, UTextBlock*& OutCount)
+    {
+        auto* Cell = NewButton(Index == QuestIndex ? FName(TEXT("PackQuestItem")) :
+            FName(*FString::Printf(TEXT("PackCell%02d"), Index)),
+            FSimpleDelegate::CreateUObject(this, &ThisClass::Select, Index), true);
+        auto* Stack = Tree.ConstructWidget<UOverlay>();
+        Stack->SetVisibility(ESlateVisibility::HitTestInvisible);
+        OutIcon = Tree.ConstructWidget<UImage>();
+        auto* Picture = Stack->AddChildToOverlay(OutIcon);
+        Picture->SetPadding(FMargin(9));
+        Picture->SetHorizontalAlignment(HAlign_Fill);
+        Picture->SetVerticalAlignment(VAlign_Fill);
+        OutCount = Label(FText::GetEmpty(), 15, Ivory);
+        auto* CountPlace = Stack->AddChildToOverlay(OutCount);
+        CountPlace->SetHorizontalAlignment(HAlign_Right);
+        CountPlace->SetVerticalAlignment(VAlign_Bottom);
+        CountPlace->SetPadding(FMargin(0, 0, 6, 1));
+        auto* CellContent = CastChecked<UButtonSlot>(Cell->AddChild(Stack));
+        CellContent->SetHorizontalAlignment(HAlign_Fill);
+        CellContent->SetVerticalAlignment(VAlign_Fill);
+        CellContent->SetPadding(FMargin(0));
+        return Cell;
+    };
+    for (int32 R = 0; R < 4; ++R)
+    {
+        auto* Line = Tree.ConstructWidget<UHorizontalBox>();
+        Row(*BagColumn, *Line, 5);
+        for (int32 C = 0; C < 6; ++C)
+        {
+            UImage* Icon;
+            UTextBlock* Count;
+            auto* Cell = MakeCell(R * 6 + C, Icon, Count);
+            Cells.Add(Cell);
+            Icons.Add(Icon);
+            Quantities.Add(Count);
+            Column(*Line, *Fit(Tree, *Cell, 64, 64), C ? 5 : 0);
+        }
+    }
+    auto* QuestLine = Tree.ConstructWidget<UHorizontalBox>();
+    UImage* QuestArt;
+    UTextBlock* QuestCount;
+    QuestCell = MakeCell(QuestIndex, QuestArt, QuestCount);
+    QuestIcon = QuestArt;
+    Column(*QuestLine, *Fit(Tree, *QuestCell, 53, 53));
+    auto* QuestLabel = QuestLine->AddChildToHorizontalBox(Label(LOCTEXT("QuestSpace", "Quest items"), 18, Brass));
+    QuestLabel->SetPadding(FMargin(12, 0, 0, 0));
+    QuestLabel->SetVerticalAlignment(VAlign_Center);
+    Row(*BagColumn, *QuestLine, 12);
+
+    auto* Portrait = Tree.ConstructWidget<UVerticalBox>();
+    Column(*Columns, *Fit(Tree, *Portrait, 250, 0), 23);
+    Row(*Portrait, *Label(LOCTEXT("Aelor", "Aelor"), 25, Ivory, true));
+    auto* PortraitFrame = Tree.ConstructWidget<UOverlay>();
+    PortraitFrame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(250, 314)));
+    HeroImage = Tree.ConstructWidget<UImage>();
+    auto* HeroPlace = PortraitFrame->AddChildToOverlay(HeroImage);
+    HeroPlace->SetPadding(FMargin(12));
+    Row(*Portrait, *Fit(Tree, *PortraitFrame, 250, 314), 6);
+    MeleeButton = NewButton(TEXT("PackMeleeSlot"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Melee));
+    MeleeText = Label(FText::GetEmpty(), 17);
+    PutLabel(*MeleeButton, *MeleeText);
+    Row(*Portrait, *Fit(Tree, *MeleeButton, 250, 40), 9);
+    RangedButton = NewButton(TEXT("PackRangedSlot"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Ranged));
+    RangedText = Label(FText::GetEmpty(), 17);
+    PutLabel(*RangedButton, *RangedText);
+    Row(*Portrait, *Fit(Tree, *RangedButton, 250, 40), 5);
+
+    PackQuickText = Label(FText::GetEmpty(), 15, Brass);
+    PackQuickText->SetAutoWrapText(true);
+    Row(*Portrait, *PackQuickText, 8);
+
+    auto* Details = Tree.ConstructWidget<UVerticalBox>();
+    Column(*Columns, *Fit(Tree, *Details, 295, 0), 28);
+    Row(*Details, *Label(LOCTEXT("Details", "Selected item"), 20, Brass, true));
+    NameText = Label(FText::GetEmpty(), 30, Ivory, true);
+    NameText->SetAutoWrapText(true);
+    Row(*Details, *NameText, 12);
+    StateText = Label(FText::GetEmpty(), 17, Brass);
+    StateText->SetAutoWrapText(true);
+    Row(*Details, *StateText, 6);
+    DetailText = Label(FText::GetEmpty(), 19);
+    DetailText->SetAutoWrapText(true);
+    Row(*Details, *DetailText, 8);
+    SwordAction = NewButton(TEXT("PackEquip"), FSimpleDelegate::CreateUObject(this, &ThisClass::ChangeEquipment));
+    SwordActionText = Label(FText::GetEmpty(), 18);
+    PutLabel(*SwordAction, *SwordActionText);
+    Row(*Details, *Fit(Tree, *SwordAction, 262, 44), 14);
+    QuickAction = NewButton(TEXT("PackQuickSlot"), FSimpleDelegate::CreateUObject(this, &ThisClass::ChangeQuickItem));
+    QuickActionText = Label(FText::GetEmpty(), 17);
+    PutLabel(*QuickAction, *QuickActionText);
+    Row(*Details, *Fit(Tree, *QuickAction, 262, 48), 14);
+    StatusText = Label(FText::GetEmpty(), 17, Brass);
+    StatusText->SetAutoWrapText(true);
+    Row(*Details, *StatusText, 8);
+
+    auto Widget = Super::RebuildWidget();
+    Refresh();
+    return Widget;
+}
+
+bool UAelorInventoryPanel::Matches(FName Id) const
+{
+    const auto* Item = FAelorInventory::Find(Id);
+    return Item && (Filter == EFilter::All ||
+        (Filter == EFilter::Equipment && Item->Group == EAelorItemGroup::Equipment) ||
+        (Filter == EFilter::Consumables && Item->Group == EAelorItemGroup::Consumables) ||
+        (Filter == EFilter::Quest && Item->Group == EAelorItemGroup::Quest));
+}
+
+void UAelorInventoryPanel::Refresh()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC || !CapacityText) return;
+    const auto& Record = PC->GetOpeningState().Inventory;
+    FName Selected;
+    int32 Count = 0;
+    for (int32 Index = 0; Index < Cells.Num(); ++Index)
+    {
+        const auto* Stack = Record.Bag.IsValidIndex(Index) && Matches(Record.Bag[Index].Id) ? &Record.Bag[Index] : nullptr;
+        Cells[Index]->SetIsEnabled(Stack != nullptr);
+        Style(*Cells[Index], true, Stack && Selection == Index);
+        const auto* Definition = Stack ? FAelorInventory::Find(Stack->Id) : nullptr;
+        SetIcon(*Icons[Index], Definition);
+        Cells[Index]->SetToolTipText(Definition ? Definition->Name : FText::GetEmpty());
+        Quantities[Index]->SetText(Stack && Stack->Quantity > 1
+            ? FText::Format(LOCTEXT("StackCount", "×{0}"), FText::AsNumber(Stack->Quantity)) : FText::GetEmpty());
+        if (Stack && Selection == Index) { Selected = Stack->Id; Count = Stack->Quantity; }
+    }
+    const auto* QuestStack = !Record.Quest.IsEmpty() && Matches(Record.Quest[0].Id) ? &Record.Quest[0] : nullptr;
+    QuestCell->SetIsEnabled(QuestStack != nullptr);
+    Style(*QuestCell, true, QuestStack && Selection == QuestIndex);
+    const auto* QuestDefinition = QuestStack ? FAelorInventory::Find(QuestStack->Id) : nullptr;
+    SetIcon(*QuestIcon, QuestDefinition);
+    QuestCell->SetToolTipText(QuestDefinition ? QuestDefinition->Name : FText::GetEmpty());
+    if (QuestStack && Selection == QuestIndex) { Selected = QuestStack->Id; Count = QuestStack->Quantity; }
+    UWidget* FirstItem = nullptr;
+    for (const auto& Cell : Cells)
+        if (Cell->GetIsEnabled()) { FirstItem = Cell.Get(); break; }
+    if (!FirstItem && QuestStack) FirstItem = QuestCell;
+    for (int32 Index = 0; Index < Tabs.Num(); ++Index)
+    {
+        Style(*Tabs[Index], false, static_cast<int32>(Filter) == Index);
+        if (FirstItem) Tabs[Index]->SetNavigationRuleExplicit(EUINavigation::Down, FirstItem);
+        else Tabs[Index]->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Stop);
+    }
+    CapacityText->SetText(FText::Format(LOCTEXT("Capacity", "Pack space    {0} / {1}"),
+        FText::AsNumber(Record.Bag.Num()), FText::AsNumber(FAelorInventory::Capacity)));
+    MeleeText->SetText(Record.HasSwordEquipped() ? LOCTEXT("MeleeWithSword", "Melee   Patrol Sword") : LOCTEXT("MeleeEmpty", "Melee   Empty"));
+    MeleeButton->SetIsEnabled(Record.HasSwordEquipped());
+    RangedText->SetText(Record.HasBowEquipped() ? LOCTEXT("RangedWithBow", "Ranged   Patrol Bow") : LOCTEXT("RangedEmpty", "Ranged   Empty"));
+    RangedButton->SetIsEnabled(Record.HasBowEquipped());
+    const auto* Item = FAelorInventory::Find(Selected);
+    const bool bDraught = Selected == FAelorInventory::HealingDraught;
+    const bool bBound = Record.QuickItem == FAelorInventory::HealingDraught;
+    const FText Key = PC->QuickUseGlyph();
+    PackQuickText->SetText(FText::Format(bBound ? LOCTEXT("PackQuickBound", "{0}   Healing Draught") :
+        LOCTEXT("PackQuickEmpty", "{0}   Quickslot empty"), Key));
+    QuickAction->SetVisibility(bDraught ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    QuickActionText->SetText(FText::Format(bBound ? LOCTEXT("QuickClear", "Clear quickslot [{0}]") :
+        LOCTEXT("QuickAssign", "Assign to quickslot [{0}]"), Key));
+    if (bDraught && Cells.IsValidIndex(Selection))
+        Cells[Selection]->SetNavigationRuleExplicit(EUINavigation::Right, QuickAction);
+    NameText->SetText(Item ? Item->Name : LOCTEXT("NoSelection", "No item selected"));
+    DetailText->SetText(Item ? Item->Description : LOCTEXT("SelectHelp", "Choose an item to see what you are carrying."));
+    const bool bSword = Selected == FAelorInventory::PatrolSword;
+    const bool bBow = Selected == FAelorInventory::PatrolBow;
+    const bool bEquipped = Item && (bSword || bBow) && Record.InSlot(Item->Slot) == Selected;
+    FText Info;
+    if (Item && Item->bProtected)
+        Info = bEquipped ? LOCTEXT("EquippedProtected", "Equipped · Cannot be discarded") : LOCTEXT("Protected", "Cannot be discarded");
+    else if (Item) Info = FText::Format(LOCTEXT("Quantity", "Quantity   {0}"), FText::AsNumber(Count));
+    StateText->SetText(Info);
+    SwordAction->SetVisibility(bSword || bBow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    SwordActionText->SetText(bBow
+        ? (bEquipped ? LOCTEXT("UnequipBow", "Unequip bow") : LOCTEXT("EquipBow", "Equip in ranged slot"))
+        : (bEquipped ? LOCTEXT("Unequip", "Unequip sword") : LOCTEXT("Equip", "Equip in melee slot")));
+    if ((bSword || bBow) && Cells.IsValidIndex(Selection))
+        Cells[Selection]->SetNavigationRuleExplicit(EUINavigation::Right, SwordAction);
+}
+
+void UAelorInventoryPanel::ChangeFilter(EFilter Next)
+{
+    Filter = Next;
+    Selection = INDEX_NONE;
+    if (const auto* PC = GetOwningPlayer<AAelorOpeningController>())
+    {
+        const auto& Record = PC->GetOpeningState().Inventory;
+        if (Next == EFilter::Quest && !Record.Quest.IsEmpty())
+            Selection = QuestIndex;
+        else
+            Selection = Record.Bag.IndexOfByPredicate([this](const auto& Stack) { return Matches(Stack.Id); });
+    }
+    StatusText->SetText(FText::GetEmpty());
+    Refresh();
+}
+
+void UAelorInventoryPanel::Select(int32 Index)
+{
+    Selection = Index;
+    StatusText->SetText(FText::GetEmpty());
+    Refresh();
+}
+
+void UAelorInventoryPanel::ShowSlot(EAelorEquipmentSlot EquipmentSlot)
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC) return;
+    const auto& Record = PC->GetOpeningState().Inventory;
+    const FName ItemId = Record.InSlot(EquipmentSlot);
+    const int32 Index = Record.Bag.IndexOfByPredicate([ItemId](const auto& Stack) { return Stack.Id == ItemId; });
+    if (Index == INDEX_NONE) return;
+    Filter = EFilter::All;
+    Select(Index);
+    Cells[Index]->SetKeyboardFocus();
+}
+
+void UAelorInventoryPanel::ChangeQuickItem()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC) return;
+    const auto& Record = PC->GetOpeningState().Inventory;
+    if (!Record.Bag.IsValidIndex(Selection) || Record.Bag[Selection].Id != FAelorInventory::HealingDraught) return;
+    if (PC->SetQuickItem(Record.QuickItem.IsNone() ? FAelorInventory::HealingDraught : NAME_None))
+    {
+        Refresh();
+        StatusText->SetText(PC->FeedbackText());
+    }
+    else StatusText->SetText(LOCTEXT("QuickNotChanged", "The quickslot could not be changed."));
+}
+
+void UAelorInventoryPanel::ChangeEquipment()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC || !Cells.IsValidIndex(Selection)) return;
+    const auto& Record = PC->GetOpeningState().Inventory;
+    if (!Record.Bag.IsValidIndex(Selection)) return;
+    const FName Id = Record.Bag[Selection].Id;
+    if (Id != FAelorInventory::PatrolSword && Id != FAelorInventory::PatrolBow) return;
+    const auto* Item = FAelorInventory::Find(Id);
+    if (PC->SetInventoryEquipment(Id, Item->Slot, Record.InSlot(Item->Slot) != Id))
+    {
+        Refresh();
+        CaptureHero();
+        StatusText->SetText(PC->FeedbackText());
+    }
+    else StatusText->SetText(PC->IsBowPreparing() && Id == FAelorInventory::PatrolBow
+        ? LOCTEXT("BowPreparing", "Preparing the patrol bow. Try again in a moment.")
+        : LOCTEXT("NotChanged", "Equipment cannot be changed during an encounter."));
+}
+
+void UAelorInventoryPanel::Close()
+{
+    if (bClosing) return;
+    bClosing = true;
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->CloseInventory();
+}
+
+void UAelorInventoryPanel::CaptureHero()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    APawn* Pawn = PC ? PC->GetPawn().Get() : nullptr;
+    if (!Pawn || !HeroImage || !GetWorld()) return;
+    auto* Camera = CaptureActor.Get();
+    if (!Camera)
+    {
+        FActorSpawnParameters Spawn;
+        Spawn.ObjectFlags |= RF_Transient;
+        Camera = GetWorld()->SpawnActor<ASceneCapture2D>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+        if (!Camera) return;
+        CaptureActor = Camera;
+        HeroTexture = NewObject<UTextureRenderTarget2D>(this);
+        HeroTexture->RenderTargetFormat = RTF_RGBA8;
+        HeroTexture->ClearColor = FLinearColor(.022f, .018f, .013f, 1.f);
+        HeroTexture->InitAutoFormat(384, 512);
+        HeroTexture->UpdateResourceImmediate(true);
+        auto* Scene = Camera->GetCaptureComponent2D();
+        Scene->TextureTarget = HeroTexture;
+        Scene->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
+        Scene->ShowOnlyActorComponents(Pawn);
+        Scene->bCaptureEveryFrame = false;
+        Scene->bCaptureOnMovement = false;
+        Scene->CaptureSource = SCS_FinalColorLDR;
+        Scene->FOVAngle = 32.f;
+        Scene->ShowFlags.SetAtmosphere(false);
+        Scene->ShowFlags.SetFog(false);
+        Scene->ShowFlags.SetVolumetricFog(false);
+        Scene->ShowFlags.SetEyeAdaptation(false);
+        Scene->ShowFlags.SetMotionBlur(false);
+        Scene->ShowFlags.SetBloom(false);
+        Scene->ShowFlags.SetVignette(false);
+        Scene->PostProcessSettings.bOverride_AutoExposureBias = true;
+        Scene->PostProcessSettings.AutoExposureBias = .5f;
+        FSlateBrush Portrait;
+        Portrait.SetResourceObject(HeroTexture);
+        Portrait.DrawAs = ESlateBrushDrawType::Image;
+        Portrait.ImageSize = FVector2D(226, 290);
+        HeroImage->SetBrush(Portrait);
+        HeroImage->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
+    const FVector Centre = Pawn->GetActorLocation() + FVector(0, 0, 3);
+    const FVector At = Centre + Pawn->GetActorForwardVector() * 285. + Pawn->GetActorRightVector() * 104. + FVector(0, 0, 16);
+    Camera->SetActorLocationAndRotation(At, (Centre - At).Rotation());
+    Camera->GetCaptureComponent2D()->CaptureScene();
+}
+
+void UAelorInventoryPanel::ReleaseHero()
+{
+    if (auto* Camera = CaptureActor.Get()) Camera->Destroy();
+    CaptureActor.Reset();
+    HeroTexture = nullptr;
+}
+
+#undef LOCTEXT_NAMESPACE

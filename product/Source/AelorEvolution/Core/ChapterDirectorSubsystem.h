@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "Engine/TimerHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "UObject/SoftObjectPath.h"
 #include "ChapterDirectorSubsystem.generated.h"
 
 class ULevelStreamingDynamic;
+struct FStreamableHandle;
 class APlayerStart;
 class AAelorOpeningController;
 
@@ -29,11 +31,20 @@ public:
     virtual void Deinitialize() override;
     bool StreamToChapter(UObject* Context, FName ChapterId);
     bool BootDirect(AAelorOpeningController& Controller);
+    void PrefetchVillage(UWorld* World);
+    void ScheduleMeadowPrefetch(UWorld* World);
     FName GetActiveChapterId() const { return ActiveId; }
     bool IsPending() const { return !PendingId.IsNone(); }
 
 private:
     void PollTransition();
+    ULevelStreamingDynamic* QueueHiddenLevel(UWorld& World, FName ChapterId);
+    void PrefetchMeadow();
+    void ClearPrefetch();
+    void QueueArrivalAssets(FName ChapterId, bool bNeedsSword);
+    void RestoreLoadingPriority(UWorld& World);
+    bool bRestoreLoadingPriority = false;
+    bool bPreviousLoadingPriority = false;
     void Finish(bool bSuccess, const TCHAR* Diagnostic);
     void ResetForWorld(UWorld* World);
     APlayerStart* FindStart(ULevel* Level, FName Tag) const;
@@ -43,12 +54,20 @@ private:
     TWeakObjectPtr<ULevelStreamingDynamic> ActiveStream;
     TWeakObjectPtr<ULevelStreamingDynamic> PendingStream;
     FTimerHandle TransitionTimer;
+    FTimerHandle MeadowPrefetchTimer;
+    TWeakObjectPtr<ULevelStreamingDynamic> PrefetchedStream;
+    FName PrefetchedId;
+    TSharedPtr<FStreamableHandle> PrefetchedHeroAssets;
+    TArray<FSoftObjectPath> RequiredArrivalPaths;
+    TSharedPtr<FStreamableHandle> PendingArrivalAssets;
+    TSharedPtr<FStreamableHandle> ActiveArrivalAssets;
     FName ActiveId;
     FName PendingId;
     double RequestTime = 0.;
     double Deadline = 0.;
     double PrepareDeadline = 0;
     bool bReportedLoaded = false;
+    bool bArrivalAssetsChecked = false;
     bool bDirectActive = false;
     bool bDirectPending = false;
 };

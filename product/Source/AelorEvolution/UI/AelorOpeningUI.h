@@ -7,8 +7,12 @@
 class UButton;
 class UCanvasPanelSlot;
 class UHorizontalBox;
+class UVerticalBox;
+class UImage;
 class UProgressBar;
 class UTextBlock;
+class UTexture2D;
+class AAelorMeadowGuard;
 
 UCLASS()
 class UAelorOpeningMenu : public UCommonActivatableWidget
@@ -46,6 +50,13 @@ protected:
     virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
 private:
     void RefreshState();
+    void RefreshBoss(float Delta);
+    UPROPERTY() TObjectPtr<UVerticalBox> BossRow;
+    UPROPERTY() TObjectPtr<UTextBlock> BossName;
+    UPROPERTY() TObjectPtr<UProgressBar> BossHealth;
+    UPROPERTY() TObjectPtr<UProgressBar> BossTrail;
+    TWeakObjectPtr<AAelorMeadowGuard> PreviousBoss;
+    float BossTrailDelay = 0.f;
     UPROPERTY() TObjectPtr<UTextBlock> Objective;
     UPROPERTY() TObjectPtr<UTextBlock> Compass;
     UPROPERTY() TObjectPtr<UTextBlock> Marker;
@@ -55,8 +66,33 @@ private:
     UPROPERTY() TObjectPtr<UProgressBar> Health;
     UPROPERTY() TObjectPtr<UProgressBar> DamageTrail;
     UPROPERTY() TObjectPtr<UHorizontalBox> Weapon;
+    UPROPERTY() TObjectPtr<UImage> WeaponIcon;
+    UPROPERTY() TObjectPtr<UTexture2D> SwordIconArt;
+    UPROPERTY() TObjectPtr<UTexture2D> BowIconArt;
+    UPROPERTY() TObjectPtr<UTextBlock> WeaponKey;
+    UPROPERTY() TObjectPtr<UHorizontalBox> Ammo;
+    UPROPERTY() TObjectPtr<UTextBlock> AmmoCount;
+    UPROPERTY() TObjectPtr<UVerticalBox> BowSight;
+    UPROPERTY() TObjectPtr<UProgressBar> DrawMeter;
+    UPROPERTY() TObjectPtr<UImage> QuickIcon;
+    UPROPERTY() TObjectPtr<UTextBlock> QuickKey;
+    UPROPERTY() TObjectPtr<UTextBlock> QuickCount;
     UPROPERTY() TObjectPtr<UCanvasPanelSlot> MarkerSlot;
     FDelegateHandle StateSubscription;
     float ActualFraction = 1.f;
     float DamageHold = 0.f;
+};
+
+
+UCLASS()
+class UAelorRouteHealthWidget : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    void SetHealthFraction(float Fraction);
+protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+private:
+    UPROPERTY() TObjectPtr<UProgressBar> Fill;
+    float DisplayFraction = 1.f;
 };

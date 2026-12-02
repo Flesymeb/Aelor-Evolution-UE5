@@ -15,6 +15,7 @@ class UBehaviorTree;
 class UAnimSequence;
 class UPointLightComponent;
 class UTargetPoint;
+class UWidgetComponent;
 
 UCLASS()
 class AAelorMeadowNavBounds : public ANavMeshBoundsVolume
@@ -34,6 +35,8 @@ public:
     AAelorMeadowBeacon();
     virtual void BeginPlay() override;
     void SetLit(bool bLit, bool bPresent);
+    void ConfigurePillar();
+    void ConfigureReward();
 private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GlowingCore;
     UPROPERTY() TObjectPtr<UPointLightComponent> BeaconLight;
@@ -91,17 +94,31 @@ public:
     AAelorMeadowGuard();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
-    bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage);
-    bool TryWindup(APawn& Target);
+    virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage);
+    virtual bool TryWindup(APawn& Target);
     void Retire();
-    bool IsRecovering() const;
+    virtual bool IsRecovering() const;
+    virtual bool BlocksStrikeFrom(const FVector&) const { return false; }
+    virtual bool IsBridgeCaptain() const { return false; }
+    float HealthFraction() const { return float(Health) / StartingHealth; }
+    int32 CurrentHealth() const { return Health; }
     bool IsDefeated() const { return Health <= 0; }
     double CooldownUntil() const { return AttackAfter; }
     int32 StaggerCount() const { return Staggers; }
-private:
+    FName OutpostId = NAME_None;
+    FVector OutpostPatrolEnd = FVector::ZeroVector;
+    bool IsOutpostGuard() const { return !OutpostId.IsNone(); }
+protected:
+    bool ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
+    void SetStartingHealth(int32 Amount) { Health = StartingHealth = Amount; }
+    void UpdateHealthWidget();
     void HitWindow();
     void SetTelegraph(bool bVisible);
     void PlayClip(UAnimSequence* Clip, bool bLoop);
+    bool bRetired = false;
+    int32 StartingHealth = 100;
+    double ShowHealthUntil = 0.;
+    UPROPERTY() TObjectPtr<UWidgetComponent> EnemyHealthWidget;
     UPROPERTY(VisibleInstanceOnly) int32 Health = 100;
     UPROPERTY(VisibleInstanceOnly) int32 Staggers = 0;
     UPROPERTY() TObjectPtr<UPointLightComponent> AttackTell;
@@ -111,9 +128,9 @@ private:
     UPROPERTY() TObjectPtr<UAnimSequence> Flinch;
     UPROPERTY() TObjectPtr<UAnimSequence> Death;
     UPROPERTY() TObjectPtr<UAnimSequence> PlayingClip;
+    UPROPERTY() TObjectPtr<USoundBase> TellSfx;
     TWeakObjectPtr<APawn> AttackTarget;
     FTimerHandle HitTimer;
     double AttackAfter = 0.;
     double RecoveryEnd = 0.;
-    bool bRetired = false;
 };

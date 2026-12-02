@@ -1,4 +1,6 @@
 #include "UI/AelorOpeningUI.h"
+#include "Chapters/StoneBridgeCaptain.h"
+#include "UI/AelorTheme.h"
 #include "Chapters/Ch01_Village.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -23,7 +25,7 @@
 #include "Styling/CoreStyle.h"
 
 #define LOCTEXT_NAMESPACE "AelorOpeningUI"
-namespace
+namespace AelorTheme
 {
 const FLinearColor Ivory(.94f, .88f, .72f);
 const FLinearColor Gold(.92f, .72f, .43f);
@@ -51,7 +53,7 @@ FSlateFontInfo Font(float Size, bool bDisplay = false)
     return FCoreStyle::GetDefaultFontStyle(bDisplay ? TEXT("Bold") : TEXT("Regular"), Size);
 }
 
-FSlateBrush Art(const TCHAR* Key, bool bSlice, FVector2D Size = FVector2D(64, 64))
+FSlateBrush Art(const TCHAR* Key, bool bSlice, FVector2D Size)
 {
     FSlateBrush Brush;
     Brush.ImageSize = Size;
@@ -68,7 +70,7 @@ FSlateBrush Art(const TCHAR* Key, bool bSlice, FVector2D Size = FVector2D(64, 64
     return Brush;
 }
 
-UTextBlock* Text(UWidgetTree& Tree, FText Value, float Size, FLinearColor Color = Ivory, bool bDisplay = false)
+UTextBlock* Text(UWidgetTree& Tree, FText Value, float Size, FLinearColor Color, bool bDisplay)
 {
     auto* Label = Tree.ConstructWidget<UTextBlock>();
     Label->SetText(Value);
@@ -106,6 +108,24 @@ USizeBox* Fit(UWidgetTree& Tree, UWidget& Content, float Width, float Height)
     return Box;
 }
 
+UProgressBar* AddHealthFill(UWidgetTree& Tree, UOverlay& Overlay, FVector2D Size, FLinearColor Tint)
+{
+    auto* Meter = Tree.ConstructWidget<UProgressBar>();
+    FProgressBarStyle Style;
+    FSlateBrush None;
+    None.DrawAs = ESlateBrushDrawType::NoDrawType;
+    Style.SetBackgroundImage(None);
+    Style.SetFillImage(Art(TEXT("T_HealthFill"), false, Size));
+    Meter->SetWidgetStyle(Style);
+    Meter->SetFillColorAndOpacity(Tint);
+    Meter->SetPercent(1.f);
+    auto* MeterSlot = Overlay.AddChildToOverlay(Meter);
+    MeterSlot->SetHorizontalAlignment(HAlign_Fill);
+    MeterSlot->SetVerticalAlignment(VAlign_Fill);
+    MeterSlot->SetPadding(FMargin(Size.X < 200. ? 5 : 10, 2));
+    return Meter;
+}
+
 void AddLine(UVerticalBox& Box, UWidget& Child, float Gap, EHorizontalAlignment Align = HAlign_Left)
 {
     auto* Row = Box.AddChildToVerticalBox(&Child);
@@ -113,6 +133,8 @@ void AddLine(UVerticalBox& Box, UWidget& Child, float Gap, EHorizontalAlignment 
     Row->SetHorizontalAlignment(Align);
 }
 }
+
+using namespace AelorTheme;
 
 void UAelorOpeningMenu::NativeOnInitialized()
 {
@@ -229,16 +251,24 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         Panel->SetVisibility(ESlateVisibility::HitTestInvisible);
         WidgetTree->RootWidget = Panel;
 
-        // Six anchors; minimap, active skills, and quick-use remain intentionally empty.
+        // Six anchors with reserved space for the minimap and active skills.
         auto* Minimap = WidgetTree->ConstructWidget<UVerticalBox>();
         Minimap->SetVisibility(ESlateVisibility::Collapsed);
         At(*Panel, *Minimap, FVector2D(0, 0), FVector2D(0, 0), FVector2D(36, 36));
         auto* Direction = WidgetTree->ConstructWidget<UVerticalBox>();
         Compass = Text(*WidgetTree, FText::GetEmpty(), 18.f, Gold, true);
         AddLine(*Direction, *Compass, 0, HAlign_Center);
-        auto* Boss = WidgetTree->ConstructWidget<USizeBox>();
-        Boss->SetVisibility(ESlateVisibility::Collapsed);
-        AddLine(*Direction, *Boss, 10, HAlign_Center);
+        BossRow = WidgetTree->ConstructWidget<UVerticalBox>();
+        BossName = Text(*WidgetTree, FText::GetEmpty(), 18.f, Gold, true);
+        AddLine(*BossRow, *BossName, 0, HAlign_Center);
+        auto* BossMeter = WidgetTree->ConstructWidget<UOverlay>();
+        const FVector2D BossSize(524, 19);
+        BossTrail = AddHealthFill(*WidgetTree, *BossMeter, BossSize, FLinearColor(1.f, .68f, .34f));
+        BossHealth = AddHealthFill(*WidgetTree, *BossMeter, BossSize, FLinearColor::White);
+        BossMeter->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, BossSize));
+        AddLine(*BossRow, *Fit(*WidgetTree, *BossMeter, BossSize.X, BossSize.Y), 3, HAlign_Center);
+        BossRow->SetVisibility(ESlateVisibility::Collapsed);
+        AddLine(*Direction, *BossRow, 7, HAlign_Center);
         At(*Panel, *Direction, FVector2D(.5, 0), FVector2D(.5, 0), FVector2D(0, 36));
 
         auto* ObjectiveRow = WidgetTree->ConstructWidget<UHorizontalBox>();
@@ -251,47 +281,75 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         Vitals = Text(*WidgetTree, LOCTEXT("Vitals", "100 / 100"), 18.f);
         AddLine(*Left, *Vitals, 0);
         auto* Bar = WidgetTree->ConstructWidget<UOverlay>();
-        auto AddMeter = [&](FLinearColor Tint)
-        {
-            auto* Meter = WidgetTree->ConstructWidget<UProgressBar>();
-            FProgressBarStyle Style;
-            FSlateBrush None; None.DrawAs = ESlateBrushDrawType::NoDrawType;
-            Style.SetBackgroundImage(None);
-            Style.SetFillImage(Art(TEXT("T_HealthFill"), false, FVector2D(238, 18)));
-            Meter->SetWidgetStyle(Style);
-            Meter->SetFillColorAndOpacity(Tint);
-            Meter->SetPercent(1.f);
-            auto* MeterSlot = Bar->AddChildToOverlay(Meter);
-            MeterSlot->SetHorizontalAlignment(HAlign_Fill);
-            MeterSlot->SetVerticalAlignment(VAlign_Fill);
-            MeterSlot->SetPadding(FMargin(10, 2));
-            return Meter;
-        };
-        DamageTrail = AddMeter(FLinearColor(1.f, .68f, .34f));
-        Health = AddMeter(FLinearColor::White);
+        DamageTrail = AddHealthFill(*WidgetTree, *Bar, FVector2D(238, 18), FLinearColor(1.f, .68f, .34f));
+        Health = AddHealthFill(*WidgetTree, *Bar, FVector2D(238, 18), FLinearColor::White);
         Bar->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, FVector2D(258, 22)));
         AddLine(*Left, *Fit(*WidgetTree, *Bar, 258, 22), 3);
         Weapon = WidgetTree->ConstructWidget<UHorizontalBox>();
         auto* WeaponArt = WidgetTree->ConstructWidget<UOverlay>();
         WeaponArt->AddChildToOverlay(Image(*WidgetTree, TEXT("T_IconSlot"), true, FVector2D(64, 64)));
-        auto* Icon = WeaponArt->AddChildToOverlay(Image(*WidgetTree, TEXT("T_SwordIcon"), false, FVector2D(48, 48)));
-        Icon->SetPadding(FMargin(8));
+        WeaponIcon = Image(*WidgetTree, TEXT("T_SwordIcon"), false, FVector2D(48, 48));
+        SwordIconArt = Cast<UTexture2D>(WeaponIcon->GetBrush().GetResourceObject());
+        WeaponArt->AddChildToOverlay(WeaponIcon)->SetPadding(FMargin(8));
+        WeaponKey = Text(*WidgetTree, FText::GetEmpty(), 14.f, Gold);
+        auto* WeaponBadge = WeaponArt->AddChildToOverlay(WeaponKey);
+        WeaponBadge->SetHorizontalAlignment(HAlign_Right);
+        WeaponBadge->SetVerticalAlignment(VAlign_Bottom);
+        WeaponBadge->SetPadding(FMargin(0, 0, 7, 3));
         Weapon->AddChildToHorizontalBox(Fit(*WidgetTree, *WeaponArt, 64, 64));
+        Ammo = WidgetTree->ConstructWidget<UHorizontalBox>();
+        Ammo->AddChildToHorizontalBox(Fit(*WidgetTree,
+            *Image(*WidgetTree, TEXT("T_ArrowIcon"), false, FVector2D(24, 24)), 24, 24));
+        AmmoCount = Text(*WidgetTree, FText::GetEmpty(), 18.f);
+        auto* CountSlot = Ammo->AddChildToHorizontalBox(AmmoCount);
+        CountSlot->SetVerticalAlignment(VAlign_Center);
+        CountSlot->SetPadding(FMargin(4, 0, 0, 0));
+        auto* AmmoSlot = Weapon->AddChildToHorizontalBox(Ammo);
+        AmmoSlot->SetVerticalAlignment(VAlign_Center);
+        AmmoSlot->SetPadding(FMargin(10, 0, 0, 0));
+
+        BowSight = WidgetTree->ConstructWidget<UVerticalBox>();
+        auto* Reticle = Text(*WidgetTree, LOCTEXT("AimCenter", "+"), 22.f, Gold);
+        AddLine(*BowSight, *Reticle, 0, HAlign_Center);
+        DrawMeter = WidgetTree->ConstructWidget<UProgressBar>();
+        FProgressBarStyle DrawStyle;
+        FSlateBrush HiddenDraw; HiddenDraw.DrawAs = ESlateBrushDrawType::NoDrawType;
+        DrawStyle.SetBackgroundImage(HiddenDraw);
+        DrawStyle.SetFillImage(Art(TEXT("T_HealthFill"), false, FVector2D(52, 3)));
+        DrawMeter->SetWidgetStyle(DrawStyle);
+        DrawMeter->SetFillColorAndOpacity(Gold);
+        AddLine(*BowSight, *Fit(*WidgetTree, *DrawMeter, 52, 3), 4, HAlign_Center);
+        BowSight->SetVisibility(ESlateVisibility::Collapsed);
+        At(*Panel, *BowSight, FVector2D(.5, .5), FVector2D(.5, 0), FVector2D(0, -14));
         AddLine(*Left, *Weapon, 9);
         At(*Panel, *Left, FVector2D(0, 1), FVector2D(0, 1), FVector2D(37, -38));
 
         auto* Skills = WidgetTree->ConstructWidget<UVerticalBox>();
         Skills->SetVisibility(ESlateVisibility::Collapsed);
         At(*Panel, *Skills, FVector2D(1, 1), FVector2D(1, 1), FVector2D(-37, -38));
-        auto* QuickUse = WidgetTree->ConstructWidget<UHorizontalBox>();
-        QuickUse->SetVisibility(ESlateVisibility::Collapsed);
-        At(*Panel, *QuickUse, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -38));
+        auto* QuickUse = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HealingQuickSlot"));
+        QuickUse->AddChildToOverlay(Image(*WidgetTree, TEXT("T_IconSlot"), true, FVector2D(64, 64)));
+        QuickIcon = WidgetTree->ConstructWidget<UImage>();
+        if (const auto* Draught = FAelorInventory::Find(FAelorInventory::HealingDraught))
+            QuickIcon->SetBrushFromTexture(LoadObject<UTexture2D>(nullptr, Draught->IconPath));
+        QuickUse->AddChildToOverlay(QuickIcon)->SetPadding(FMargin(12, 8, 12, 16));
+        QuickCount = Text(*WidgetTree, FText::GetEmpty(), 14.f);
+        auto* QuantityBadge = QuickUse->AddChildToOverlay(QuickCount);
+        QuantityBadge->SetHorizontalAlignment(HAlign_Right);
+        QuantityBadge->SetVerticalAlignment(VAlign_Top);
+        QuantityBadge->SetPadding(FMargin(0, 5, 6, 0));
+        QuickKey = Text(*WidgetTree, FText::GetEmpty(), 15.f, Gold);
+        auto* KeyBadge = QuickUse->AddChildToOverlay(QuickKey);
+        KeyBadge->SetHorizontalAlignment(HAlign_Right);
+        KeyBadge->SetVerticalAlignment(VAlign_Bottom);
+        KeyBadge->SetPadding(FMargin(0, 0, 7, 5));
+        At(*Panel, *Fit(*WidgetTree, *QuickUse, 64, 64), FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -36));
         Prompt = Text(*WidgetTree, FText::GetEmpty(), 22.f, Gold);
         At(*Panel, *Prompt, FVector2D(.5, .76), FVector2D(.5, .5), FVector2D::ZeroVector);
         Message = Text(*WidgetTree, FText::GetEmpty(), 21.f);
         Message->SetJustification(ETextJustify::Center);
         Message->SetAutoWrapText(true);
-        At(*Panel, *Fit(*WidgetTree, *Message, 590, 0), FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -98));
+        At(*Panel, *Fit(*WidgetTree, *Message, 590, 0), FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -116));
         Marker = Text(*WidgetTree, FText::GetEmpty(), 20.f, Gold);
         Marker->SetJustification(ETextJustify::Center);
         MarkerSlot = At(*Panel, *Marker, FVector2D(0), FVector2D(.5), FVector2D::ZeroVector);
@@ -316,10 +374,34 @@ void UAelorOpeningHUD::RefreshState()
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !Objective) return;
     Objective->SetText(PC->ObjectiveText());
+    if (const auto* Row = Objective->GetParent())
+        if (auto* Position = Cast<UCanvasPanelSlot>(Row->Slot))
+            Position->SetPosition(FVector2D(-37, PC->IsMeadow() ? 118 : 88));
     Prompt->SetText(PC->FocusText());
+    if (auto* PromptSlot = Cast<UCanvasPanelSlot>(Prompt->Slot))
+    {
+        const float Row = PC->HasOutpostFocus() ? .84f : .76f;
+        PromptSlot->SetAnchors(FAnchors(.5f, Row));
+    }
     Message->SetText(PC->FeedbackText());
-    Weapon->SetVisibility(PC->GetOpeningState().bSwordEquipped ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     const auto& State = PC->GetOpeningState();
+    const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
+    const bool bBow = Hero && Hero->IsBowActive();
+    Weapon->SetVisibility(bBow || State.Inventory.HasSwordEquipped() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    if (bBow && !BowIconArt)
+        if (const auto* Item = FAelorInventory::Find(FAelorInventory::PatrolBow))
+            BowIconArt = LoadObject<UTexture2D>(nullptr, Item->IconPath);
+    WeaponIcon->SetBrushFromTexture(bBow ? BowIconArt.Get() : SwordIconArt.Get());
+    WeaponKey->SetText(Hero && State.Inventory.HasBowEquipped() ? Hero->WeaponSwapGlyph() : FText::GetEmpty());
+    Ammo->SetVisibility(bBow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    AmmoCount->SetText(FText::AsNumber(State.Inventory.Count(FAelorInventory::FieldArrow)));
+    const FName Bound = State.Inventory.QuickItem;
+    const int32 QuickStock = State.Inventory.Count(Bound);
+    QuickKey->SetText(PC->QuickUseGlyph());
+    QuickIcon->SetVisibility(QuickStock > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+    QuickIcon->SetOpacity(PC->IsQuickUseAvailable() ? 1.f : .55f);
+    QuickCount->SetText(QuickStock > 0 ? FText::Format(LOCTEXT("QuickStock", "×{0}"), FText::AsNumber(QuickStock))
+        : LOCTEXT("QuickVacant", "–"));
     Vitals->SetText(FText::Format(LOCTEXT("VitalsReadout", "{0} / {1}"), State.CurrentHealth, State.MaxHealth));
     const float Fraction = FMath::Clamp(float(State.CurrentHealth) / FMath::Max(1, State.MaxHealth), 0.f, 1.f);
     if (Fraction < ActualFraction) DamageHold = .35f;
@@ -327,11 +409,58 @@ void UAelorOpeningHUD::RefreshState()
     ActualFraction = Fraction;
     Health->SetPercent(ActualFraction);
 }
+void UAelorOpeningHUD::RefreshBoss(float Delta)
+{
+    const auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    auto* Boss = Cast<AAelorStoneBridgeCaptain>(PC ? PC->ActiveMeadowBoss() : nullptr);
+    BossRow->SetVisibility(Boss ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    if (!Boss)
+    {
+        PreviousBoss.Reset();
+        return;
+    }
+    const float Fraction = Boss->HealthFraction();
+    if (PreviousBoss.Get() != Boss)
+    {
+        PreviousBoss = Boss;
+        BossName->SetText(Boss->EncounterName());
+        BossTrail->SetPercent(Fraction);
+        BossTrailDelay = 0.f;
+    }
+    else if (Fraction < BossHealth->GetPercent())
+        BossTrailDelay = .35f;
+    BossHealth->SetPercent(Fraction);
+    BossTrailDelay = FMath::Max(0.f, BossTrailDelay - Delta);
+    if (BossTrailDelay == 0.f)
+        BossTrail->SetPercent(FMath::FInterpTo(BossTrail->GetPercent(), Fraction, Delta, 7.f));
+}
+
+TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()
+{
+    if (!WidgetTree->RootWidget)
+    {
+        auto* Meter = WidgetTree->ConstructWidget<UOverlay>();
+        const FVector2D Size(116, 12);
+        Fill = AddHealthFill(*WidgetTree, *Meter, Size, FLinearColor::White);
+        Meter->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, Size));
+        Fill->SetPercent(DisplayFraction);
+        WidgetTree->RootWidget = Meter;
+    }
+    return Super::RebuildWidget();
+}
+
+void UAelorRouteHealthWidget::SetHealthFraction(float Fraction)
+{
+    DisplayFraction = Fraction;
+    if (Fill) Fill->SetPercent(Fraction);
+}
+
 void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
 {
     Super::NativeTick(Geometry, Delta);
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !PC->IsPlaying() || !Marker || !PC->GetPawn()) return;
+    RefreshBoss(Delta);
     const float Yaw = FRotator::ClampAxis(PC->GetControlRotation().Yaw);
     const TCHAR* Directions[] = {TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
     Compass->SetText(FText::FromString(Directions[FMath::RoundToInt(Yaw / 45.f) % 8]));
@@ -339,8 +468,13 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     else if (!FMath::IsNearlyEqual(DamageTrail->GetPercent(), ActualFraction))
         DamageTrail->SetPercent(FMath::FInterpTo(DamageTrail->GetPercent(), ActualFraction, Delta, 7.f));
 
+    const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
+    const bool bAiming = Hero && Hero->IsBowAiming();
+    BowSight->SetVisibility(bAiming ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    DrawMeter->SetPercent(bAiming ? Hero->BowCharge() : 0.f);
+    Prompt->SetVisibility(bAiming ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
     const auto* Target = PC->ObjectiveTarget();
-    if (!Target)
+    if (!Target || bAiming || Target == PreviousBoss.Get())
     {
         Marker->SetVisibility(ESlateVisibility::Collapsed);
         return;

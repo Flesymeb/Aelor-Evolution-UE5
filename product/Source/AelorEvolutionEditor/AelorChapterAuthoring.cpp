@@ -9,6 +9,7 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Modules/ModuleManager.h"
+#include "Physics/Experimental/PhysScene_Chaos.h"
 #include "ExternalPackageHelper.h"
 #include "UObject/Package.h"
 #include "UObject/UObjectHash.h"
@@ -61,4 +62,28 @@ bool UAelorChapterAuthoring::ClearReferenceLevelScript(UWorld* World)
     FKismetEditorUtilities::CompileBlueprint(Blueprint);
     UE_LOG(LogTemp, Display, TEXT("Aelor: removed %d reference level script nodes"), NumRemoved);
     return Blueprint->Status == BS_UpToDate || Blueprint->Status == BS_UpToDateWithWarnings;
+}
+
+bool UAelorChapterAuthoring::SyncRiversideEditorQueries(UWorld* World)
+{
+    if (!IsValid(World) || World->WorldType != EWorldType::Editor || !World->PersistentLevel ||
+        World->GetOutermost()->GetFName() != FName(TEXT("/Game/Aelor/Maps/L_Chapter03_Riverbank")))
+        return false;
+
+    const bool bNeedsRegistration = !World->GetPhysicsScene() || !World->bEnableTraceCollision;
+    if (bNeedsRegistration)
+    {
+        World->ClearWorldComponents();
+        World->bEnableTraceCollision = true;
+        if (!World->GetPhysicsScene()) World->CreatePhysicsScene();
+        World->UpdateWorldComponents(false, true);
+    }
+    if (FPhysScene* Scene = World->GetPhysicsScene())
+    {
+        Scene->Flush();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside editor query scene flushed re_registered=%d"),
+            bNeedsRegistration);
+        return true;
+    }
+    return false;
 }

@@ -1,0 +1,448 @@
+#include "Core/AelorBowCombat.h"
+#include "Core/ChapterArrivalAssets.h"
+#include "Core/ChapterDirectorSubsystem.h"
+#include "Chapters/Ch01_Village.h"
+#include "Chapters/Ch02_Meadow.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StreamableManager.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputMappingContext.h"
+#include "Perception/AISense_Hearing.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+
+#define LOCTEXT_NAMESPACE "AelorBow"
+#define BOW_PATH "/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/"
+#define BOW_PACK BOW_PATH "Acquired/Weapon/MedievalBows/"
+#define BOW_ANIM BOW_PATH "Animation/GS_HumanBowRigRanged_Bow_"
+namespace
+{
+constexpr TCHAR BowMesh[] = TEXT(BOW_PACK "SkeletalMeshes/Object_41.Object_41");
+constexpr TCHAR ArrowMeshPath[] = TEXT(BOW_PACK "StaticMeshes/Arrow_32_inch_Arrows_0.Arrow_32_inch_Arrows_0");
+constexpr TCHAR Idle[] = TEXT(BOW_ANIM "Idle.GS_HumanBowRigRanged_Bow_Idle");
+constexpr TCHAR Aim[] = TEXT(BOW_ANIM "Aiming_Idle.GS_HumanBowRigRanged_Bow_Aiming_Idle");
+constexpr TCHAR Draw[] = TEXT(BOW_ANIM "Draw.GS_HumanBowRigRanged_Bow_Draw");
+constexpr TCHAR Release[] = TEXT(BOW_ANIM "Release.GS_HumanBowRigRanged_Bow_Release");
+constexpr float ChargeTime = .89f;
+constexpr float ReleaseTime = .32f;
+constexpr float Gravity = 290.f;
+constexpr float SweepRadius = 2.8f;
+const FName LeftHand(TEXT("hand_l"));
+const FName RightHand(TEXT("hand_r"));
+
+template<typename T> T* Loaded(const TCHAR* Path) { return AelorArrivalAssets::FindLoaded<T>(Path); }
+
+FQuat ArrowOrientation(const UStaticMesh& Mesh, const FVector& Direction)
+{
+    const FVector Extent = Mesh.GetBounds().BoxExtent;
+    const FVector Axis = Extent.Z > Extent.X && Extent.Z > Extent.Y ? FVector::UpVector :
+        Extent.Y > Extent.X ? FVector::RightVector : FVector::ForwardVector;
+    return FQuat::FindBetweenNormals(Axis, Direction.GetSafeNormal());
+}
+}
+
+AAelorFieldArrow::AAelorFieldArrow()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    ArrowMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlightMesh"));
+    SetRootComponent(ArrowMesh);
+    ArrowMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ArrowMesh->SetCanEverAffectNavigation(false);
+}
+
+void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
+    const FVector& InitialVelocity, int32 InDamage)
+{
+    SourcePawn = &Shooter;
+    ArrowMesh->SetStaticMesh(&Mesh);
+    FlightVelocity = InitialVelocity;
+    Damage = InDamage;
+    SetActorRotation(ArrowOrientation(Mesh, InitialVelocity));
+}
+
+void AAelorFieldArrow::Tick(float Delta)
+{
+    Super::Tick(Delta);
+    if (bFinished) return;
+    auto* Hero = SourcePawn.Get();
+    if (!Hero || !Hero->GetController()) { Destroy(); return; }
+    float Interval = FMath::Min(Delta, RemainingFlight);
+    RemainingFlight -= Interval;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorArrowFlight), false, Hero);
+    Query.AddIgnoredActor(this);
+    const FCollisionShape Shape = FCollisionShape::MakeSphere(SweepRadius);
+    // Sweep every arc segment. A long frame must not teleport through cover.
+    while (Interval > KINDA_SMALL_NUMBER)
+    {
+        const float Step = FMath::Min(Interval, 1.f / 60.f);
+        const FVector Start = GetActorLocation();
+        const FVector Acceleration(0, 0, -Gravity);
+        const FVector End = Start + FlightVelocity * Step + Acceleration * (.5f * Step * Step);
+        FHitResult Contact;
+        if (GetWorld()->SweepSingleByChannel(Contact, Start, End, FQuat::Identity, ECC_Visibility, Shape, Query))
+        {
+            Impact(Contact);
+            return;
+        }
+        FlightVelocity += Acceleration * Step;
+        SetActorLocationAndRotation(End, ArrowOrientation(*ArrowMesh->GetStaticMesh(), FlightVelocity));
+        Interval -= Step;
+    }
+    if (RemainingFlight <= 0.f)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow expired"));
+        Settle();
+    }
+}
+
+void AAelorFieldArrow::Impact(const FHitResult& Contact)
+{
+    if (bFinished) return;
+    if (auto* Hero = SourcePawn.Get())
+    {
+        auto* Guard = Cast<AAelorMeadowGuard>(Contact.GetActor());
+        const bool bDamaged = Guard && Guard->ReceiveStrike(*Hero, Damage);
+        Hero->PlayContact(Contact.bStartPenetrating ? GetActorLocation() : FVector(Contact.ImpactPoint), !bDamaged);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow impact actor=%s damage=%d blocked=%d"),
+            *GetNameSafe(Contact.GetActor()), bDamaged ? Damage : 0, !bDamaged);
+    }
+    Settle();
+}
+
+void AAelorFieldArrow::Settle()
+{
+    bFinished = true;
+    Destroy();
+    if (const auto* Hero = SourcePawn.Get())
+        if (auto* PC = Cast<AAelorOpeningController>(Hero->GetController())) PC->OnBowArrowSettled();
+}
+
+void AAelorOpeningPawn::PrimeBowAssets()
+{
+    if (BowAssets) return;
+    TArray<FSoftObjectPath> Paths;
+    for (const TCHAR* Path : {BowMesh, ArrowMeshPath, Idle, Aim, Draw, Release}) Paths.Emplace(Path);
+    BowAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
+}
+
+bool AAelorOpeningPawn::IsBowReady() const
+{
+    const auto* Hero = GetMesh()->GetSkeletalMeshAsset();
+    if (!Hero || !GetMesh()->DoesSocketExist(LeftHand) || !GetMesh()->DoesSocketExist(RightHand) ||
+        !Loaded<USkeletalMesh>(BowMesh) || !Loaded<UStaticMesh>(ArrowMeshPath)) return false;
+    for (const TCHAR* Path : {Idle, Aim, Draw, Release})
+    {
+        const auto* Clip = Loaded<UAnimSequence>(Path);
+        if (!Clip || Clip->GetSkeleton() != Hero->GetSkeleton()) return false;
+    }
+    return true;
+}
+
+FText AAelorOpeningPawn::WeaponSwapGlyph() const
+{
+    for (const auto& Entry : Mapping->GetMappings())
+        if (Entry.Action == WeaponSwapAction) return Entry.Key.GetDisplayName(false);
+    return FText::GetEmpty();
+}
+
+void AAelorOpeningPawn::SetBowActive(bool bActive)
+{
+    if (bActive && !IsBowReady()) return;
+    if (bActive != bBowActive)
+    {
+        // UE 5.8's GPU morph history can assert when the imported single-node
+        // bow poses first publish morph deltas. The bow uses bone poses only.
+        // Keep the workaround on this held-weapon state, not global rendering.
+        if (bActive)
+        {
+            bSavedHeroMorphDisabled = GetMesh()->bDisableMorphTarget;
+            GetMesh()->ClearMorphTargets();
+            GetMesh()->bDisableMorphTarget = true;
+        }
+        else GetMesh()->bDisableMorphTarget = bSavedHeroMorphDisabled;
+    }
+    CancelBow();
+    bBowActive = bActive;
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (bActive)
+    {
+        Bow->SetSkeletalMesh(Loaded<USkeletalMesh>(BowMesh));
+        Bow->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, LeftHand);
+        Bow->SetRelativeLocationAndRotation(FVector(1, 0, 0), FRotator(0, 0, 90));
+        Bow->SetVisibility(true);
+        NockedArrow->SetStaticMesh(Loaded<UStaticMesh>(ArrowMeshPath));
+        HideSwordVisual();
+    }
+    else
+    {
+        const bool bStow = PC && PC->GetOpeningState().Inventory.HasBowEquipped() && IsBowReady();
+        if (bStow)
+        {
+            Bow->SetSkeletalMesh(Loaded<USkeletalMesh>(BowMesh));
+            Bow->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
+            Bow->SetRelativeLocationAndRotation(FVector(-14.f, 0.f, 0.f), FRotator(15.f, 0.f, 120.f));
+        }
+        Bow->SetVisibility(bStow);
+        if (PC && PC->GetOpeningState().Inventory.HasSwordEquipped()) EquipSwordVisual();
+    }
+}
+
+void AAelorOpeningPawn::SwitchWeapons()
+{
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (!PC || !PC->IsPlaying() || PC->GetOpeningState().CurrentHealth <= 0 ||
+        FPlatformTime::Seconds() < GameplayInputResumedAt) return;
+    if (bStriking || bDrinking || !GetCharacterMovement()->IsMovingOnGround())
+    {
+        PC->NotifyBow(LOCTEXT("SwapBusy", "Finish the current action to switch weapons."));
+        return;
+    }
+    const auto& Kit = PC->GetOpeningState().Inventory;
+    if (bBowActive && !Kit.HasSwordEquipped())
+    {
+        PC->NotifyBow(LOCTEXT("SwordMissing", "No melee weapon equipped."));
+        return;
+    }
+    if (!bBowActive && !Kit.HasBowEquipped())
+    {
+        PC->NotifyBow(LOCTEXT("BowMissing", "Equip the patrol bow in your pack."));
+        return;
+    }
+    if (!bBowActive && !IsBowReady())
+    {
+        PrimeBowAssets();
+        PC->NotifyBow(LOCTEXT("BowLoading", "The patrol bow is not ready yet."));
+        return;
+    }
+    SetBowActive(!bBowActive);
+    PC->OnStateChanged.Broadcast();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: active weapon bow=%d"), bBowActive);
+}
+
+bool AAelorOpeningPawn::CanAimBow() const
+{
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    return PC && PC->CanUseBow(*this) && bBowActive && !bStriking && !bDrinking &&
+        GetCharacterMovement()->IsMovingOnGround() && FPlatformTime::Seconds() >= GameplayInputResumedAt;
+}
+
+void AAelorOpeningPawn::StartBowAim()
+{
+    if (!bBowActive || bBowAiming) return;
+    if (!CanAimBow())
+    {
+        if (auto* PC = Cast<AAelorOpeningController>(Controller); PC && PC->IsPlaying())
+            PC->NotifyBow(LOCTEXT("AimBusy", "Finish the current action to aim."));
+        return;
+    }
+    bBowAiming = true;
+    UnaimedSpeed = GetCharacterMovement()->MaxWalkSpeed;
+    bAimUsedOrientToMovement = GetCharacterMovement()->bOrientRotationToMovement;
+    bAimUsedControllerYaw = bUseControllerRotationYaw;
+    GetCharacterMovement()->MaxWalkSpeed = 182.f;
+    GetCharacterMovement()->bOrientRotationToMovement = false;
+    bUseControllerRotationYaw = true;
+    SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
+    PlayBowPose(Loaded<UAnimSequence>(Aim), true);
+}
+
+void AAelorOpeningPawn::StopBowAim() { CancelBow(); }
+
+void AAelorOpeningPawn::PressPrimary()
+{
+    if (!bBowActive) { Strike(); return; }
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (!PC || !PC->IsPlaying()) return;
+    if (!CanAimBow() || BowReleaseEnds > 0.)
+    {
+        PC->NotifyBow(LOCTEXT("DrawBusy", "The bow cannot be drawn during this action."));
+        return;
+    }
+    if (!bBowAiming)
+    {
+        PC->NotifyBow(LOCTEXT("DrawNeedsAim", "Hold aim to draw the bow."));
+        return;
+    }
+    if (bBowDrawing) return;
+    if (PC->GetOpeningState().Inventory.Count(FAelorInventory::FieldArrow) == 0)
+    {
+        PC->NotifyBow(LOCTEXT("NoArrows", "No field arrows remaining."));
+        return;
+    }
+    bBowDrawing = true;
+    BowDrawStarted = GetWorld()->GetTimeSeconds();
+    if (auto* Clip = Loaded<UAnimSequence>(Draw)) PlayBowPose(Clip, false, Clip->GetPlayLength() / ChargeTime);
+    NockedArrow->SetVisibility(true);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw started"));
+}
+
+float AAelorOpeningPawn::BowCharge() const
+{
+    return bBowDrawing && GetWorld() ?
+        FMath::Clamp(static_cast<float>((GetWorld()->GetTimeSeconds() - BowDrawStarted) / ChargeTime), 0.f, 1.f) : 0.f;
+}
+
+void AAelorOpeningPawn::ReleasePrimary()
+{
+    if (!bBowDrawing) return;
+    const float Charge = BowCharge();
+    bBowDrawing = false;
+    NockedArrow->SetVisibility(false);
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    UStaticMesh* ArrowAsset = NockedArrow->GetStaticMesh();
+    if (!PC || !ArrowAsset || !bBowAiming || !CanAimBow()) { CancelBow(); return; }
+
+    const FVector Forward = View->GetForwardVector();
+    const FVector Muzzle = Bow->GetComponentLocation() + GetActorForwardVector() * 22.f;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorArrowAim), false, this);
+    FHitResult AimedAt;
+    const FVector SightEnd = View->GetComponentLocation() + Forward * 6600.f;
+    const bool bSightHit = GetWorld()->LineTraceSingleByChannel(AimedAt, View->GetComponentLocation(), SightEnd,
+        ECC_Visibility, Query);
+    FVector Direction = ((bSightHit ? FVector(AimedAt.ImpactPoint) : SightEnd) - Muzzle).GetSafeNormal();
+    if (FVector::DotProduct(Direction, Forward) < .16f) Direction = Forward;
+
+    FActorSpawnParameters Spawn;
+    Spawn.Owner = this;
+    Spawn.Instigator = this;
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Arrow = GetWorld()->SpawnActor<AAelorFieldArrow>(Muzzle, Direction.Rotation(), Spawn);
+    if (!Arrow || !PC->CommitBowArrow(*this))
+    {
+        if (Arrow) Arrow->Destroy();
+        CancelBow();
+        return;
+    }
+    FlyingArrows.RemoveAll([](const auto& Entry) { return !Entry.IsValid(); });
+    FlyingArrows.Add(Arrow);
+    const int32 Damage = FMath::RoundToInt(FMath::Lerp(20.f, 48.f, Charge));
+    Arrow->Launch(*this, *ArrowAsset, Direction * FMath::Lerp(1450.f, 5900.f, Charge), Damage);
+    BowReleaseEnds = GetWorld()->GetTimeSeconds() + ReleaseTime;
+    if (auto* Clip = Loaded<UAnimSequence>(Release)) PlayBowPose(Clip, false, Clip->GetPlayLength() / ReleaseTime);
+    CSV_EVENT_GLOBAL(TEXT("AelorBowShot"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow launched arrows=%d charge=%.2f damage=%d muzzle=%s"),
+        PC->GetOpeningState().Inventory.Count(FAelorInventory::FieldArrow), Charge, Damage, *Muzzle.ToCompactString());
+    UAISense_Hearing::ReportNoiseEvent(this, Muzzle, .55f, this, 550.f);
+
+    // An over-shoulder view can see past a corner even while the hand is still
+    // behind it. The path from the body to the weapon must also be clear.
+    FHitResult Block;
+    const FVector Body = GetActorLocation() + FVector(0, 0, 35);
+    if (GetWorld()->SweepSingleByChannel(Block, Body, Muzzle, FQuat::Identity, ECC_Visibility,
+        FCollisionShape::MakeSphere(SweepRadius), Query))
+        Arrow->Impact(Block);
+}
+
+void AAelorOpeningPawn::ClearArrows()
+{
+    for (const auto& Entry : FlyingArrows)
+        if (auto* Arrow = Entry.Get()) Arrow->Destroy();
+    FlyingArrows.Reset();
+}
+
+void AAelorOpeningPawn::CancelBow()
+{
+    if (bBowDrawing) UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw canceled"));
+    bBowDrawing = false;
+    BowReleaseEnds = 0.;
+    NockedArrow->SetVisibility(false);
+    if (bBowAiming)
+    {
+        bBowAiming = false;
+        GetCharacterMovement()->MaxWalkSpeed = UnaimedSpeed;
+        GetCharacterMovement()->bOrientRotationToMovement = bAimUsedOrientToMovement;
+        bUseControllerRotationYaw = bAimUsedControllerYaw;
+    }
+    RestoreTravelPose();
+}
+
+void AAelorOpeningPawn::PlayBowPose(UAnimSequence* Clip, bool bLoop, float Rate)
+{
+    if (!Clip || CurrentBowPose == Clip) return;
+    CurrentBowPose = Clip;
+    GetMesh()->PlayAnimation(Clip, bLoop);
+    GetMesh()->SetPlayRate(Rate);
+}
+
+void AAelorOpeningPawn::RestoreTravelPose()
+{
+    if (!CurrentBowPose) return;
+    CurrentBowPose = nullptr;
+    if (auto* Anim = Loaded<UClass>(AelorArrivalAssets::TravelAnim)) GetMesh()->SetAnimInstanceClass(Anim);
+}
+
+void AAelorOpeningPawn::FinishBowRelease()
+{
+    BowReleaseEnds = 0.;
+    PlayBowPose(Loaded<UAnimSequence>(Aim), true);
+}
+
+void AAelorOpeningPawn::TickBow(float Delta)
+{
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (PC && PC->IsPlaying() && !bBowActive && !bStriking && !bDrinking && !Bow->IsVisible() &&
+        PC->GetOpeningState().Inventory.HasBowEquipped() && IsBowReady())
+    {
+        SetBowActive(!PC->GetOpeningState().Inventory.HasSwordEquipped());
+        PC->OnStateChanged.Broadcast();
+    }
+    if (bBowAiming && !CanAimBow()) CancelBow();
+    if (!bBowAiming && bBowActive && PC && PC->IsPlaying() && !bStriking && !bDrinking &&
+        GetCharacterMovement()->IsMovingOnGround() && GetVelocity().SizeSquared2D() < 18.f * 18.f)
+        PlayBowPose(Loaded<UAnimSequence>(Idle), true);
+    else if (!bBowAiming && !bStriking && !bDrinking) RestoreTravelPose();
+
+    View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView, bBowAiming ? 64.f : 82.f, Delta, 12.f));
+    Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bBowAiming ? 250.f : 355.f, Delta, 12.f);
+    if (bBowDrawing && NockedArrow->GetStaticMesh())
+    {
+        const FVector ToBow = Bow->GetComponentLocation() - NockedArrow->GetComponentLocation();
+        NockedArrow->SetWorldRotation(ArrowOrientation(*NockedArrow->GetStaticMesh(),
+            ToBow.SizeSquared() > 9. ? ToBow : View->GetForwardVector()));
+    }
+    if (BowReleaseEnds > 0. && GetWorld()->GetTimeSeconds() >= BowReleaseEnds) FinishBowRelease();
+}
+
+bool AAelorOpeningController::IsBowPreparing() const
+{
+    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) return !Hero->IsBowReady();
+    return false;
+}
+
+bool AAelorOpeningController::CanUseBow(const AAelorOpeningPawn& Hero) const
+{
+    return IsPlaying() && GetPawn() == &Hero && State.CurrentHealth > 0 &&
+        (ActiveChapter == UChapterDirectorSubsystem::VillageId || IsMeadow()) && !Director()->IsPending() &&
+        State.bBowChestClaimed && State.Inventory.HasBowEquipped();
+}
+
+bool AAelorOpeningController::CommitBowArrow(const AAelorOpeningPawn& Hero)
+{
+    if (!CanUseBow(Hero) || !State.Inventory.TrySpendFieldArrow()) return false;
+    ++State.FieldArrowsSpent;
+    if (RidgeGuard.IsValid() && !State.bRidgeGuardDefeated &&
+        FVector::DistSquared2D(RidgeGuard->GetActorLocation(), Hero.GetActorLocation()) < FMath::Square(1450.f))
+        bRidgeEngaged = true;
+    bCheckpointWritten = false;
+    OnStateChanged.Broadcast();
+    return true;
+}
+
+void AAelorOpeningController::OnBowArrowSettled()
+{
+    if (IsMeadow() || State.CurrentHealth <= 0 || VillageCombatUncommitted() || Director()->IsPending()) return;
+    if (!bCheckpointWritten) bCheckpointWritten = SaveVillageProgress();
+}
+
+#undef BOW_ANIM
+#undef BOW_PACK
+#undef BOW_PATH
+#undef LOCTEXT_NAMESPACE

@@ -6,6 +6,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SaveGame.h"
+#include "Core/AelorInventory.h"
 #include "Ch01_Village.generated.h"
 
 class UBoxComponent;
@@ -17,13 +18,19 @@ class UInputMappingContext;
 class USpringArmComponent;
 class UAelorOpeningMenu;
 class UAelorOpeningHUD;
+class UAelorInventoryPanel;
 class UChapterDirectorSubsystem;
 class APlayerStart;
 class AAelorMeadowBeacon;
 class AAelorMeadowGuard;
+class AAelorOutpostLandmark;
+class ATargetPoint;
+class AAelorFieldArrow;
 class USoundBase;
 class UParticleSystem;
 class UAnimSequence;
+class UAnimMontage;
+struct FStreamableHandle;
 
 UENUM()
 enum class EOpeningStep : uint8 { FindIsha, OpenChest, ClaimSupplies, EquipSword, Checkpoint };
@@ -36,10 +43,19 @@ struct FOpeningState
     UPROPERTY() int32 Level = 1;
     UPROPERTY() int32 XP = 0;
     UPROPERTY() int32 SkillPoints = 0;
-    UPROPERTY() int32 Medicine = 0;
     UPROPERTY() int32 ActiveSkills = 0;
     UPROPERTY() int32 CurrentHealth = 100;
     UPROPERTY() int32 MaxHealth = 100;
+    UPROPERTY() FAelorInventory Inventory;
+    UPROPERTY() TMap<FName, FVector> OutpostDefeats;
+    UPROPERTY() TSet<FName> OutpostCollected;
+    UPROPERTY() bool bBowChestOpened = false;
+    UPROPERTY() bool bBowChestClaimed = false;
+    UPROPERTY() int32 FieldArrowsSpent = 0;
+    UPROPERTY() bool bRidgeGuardDefeated = false;
+
+    // Serialized names retained solely to read legacy v1/v2 tagged saves.
+    UPROPERTY() int32 Medicine = 0;
     UPROPERTY() bool bOldLamp = false;
     UPROPERTY() bool bPatrolSword = false;
     UPROPERTY() bool bSwordEquipped = false;
@@ -50,16 +66,19 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
+    static constexpr int32 CurrentVersion = 6;
+    bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
     UPROPERTY() FName ChapterId;
     UPROPERTY() FName CheckpointId;
     UPROPERTY() TSet<FName> DefeatedIds;
     UPROPERTY() TSet<FName> LitBeaconIds;
+    UPROPERTY() TSet<FName> MeadowRewardClaims;
 };
 
 UENUM()
-enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout };
+enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout, OutpostMarker, BowChest, OutpostDrop, RidgeMarker, MeadowPillar, MeadowReward };
 
 UCLASS()
 class AELOREVOLUTION_API AAelorOpeningLandmark : public AActor
@@ -87,8 +106,26 @@ public:
     virtual void PawnClientRestart() override;
     virtual void UnPossessed() override;
     bool EquipSwordVisual();
+    void PrimeBowAssets();
+    bool IsBowReady() const;
+    bool IsBowActive() const { return bBowActive; }
+    bool IsBowAiming() const { return bBowAiming; }
+    bool IsBowDrawing() const { return bBowDrawing; }
+    float BowCharge() const;
+    FText WeaponSwapGlyph() const;
+    void SetBowActive(bool bActive);
+    void CancelBow();
+    void ClearArrows();
+    void HideSwordVisual() { SetSwordVisible(false); }
+    bool IsBusyForInventory() const;
     void CancelStrike();
+    void RebuildGameplayMappings();
+    void CancelDraught();
+    void PrimeDraughtAssets();
+    FText QuickUseGlyph() const;
+    void CommitDraughtEffect(const UAnimMontage* Source);
     void PlayContact(const FVector& At, bool bSolid);
+    void ReactToMeadowHit(const FVector& Origin);
     virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -96,10 +133,25 @@ private:
     void Look(const FInputActionValue& Value);
     void Interact();
     void Strike();
+    void PressPrimary();
+    void ReleasePrimary();
+    void StartBowAim();
+    void StopBowAim();
+    void SwitchWeapons();
+    void TickBow(float Delta);
+    void PlayBowPose(UAnimSequence* Clip, bool bLoop, float PlayRate = 1.f);
+    void RestoreTravelPose();
+    void FinishBowRelease();
+    bool CanAimBow() const;
+    void UseDraught();
+    void TickDraught();
+    void EndDraught(bool bInterrupted);
     void ResolveStrike();
     void FinishStrike();
     void Pause();
-    void JumpPressed() { if (!bStriking) Jump(); }
+    void ToggleInventory();
+    void SetSwordVisible(bool bVisible);
+    void JumpPressed();
     void JumpReleased() { StopJumping(); }
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
@@ -109,14 +161,39 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> LookAction;
     UPROPERTY() TObjectPtr<UInputAction> InteractAction;
     UPROPERTY() TObjectPtr<UInputAction> PauseAction;
+    UPROPERTY() TObjectPtr<UInputAction> InventoryAction;
     UPROPERTY() TObjectPtr<UInputAction> JumpAction;
     UPROPERTY() TObjectPtr<UInputAction> StrikeAction;
+    UPROPERTY() TObjectPtr<UInputAction> AimBowAction;
+    UPROPERTY() TObjectPtr<UInputAction> WeaponSwapAction;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> Bow;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> NockedArrow;
+    UPROPERTY() TObjectPtr<UAnimSequence> CurrentBowPose;
+    TSharedPtr<FStreamableHandle> BowAssets;
+    TArray<TWeakObjectPtr<AAelorFieldArrow>> FlyingArrows;
+    double BowDrawStarted = 0.;
+    double BowReleaseEnds = 0.;
+    float UnaimedSpeed = 435.f;
+    bool bAimUsedControllerYaw = false;
+    bool bAimUsedOrientToMovement = true;
+    bool bSavedHeroMorphDisabled = false;
+    bool bBowActive = false;
+    bool bBowAiming = false;
+    bool bBowDrawing = false;
+    UPROPERTY() TObjectPtr<UInputAction> QuickUseAction;
+    UPROPERTY() TObjectPtr<UAnimMontage> DraughtMontage;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> DraughtProp;
+    bool bDrinking = false;
+    bool bDraughtCommitted = false;
+    double GameplayInputResumedAt = 0.;
+    TSharedPtr<FStreamableHandle> DraughtAssets;
     UPROPERTY() TObjectPtr<UAnimSequence> SwordAttack;
     UPROPERTY() TObjectPtr<USoundBase> StrikeSound;
     UPROPERTY() TObjectPtr<USoundBase> ContactSound;
     UPROPERTY() TObjectPtr<USoundBase> SolidSound;
     UPROPERTY() TObjectPtr<UParticleSystem> ContactEffect;
     FTimerHandle StrikeFinishTimer;
+    FTimerHandle MeadowHurtTimer;
     TSet<TWeakObjectPtr<AActor>> StrikeHitActors;
     float StrikeElapsed = 0.f;
     bool bStriking = false;
@@ -128,6 +205,7 @@ UCLASS()
 class AELOREVOLUTION_API AAelorOpeningController : public APlayerController
 {
     GENERATED_BODY()
+    friend class UAelorOpeningSave;
 public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -139,21 +217,49 @@ public:
     void ReturnToTitle();
     void QuitGame();
     void TogglePause();
+    void ToggleInventory();
+    void CloseInventory();
+    bool SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
+    bool SetQuickItem(FName Id);
+    bool CanUseBow(const AAelorOpeningPawn& Hero) const;
+    bool IsBowPreparing() const;
+    bool CommitBowArrow(const AAelorOpeningPawn& Hero);
+    void OnBowArrowSettled();
+    void NotifyBow(FText Text) { SetFeedback(MoveTemp(Text), 2.5f); }
+    FText QuickUseGlyph() const;
+    bool IsQuickUseAvailable() const;
+    bool CanStartDraught(const AAelorOpeningPawn& Hero);
+    bool ApplyDraught(const AAelorOpeningPawn& Hero);
+    void NotifyDraughtInterrupted();
+    void NotifyDraughtUnavailable();
+    void NotifyDraughtLoading();
+#if WITH_EDITOR
+    void SeedMeadowDraughtForPIE();
+#endif
+    void NoteArrivalMoveInput();
     void UseFocusedTarget();
 
-    void BeginArrival(FName ChapterId);
+    void BeginArrival(FName ChapterId, double RequestTime);
     bool CanBeginArrival() const { return Mode == EMode::Title || Mode == EMode::Playing; }
     FText LoadingText() const;
+    bool NeedsSwordForVillageArrival() const
+        { return bContinueRequested && ArrivalProgress.Inventory.HasSwordEquipped(); }
     enum class EArrivalResult { Waiting, Rejected, Ready };
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);
     void ReloadMeadowCheckpoint();
     void OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated);
     bool TakeMeadowHit(int32 Amount);
     bool IsMeadowGuardActive(const AAelorMeadowGuard& Candidate) const;
+    bool IsRouteGuardActive(const AAelorMeadowGuard& Candidate) const;
+    void OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor);
+    bool TakeRouteGuardHit(const AAelorMeadowGuard& GuardActor, int32 Amount);
+    bool ReserveOutpostAttack(AAelorMeadowGuard& GuardActor);
+    bool HasOutpostFocus() const;
     FName GetActiveChapter() const { return ActiveChapter; }
     bool IsMeadow() const;
+    AAelorMeadowGuard* ActiveMeadowBoss() const;
     bool IsRiverside() const;
-    bool IsCombatEnabled() const { return IsPlaying() && State.bSwordEquipped; }
+    bool IsCombatEnabled() const { return IsPlaying() && State.CurrentHealth > 0 && State.Inventory.HasSwordEquipped(); }
     void CompleteArrival(bool bDirect);
     void ShowArrivalFailure();
 
@@ -170,15 +276,16 @@ public:
     FSimpleMulticastDelegate OnStateChanged;
 
 private:
-    enum class EMode { Title, Loading, Playing, Paused };
-    const UAelorOpeningSave* ReadCheckpoint() const;
+    enum class EMode { Title, Loading, Playing, Paused, Inventory };
+    bool ReadCheckpoint(FOpeningState& Out) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();
     void SetFeedback(FText Text, float Seconds);
     void BindGameInput();
     void UpdateFocus();
     bool CanUse(const AAelorOpeningLandmark& Target) const;
-    void WriteCheckpoint();
+    void WriteCheckpoint(bool bEquipmentChange = true);
+    bool bFirstEquipPending = false;
     bool PrepareVillage(ULevel* Level, const APlayerStart& Start);
     EArrivalResult PrepareMeadow(ULevel* Level, const APlayerStart& Start);
     EArrivalResult PrepareRiverside(ULevel* Level, const APlayerStart& Start);
@@ -187,30 +294,109 @@ private:
     void PresentRiversideArrival(bool bDirect);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond);
-    void UseMeadowBeacon();
+    void UseMeadowTarget(AAelorOpeningLandmark& Target);
+    AActor* MeadowObjective() const;
+    FText MeadowObjectiveName() const;
+    FText MeadowObjectiveText() const;
+    FText MeadowPrompt() const;
+    AAelorOpeningLandmark* FindMeadowFocus() const;
+    int32 MeadowRouteIndex() const;
+    bool MeadowObjectiveIsCombat() const;
+    void TickMeadow();
+    bool SkipMeadowIntro();
     void LockOldMeadow();
+    bool BindOutpost(ULevel& Level);
+    void ClearOutpostRuntime(bool bClearSites);
+    void PrimeOutpost();
+    void BindRidge(ULevel& Level);
+    void TickRidge();
+    void ClearRidge(bool bClearSites);
+    bool IsActiveRidgeGuard(const AAelorMeadowGuard& Candidate) const;
+    void FinishRidge(AAelorMeadowGuard& Candidate);
+    void TickOutpost();
+    void RestoreOutpostActors();
+    void RestoreOutpostCheckpoint();
+    bool SaveVillageProgress();
+    bool VillageCombatUncommitted() const;
+    AAelorOpeningLandmark* OutpostObjective() const;
+    AAelorOpeningLandmark* FindOutpostFocus() const;
+    FText OutpostObjectiveText() const;
+    FText OutpostPrompt(const AAelorOpeningLandmark& Target) const;
+    void UseOutpostTarget(AAelorOpeningLandmark& Target);
+    static bool ValidateOutpostProgress(const FOpeningState& Progress);
+    TWeakObjectPtr<AAelorOutpostLandmark> BowChest;
+    TWeakObjectPtr<AAelorOpeningLandmark> OutpostMarker;
+    TWeakObjectPtr<APlayerStart> OutpostCheckpoint;
+    TWeakObjectPtr<APlayerStart> VillageSwordCheckpoint;
+    TMap<FName, TWeakObjectPtr<ATargetPoint>> OutpostSites;
+    TMap<FName, TWeakObjectPtr<ATargetPoint>> OutpostPatrol;
+    TMap<FName, TWeakObjectPtr<AAelorMeadowGuard>> OutpostGuards;
+    TMap<FName, TWeakObjectPtr<AAelorOutpostLandmark>> OutpostDrops;
+    TSharedPtr<FStreamableHandle> OutpostAssets;
+    TWeakObjectPtr<AAelorOpeningLandmark> RidgeMarker;
+    TWeakObjectPtr<ATargetPoint> RidgeSite;
+    TWeakObjectPtr<ATargetPoint> RidgePatrol;
+    TWeakObjectPtr<AAelorMeadowGuard> RidgeGuard;
+    double NextRidgeAttempt = 0.;
+    bool bRidgeEngaged = false;
+    double OutpostRequestedAt = 0.;
+    double SwordEquippedAt = 0.;
+    bool bReportedOutpostAssets = false;
+    bool bReportedOutpostNav = false;
+    TWeakObjectPtr<AAelorMeadowGuard> OutpostAttackOwner;
+    double OutpostAttackUntil = 0.;
+    bool bOutpostEngaged = false;
+    bool bOutpostActorsRestored = false;
+    double NextOutpostAttempt = 0.;
     bool WriteMeadowCheckpoint();
-    const UAelorOpeningSave* ReadMeadowCheckpoint() const;
+    bool ReadMeadowCheckpoint(FOpeningState& Out, TSet<FName>& Defeated, TSet<FName>& Lit,
+        TSet<FName>& Claimed, FName& Anchor) const;
+    bool RestoreMeadow(const FOpeningState& Progress, const APlayerStart& Start,
+        const TSet<FName>& Defeated, const TSet<FName>& Lit, const TSet<FName>& Claimed);
+    void UpdateMeadowPillar();
+    void SpawnMeadowReward(int32 Index);
+    AAelorMeadowGuard* SpawnMeadowEnemy(const AActor& Site, int32 Index);
     UChapterDirectorSubsystem* Director() const;
 
     UPROPERTY(VisibleInstanceOnly) FOpeningState State;
     UPROPERTY() TObjectPtr<UAelorOpeningMenu> Menu;
     UPROPERTY() TObjectPtr<UAelorOpeningHUD> HUD;
+    UPROPERTY() TObjectPtr<UAelorInventoryPanel> InventoryPanel;
+    double ArrivalRequestTime = 0.;
+    bool bArrivalMoveRequested = false;
+    FVector ArrivalInputOrigin = FVector::ZeroVector;
     TWeakObjectPtr<AAelorOpeningLandmark> Isha;
     TWeakObjectPtr<AAelorOpeningLandmark> Chest;
     TWeakObjectPtr<AAelorOpeningLandmark> Focus;
     FOpeningState ArrivalProgress;
-    TWeakObjectPtr<AAelorMeadowBeacon> Beacon;
-    TWeakObjectPtr<AAelorMeadowGuard> Guard;
+    struct FMeadowEncounter
+    {
+        TWeakObjectPtr<AActor> GuardSite;
+        TWeakObjectPtr<AAelorMeadowGuard> Enemy;
+        TWeakObjectPtr<AAelorMeadowBeacon> Lamp;
+        TWeakObjectPtr<AAelorOpeningLandmark> Reward;
+        double IntroEnds = 0.;
+    };
+    TArray<FMeadowEncounter> MeadowEncounters;
+    TSet<FName> MeadowDefeated;
+    TSet<FName> MeadowLit;
+    TSet<FName> MeadowClaimed;
+    TWeakObjectPtr<AAelorOpeningLandmark> MeadowPillar;
+    FOpeningState MeadowEntryProgress;
+    bool bMeadowEntrySeeded = true;
+    bool bMeadowRiversideTravel = false;
+    bool bMeadowPillarUnlocked = false;
     TWeakObjectPtr<ULevel> MeadowLevel;
     TWeakObjectPtr<APlayerStart> MeadowArrival;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideLookout;
     bool bLookoutInspected = false;
     FName ActiveChapter;
     FName ArrivalChapter;
-    bool bMeadowGuardDefeated = false;
-    bool bMeadowBeaconLit = false;
+#if WITH_EDITOR
+    bool bMeadowDraughtSeeded = false;
+#endif
     bool bMeadowCheckpointWritten = false;
+    bool bMeadowRunHasCheckpoint = false;
     EMode Mode = EMode::Title;
     EMode ModeBeforeArrival = EMode::Title;
     FText Feedback;
