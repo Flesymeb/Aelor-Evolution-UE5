@@ -33,7 +33,10 @@ Cycle 11 starts by restoring the UE 5.8 Editor link, then targets three playable
 
 ### Developer
 
-No summary has been published.
+Cycle 11 restored the Win64 Editor link and built the three-beacon Meadow route. PIE confirmed Meadow movement, legacy save recovery, live health bars, a legal Captain hit, and warm Village New Game and copied Continue. Seeded pillar interaction reached Riverside registration. Playable Riverside arrival and full unseeded progression remain unverified.
+
+
+[Full record](.hoh/receipts/loop-0011/developer-5e880b1e4291.json)
 
 ### Tester
 
