@@ -270,7 +270,7 @@ void AAelorMeadowGuardBrain::UpdateBlackboard()
         BB->SetValueAsObject(TargetKey, Target);
         BB->SetValueAsVector(LastKey, Target->GetActorLocation());
         SearchUntil = Now + 4.3;
-        if (!bPreviouslyVisible) PC->AlertSlopeCamp(*G, Target->GetActorLocation());
+        if (!bPreviouslyVisible) PC->AlertMeadowCamp(*G, Target->GetActorLocation());
     }
     else
     {
@@ -646,7 +646,9 @@ FText AAelorMeadowGuard::EncounterLabel() const
     {
         case EMeadowTacticalRole::Hound: return NSLOCTEXT("AelorGuard", "RiftHound", "Rift Hound · Lv 9");
         case EMeadowTacticalRole::Shield: return NSLOCTEXT("AelorGuard", "ShieldInfantry", "Elite Shield Guard");
-        case EMeadowTacticalRole::Archer: return NSLOCTEXT("AelorGuard", "SlopeArcher", "Slope Archer · Lv 9");
+        case EMeadowTacticalRole::Archer: return MeadowId == TEXT("Meadow_RuinsArcher")
+            ? NSLOCTEXT("AelorGuard", "RuinsArcher", "Forest Ambusher")
+            : NSLOCTEXT("AelorGuard", "SlopeArcher", "Slope Archer · Lv 9");
         default: return NSLOCTEXT("AelorGuard", "SlopeSentry", "Slope Sentry · Lv 10");
     }
 }
@@ -720,7 +722,9 @@ void AAelorMeadowGuard::EndPlay(const EEndPlayReason::Type Reason)
 bool AAelorMeadowGuard::TryWindup(APawn& Target)
 {
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now < AttackAfter || IsRecovering() || !ClearSight(*this, Target)) return false;
+    const auto* Opening = LocalController(*this);
+    if (Now < AttackAfter || IsRecovering() || !ClearSight(*this, Target) ||
+        (Opening && !Opening->CanBeginMeadowGuardAttack(*this))) return false;
     const double Distance = FVector::Dist2D(Target.GetActorLocation(), GetActorLocation());
     bCommittedWindup = (Role == EMeadowTacticalRole::Hound && Attack) ||
         (Role == EMeadowTacticalRole::Shield && ChargeWindup && Jog && Distance > AttackReach() - 8.f);
@@ -888,7 +892,7 @@ bool AAelorMeadowGuard::ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Dam
 {
     auto* PC = Cast<AAelorOpeningController>(Attacker.GetController());
     if (!PC || !PC->IsRouteGuardActive(*this) || IsDefeated() || bRetired || Damage <= 0) return false;
-    PC->AlertSlopeCamp(*this, Attacker.GetActorLocation());
+    PC->AlertMeadowCamp(*this, Attacker.GetActorLocation());
     Health = FMath::Max(0, Health - Damage);
     ShowHealthUntil = GetWorld()->GetTimeSeconds() + 4.;
     UE_LOG(LogTemp, Display, TEXT("Aelor: %s contact health=%d"),

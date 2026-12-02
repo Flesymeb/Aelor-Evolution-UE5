@@ -21,6 +21,7 @@ public:
     virtual FText EncounterName() const { return NSLOCTEXT("AelorMeadow", "Captain", "Stone Bridge Captain"); }
     bool IsReady() const;
     void PlayEncounterReveal();
+    void UpdateEncounterReveal(float Elapsed);
     void ArmAfterIntro();
     static constexpr int32 MaxHealth = 238;
 

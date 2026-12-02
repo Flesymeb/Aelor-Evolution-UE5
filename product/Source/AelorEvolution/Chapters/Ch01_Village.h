@@ -12,6 +12,8 @@
 class UBoxComponent;
 class UCameraComponent;
 class AAelorMeadowWyvern;
+class AAelorStoneBridgeCaptain;
+class UNiagaraComponent;
 class UCapsuleComponent;
 class UInputAction;
 struct FInputActionValue;
@@ -139,6 +141,7 @@ private:
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
     void Interact();
+    void RevealWithLamp();
     void Strike();
     void PressPrimary();
     void ReleasePrimary();
@@ -170,6 +173,7 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> MoveAction;
     UPROPERTY() TObjectPtr<UInputAction> LookAction;
     UPROPERTY() TObjectPtr<UInputAction> InteractAction;
+    UPROPERTY() TObjectPtr<UInputAction> LampRevealAction;
     UPROPERTY() TObjectPtr<UInputAction> PauseAction;
     UPROPERTY() TObjectPtr<UInputAction> InventoryAction;
     UPROPERTY() TObjectPtr<UInputAction> JumpAction;
@@ -267,7 +271,8 @@ public:
     void ReleaseMeadowAttack(AAelorMeadowGuard& Guard);
     bool HoldsMeadowAttack(const AAelorMeadowGuard& Guard) const;
     bool MeadowAttackBudgetAvailable() const;
-    void AlertSlopeCamp(const AAelorMeadowGuard& Source, const FVector& KnownPosition);
+    bool CanBeginMeadowGuardAttack(const AAelorMeadowGuard& Guard) const;
+    void AlertMeadowCamp(const AAelorMeadowGuard& Source, const FVector& KnownPosition);
     bool ReserveOutpostAttack(AAelorMeadowGuard& GuardActor);
     bool HasOutpostFocus() const;
     FName GetActiveChapter() const { return ActiveChapter; }
@@ -309,6 +314,7 @@ private:
     void PresentRiversideArrival(bool bDirect);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond);
+    friend class AAelorOpeningPawn;
     void UseMeadowTarget(AAelorOpeningLandmark& Target);
     AActor* MeadowObjective() const;
     FText MeadowObjectiveName() const;
@@ -318,7 +324,14 @@ private:
     int32 MeadowRouteIndex() const;
     bool MeadowObjectiveIsCombat() const;
     void TickMeadow();
-    bool SkipMeadowIntro();
+    bool StartMeadowBossReveal(AAelorStoneBridgeCaptain& Boss);
+    bool StartFinalRekindle();
+    void ShowFinalLightStage(int32 Stage);
+    void TickRuinsApproach();
+    void ResetRuinsEncounter();
+    AActor* RuinsApproach() const;
+    bool NeedsRuinsAmbush() const;
+    void TryRevealRuins();
     bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
     bool BeginMeadowCinematic(ULevel& Level, float FieldOfView);
@@ -331,6 +344,13 @@ private:
     FVector MeadowCameraEndAim = FVector::ZeroVector;
     float MeadowShotElapsed = 0.f;
     TWeakObjectPtr<AAelorMeadowWyvern> MeadowRevealSubject;
+    TWeakObjectPtr<AAelorStoneBridgeCaptain> MeadowBossRevealSubject;
+    TWeakObjectPtr<UNiagaraComponent> MeadowRevealDebris;
+    TSet<FName> MeadowBossRevealsSeen;
+    bool bFinalLampShot = false;
+    bool bFinalRekindlePending = false;
+    int32 FinalLightStage = 0;
+    TArray<FTransform> CascadeViews;
     bool bSlopeLampShot = false;
     bool bMeadowCinematic = false;
     bool bSlopeRekindlePending = false;
@@ -396,9 +416,15 @@ private:
     double NextBridgeAttempt = 0.;
     bool bBridgeRevealSeen = false;
     bool bBridgeVictoryPending = false;
+    TSharedPtr<FStreamableHandle> RuinsDebrisAssets;
+    double RuinsAmbushStarts = 0.;
+    double RuinsAttackAfter = 0.;
+    double NextRuinsSpawnAttempt = 0.;
+    bool bRuinsSquadActive = false;
+    bool bRuinsClueSeen = false;
     int32 SlopeRemaining() const;
     bool IsMeadowEncounterCleared(int32 Index) const;
-    bool SpawnSlopeSquad(const AActor& Site, const TSet<FName>& Defeated,
+    bool SpawnMeadowSquad(const AActor& Site, bool bRuins, const TSet<FName>& Defeated,
         TArray<TWeakObjectPtr<AAelorMeadowGuard>>& Squad);
     AAelorMeadowGuard* SpawnMeadowEnemy(const AActor& Site, int32 Index);
     UChapterDirectorSubsystem* Director() const;
@@ -421,7 +447,6 @@ private:
         TArray<TWeakObjectPtr<AAelorMeadowGuard>> Squad;
         TWeakObjectPtr<AAelorMeadowBeacon> Lamp;
         TWeakObjectPtr<AAelorOpeningLandmark> Reward;
-        double IntroEnds = 0.;
     };
     TArray<FMeadowEncounter> MeadowEncounters;
     TSet<FName> MeadowDefeated;

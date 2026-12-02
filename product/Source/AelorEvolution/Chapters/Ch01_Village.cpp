@@ -133,6 +133,8 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     Key(LookAction, EKeys::MouseY, true, true);
     Mapping->MapKey(JumpAction, EKeys::SpaceBar);
     Mapping->MapKey(InteractAction, EKeys::E);
+    LampRevealAction = CreateDefaultSubobject<UInputAction>(TEXT("RevealWithOldLamp"));
+    Mapping->MapKey(LampRevealAction, EKeys::F);
     Mapping->MapKey(PauseAction, EKeys::Escape);
     Mapping->MapKey(PauseAction, EKeys::P);
     StrikeAction = CreateDefaultSubobject<UInputAction>(TEXT("Strike"));
@@ -226,6 +228,7 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
         Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::JumpReleased);
         Input->BindAction(JumpAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::JumpReleased);
         Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Interact);
+        Input->BindAction(LampRevealAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::RevealWithLamp);
         Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::Pause);
         Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::ToggleInventory);
         Input->BindAction(StrikeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::PressPrimary);
@@ -260,6 +263,12 @@ void AAelorOpeningPawn::Look(const FInputActionValue& Value)
 void AAelorOpeningPawn::Interact()
 {
     if (!bStriking && !bDrinking && !bBowAiming) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
+}
+
+void AAelorOpeningPawn::RevealWithLamp()
+{
+    if (!IsBusyForInventory() && !bBowAiming)
+        if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->TryRevealRuins();
 }
 
 void AAelorOpeningPawn::Pause()
@@ -855,7 +864,6 @@ void AAelorOpeningController::UseFocusedTarget()
     }
     auto* Target = Focus.Get();
     if (!IsPlaying()) return;
-    if (IsMeadow() && SkipMeadowIntro()) return;
     if (!Target || !CanUse(*Target)) return;
     if (IsRiverside()) { if (Target == RiversideLookout.Get()) InspectRiversideLookout(); return; }
     if (IsMeadow()) { UseMeadowTarget(*Target); return; }

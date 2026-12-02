@@ -83,16 +83,36 @@ void AAelorStoneBridgeCaptain::PlayEncounterReveal()
 {
     if (IsReady()) return;
     PlayingClip = nullptr;
-    PlayClip(Attack, false);
+    if (IsGuardian())
+    {
+        PlayClip(Attack, false);
+        GetMesh()->SetPlayRate(.72f);
+        UpdateEncounterReveal(0.f);
+    }
+    else if (Attack)
+    {
+        PlayClip(Attack, false);
+        GetMesh()->SetPosition(CaptainGuardPoseSeconds, false);
+        GetMesh()->SetPlayRate(0.f);
+    }
     AttackTell->SetLightColor(IsGuardian() ? FLinearColor(.66f, .25f, 1.f) : FLinearColor(1.f, .56f, .12f));
     SetTelegraph(true);
     if (TellSfx) UGameplayStatics::PlaySoundAtLocation(this, TellSfx, GetActorLocation(), .8f);
 }
 
+void AAelorStoneBridgeCaptain::UpdateEncounterReveal(float Elapsed)
+{
+    if (IsGuardian() && !IsReady())
+        GetMesh()->SetRelativeLocation(FVector(0, 0, FMath::Lerp(-205.f, -110.f,
+            FMath::SmoothStep(.12f, 1.35f, Elapsed))));
+}
+
 void AAelorStoneBridgeCaptain::ArmAfterIntro()
 {
     if (IsReady()) return;
+    UpdateEncounterReveal(2.f);
     Recover(GetWorld()->GetTimeSeconds(), 1.25, TEXT("revealed"));
+    PlayClip(Idle, true);
 }
 
 bool AAelorStoneBridgeCaptain::IsRecovering() const

@@ -17,6 +17,7 @@ class UEnvQuery;
 struct FEnvQueryResult;
 class UAnimSequence;
 class UPointLightComponent;
+class UNiagaraComponent;
 class UTargetPoint;
 class UWidgetComponent;
 
@@ -40,10 +41,16 @@ public:
     void SetLit(bool bLit, bool bPresent);
     void ConfigurePillar();
     void ConfigureReward();
+    void FlashRouteLight();
+    void PrimePillar();
 private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GlowingCore;
     UPROPERTY() TObjectPtr<UPointLightComponent> BeaconLight;
     UPROPERTY() TObjectPtr<USoundBase> RekindleSound;
+    UPROPERTY() TObjectPtr<UNiagaraComponent> PillarEffect;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PillarShafts;
+    TSharedPtr<FStreamableHandle> PillarAssets;
+    FTimerHandle RouteLightTimer;
 };
 
 UENUM()
