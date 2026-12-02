@@ -18,6 +18,7 @@
 #include "InputMappingContext.h"
 #include "Perception/AISense_Hearing.h"
 #include "ProfilingDebugging/CsvProfiler.h"
+#include "TimerManager.h"
 
 #define LOCTEXT_NAMESPACE "AelorBow"
 #define BOW_PATH "/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/"
@@ -62,6 +63,18 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
     const FVector& InitialVelocity, int32 InDamage)
 {
     SourcePawn = &Shooter;
+    InitializeFlight(Mesh, InitialVelocity, InDamage);
+}
+
+void AAelorFieldArrow::LaunchEnemy(AAelorMeadowGuard& Shooter, UStaticMesh& Mesh,
+    const FVector& InitialVelocity, int32 InDamage)
+{
+    EnemySource = &Shooter;
+    InitializeFlight(Mesh, InitialVelocity, InDamage);
+}
+
+void AAelorFieldArrow::InitializeFlight(UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage)
+{
     ArrowMesh->SetStaticMesh(&Mesh);
     FlightVelocity = InitialVelocity;
     Damage = InDamage;
@@ -72,11 +85,12 @@ void AAelorFieldArrow::Tick(float Delta)
 {
     Super::Tick(Delta);
     if (bFinished) return;
-    auto* Hero = SourcePawn.Get();
-    if (!Hero || !Hero->GetController()) { Destroy(); return; }
+    const APawn* Shooter = SourcePawn.Get();
+    if (!Shooter) Shooter = EnemySource.Get();
+    if (!Shooter || !Shooter->GetController()) { Destroy(); return; }
     float Interval = FMath::Min(Delta, RemainingFlight);
     RemainingFlight -= Interval;
-    FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorArrowFlight), false, Hero);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorArrowFlight), false, Shooter);
     Query.AddIgnoredActor(this);
     const FCollisionShape Shape = FCollisionShape::MakeSphere(SweepRadius);
     // Sweep every arc segment. A long frame must not teleport through cover.
@@ -87,7 +101,16 @@ void AAelorFieldArrow::Tick(float Delta)
         const FVector Acceleration(0, 0, -Gravity);
         const FVector End = Start + FlightVelocity * Step + Acceleration * (.5f * Step * Step);
         FHitResult Contact;
-        if (GetWorld()->SweepSingleByChannel(Contact, Start, End, FQuat::Identity, ECC_Visibility, Shape, Query))
+        bool bContact = GetWorld()->SweepSingleByChannel(Contact, Start, End, FQuat::Identity, ECC_Visibility, Shape, Query);
+        FHitResult PawnContact;
+        // The player capsule uses the Pawn object channel but may ignore Visibility.
+        if (EnemySource.IsValid() && GetWorld()->SweepSingleByObjectType(PawnContact, Start, End, FQuat::Identity,
+            FCollisionObjectQueryParams(ECC_Pawn), Shape, Query) && (!bContact || PawnContact.Time < Contact.Time))
+        {
+            Contact = PawnContact;
+            bContact = true;
+        }
+        if (bContact)
         {
             Impact(Contact);
             return;
@@ -113,6 +136,16 @@ void AAelorFieldArrow::Impact(const FHitResult& Contact)
         Hero->PlayContact(Contact.bStartPenetrating ? GetActorLocation() : FVector(Contact.ImpactPoint), !bDamaged);
         UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow impact actor=%s damage=%d blocked=%d"),
             *GetNameSafe(Contact.GetActor()), bDamaged ? Damage : 0, !bDamaged);
+    }
+    else if (auto* Guard = EnemySource.Get())
+    {
+        auto* Victim = Cast<AAelorOpeningPawn>(Contact.GetActor());
+        auto* PC = Victim ? Cast<AAelorOpeningController>(Victim->GetController()) : nullptr;
+        if (PC && PC->IsRouteGuardActive(*Guard) && PC->TakeRouteGuardHit(*Guard, Damage))
+        {
+            if (PC->GetOpeningState().CurrentHealth > 0) Victim->ReactToMeadowHit(Guard->GetActorLocation());
+            Victim->PlayContact(Contact.ImpactPoint, false);
+        }
     }
     Settle();
 }
@@ -374,7 +407,7 @@ void AAelorOpeningPawn::PlayBowPose(UAnimSequence* Clip, bool bLoop, float Rate)
 
 void AAelorOpeningPawn::RestoreTravelPose()
 {
-    if (!CurrentBowPose) return;
+    if (!CurrentBowPose || GetWorldTimerManager().IsTimerActive(MeadowHurtTimer)) return;
     CurrentBowPose = nullptr;
     if (auto* Anim = Loaded<UClass>(AelorArrivalAssets::TravelAnim)) GetMesh()->SetAnimInstanceClass(Anim);
 }
@@ -395,7 +428,7 @@ void AAelorOpeningPawn::TickBow(float Delta)
         PC->OnStateChanged.Broadcast();
     }
     if (bBowAiming && !CanAimBow()) CancelBow();
-    if (!bBowAiming && bBowActive && PC && PC->IsPlaying() && !bStriking && !bDrinking &&
+    if (!GetWorldTimerManager().IsTimerActive(MeadowHurtTimer) && !bBowAiming && bBowActive && PC && PC->IsPlaying() && !bStriking && !bDrinking &&
         GetCharacterMovement()->IsMovingOnGround() && GetVelocity().SizeSquared2D() < 18.f * 18.f)
         PlayBowPose(Loaded<UAnimSequence>(Idle), true);
     else if (!bBowAiming && !bStriking && !bDrinking) RestoreTravelPose();

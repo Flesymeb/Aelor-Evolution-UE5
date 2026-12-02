@@ -57,7 +57,7 @@ private:
     FTimerHandle MeadowPrefetchTimer;
     TWeakObjectPtr<ULevelStreamingDynamic> PrefetchedStream;
     FName PrefetchedId;
-    TSharedPtr<FStreamableHandle> PrefetchedHeroAssets;
+    TSharedPtr<FStreamableHandle> PrefetchedArrivalAssets;
     TArray<FSoftObjectPath> RequiredArrivalPaths;
     TSharedPtr<FStreamableHandle> PendingArrivalAssets;
     TSharedPtr<FStreamableHandle> ActiveArrivalAssets;

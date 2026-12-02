@@ -12,6 +12,7 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual bool IsRecovering() const override;
+    virtual void LoseAttackTarget() override;
     virtual bool TryWindup(APawn& Target) override;
     virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage) override;
     virtual bool BlocksStrikeFrom(const FVector& Origin) const override;
@@ -24,6 +25,7 @@ public:
     static constexpr int32 MaxHealth = 238;
 
 private:
+    void UpdateLocomotionPose(float Speed) override;
     enum class EPhase : uint8 { Intro, Guard, Sweep, ReadyCharge, Charge, Recovery };
     void Recover(double Now, double Seconds, const TCHAR* Outcome);
     void StepCharge(float Delta, double Now);

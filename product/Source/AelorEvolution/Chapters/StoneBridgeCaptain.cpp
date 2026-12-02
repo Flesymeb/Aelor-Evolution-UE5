@@ -17,6 +17,7 @@ namespace
 {
 constexpr float ChargeSpeed = 640.f;
 constexpr float ChargeLimit = 510.f;
+constexpr float CaptainGuardPoseSeconds = .22666667f;
 
 bool ClearContact(const AActor& Attacker, const AActor& Target)
 {
@@ -63,6 +64,10 @@ void AAelorStoneBridgeCaptain::BeginPlay()
     else
     {
         if (auto* Sweep = FindLoaded<UAnimSequence>(CaptainSweep)) Attack = Sweep;
+        // Component-space left hand from the selected Grux guard frame in PIE.
+        EquipMeasuredShield(FQuat(-.625367, -.540489, .364921, .428510), 1.f);
+        // The Grux rig skins its offhand mace separately from the palm holding the shield.
+        if (HeldShield) GetMesh()->HideBoneByName(TEXT("weapon_l"), PBO_None);
         if (auto* Reaction = FindLoaded<UAnimSequence>(CaptainFlinch)) Flinch = Reaction;
     }
     PlayingClip = nullptr;
@@ -95,10 +100,25 @@ bool AAelorStoneBridgeCaptain::IsRecovering() const
     return Phase != EPhase::Guard || Super::IsRecovering();
 }
 
+void AAelorStoneBridgeCaptain::UpdateLocomotionPose(float Speed)
+{
+    if (!IsGuardian() && HeldShield && Attack && Phase == EPhase::Guard && Speed < 22.f)
+    {
+        if (PlayingClip != Attack)
+        {
+            PlayClip(Attack, false);
+            GetMesh()->SetPosition(CaptainGuardPoseSeconds, false);
+            GetMesh()->SetPlayRate(0.f);
+        }
+        return;
+    }
+    Super::UpdateLocomotionPose(Speed);
+}
+
 bool AAelorStoneBridgeCaptain::BlocksStrikeFrom(const FVector& Origin) const
 {
     const FVector Toward = Origin - GetActorLocation();
-    return !IsGuardian() && Phase == EPhase::Guard && !Super::IsRecovering() &&
+    return !IsGuardian() && HeldShield && Phase == EPhase::Guard && !Super::IsRecovering() &&
         FVector::DotProduct(GetActorForwardVector(), Toward.GetSafeNormal2D()) >= .64;
 }
 
@@ -125,6 +145,8 @@ bool AAelorStoneBridgeCaptain::TryWindup(APawn& Target)
     const FVector Offset = Target.GetActorLocation() - GetActorLocation();
     if (IsRecovering() || Now < AttackAfter || FMath::Abs(Offset.Z) > 115 || Offset.SizeSquared2D() > FMath::Square(620.))
         return false;
+    auto* PC = Cast<AAelorOpeningController>(Target.GetController());
+    if (!PC || !PC->ReserveMeadowAttack(*this)) return false;
     ChargeFacing = Offset.GetSafeNormal2D();
     SetActorRotation(ChargeFacing.Rotation());
     GetCharacterMovement()->StopMovementImmediately();
@@ -178,14 +200,23 @@ void AAelorStoneBridgeCaptain::Tick(float DeltaSeconds)
     }
 }
 
+void AAelorStoneBridgeCaptain::LoseAttackTarget()
+{
+    Super::LoseAttackTarget();
+    if (Phase == EPhase::Sweep || Phase == EPhase::ReadyCharge || Phase == EPhase::Charge)
+        Recover(GetWorld()->GetTimeSeconds(), .8, TEXT("target lost"));
+}
+
 void AAelorStoneBridgeCaptain::Recover(double Now, double Seconds, const TCHAR* Outcome)
 {
+    ReleaseAttackToken();
     Phase = EPhase::Recovery;
     PhaseEnd = Now + Seconds;
-    AttackAfter = PhaseEnd + .18;
+    AttackAfter = PhaseEnd + (IsGuardian() ? .18 : .62);
     AttackVictim.Reset();
     SetTelegraph(false);
     SetShockWarning(false);
+    PlayingClip = nullptr;
     GetCharacterMovement()->StopMovementImmediately();
     UE_LOG(LogTemp, Display, TEXT("Aelor: %s recovery=%s"), *EncounterName().ToString(), Outcome);
 }
@@ -236,7 +267,7 @@ bool AAelorStoneBridgeCaptain::HitPlayer(APawn& Target, int32 Damage)
     auto* Hero = Cast<AAelorOpeningPawn>(&Target);
     auto* PC = Hero ? Cast<AAelorOpeningController>(Hero->GetController()) : nullptr;
     if (!PC || !PC->IsRouteGuardActive(*this) || !PC->TakeRouteGuardHit(*this, Damage)) return false;
-    Hero->ReactToMeadowHit(GetActorLocation());
+    if (PC->GetOpeningState().CurrentHealth > 0) Hero->ReactToMeadowHit(GetActorLocation());
     Hero->PlayContact(Target.GetActorLocation(), false);
     return true;
 }

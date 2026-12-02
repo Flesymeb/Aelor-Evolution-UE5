@@ -132,10 +132,19 @@ void AAelorOpeningPawn::ReactToMeadowHit(const FVector& Origin)
     {
         GetMesh()->PlayAnimation(Hurt, false);
         GetMesh()->SetPlayRate(Hurt->GetPlayLength() / .31f);
-        GetWorldTimerManager().SetTimer(MeadowHurtTimer, this, &AAelorOpeningPawn::RestoreTravelPose, .31f, false);
+        GetWorldTimerManager().SetTimer(MeadowHurtTimer, this, &AAelorOpeningPawn::FinishMeadowHurt, .31f, false);
     }
     GameplayInputResumedAt = FMath::Max(GameplayInputResumedAt, FPlatformTime::Seconds() + .31);
     GetCharacterMovement()->AddImpulse((GetActorLocation() - Origin).GetSafeNormal2D() * 155.f, true);
+}
+
+void AAelorOpeningPawn::FinishMeadowHurt()
+{
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (!PC || PC->GetOpeningState().CurrentHealth <= 0 || bStriking || bDrinking || bBowAiming) return;
+    CurrentBowPose = nullptr;
+    if (auto* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim))
+        GetMesh()->SetAnimInstanceClass(Anim);
 }
 
 void AAelorOpeningPawn::FinishStrike()

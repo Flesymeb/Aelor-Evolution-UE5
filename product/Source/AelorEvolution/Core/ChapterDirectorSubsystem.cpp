@@ -133,7 +133,7 @@ void UChapterDirectorSubsystem::ClearPrefetch()
     if (auto* Stream = PrefetchedStream.Get()) Stream->SetIsRequestingUnloadAndRemoval(true);
     PrefetchedStream.Reset();
     PrefetchedId = NAME_None;
-    PrefetchedHeroAssets.Reset();
+    PrefetchedArrivalAssets.Reset();
 }
 
 void UChapterDirectorSubsystem::PrefetchVillage(UWorld* World)
@@ -146,7 +146,7 @@ void UChapterDirectorSubsystem::PrefetchVillage(UWorld* World)
     PrefetchedId = VillageId;
     TArray<FSoftObjectPath> HeroPaths;
     for (const TCHAR* Path : AelorArrivalAssets::Hero) HeroPaths.Emplace(Path);
-    PrefetchedHeroAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(HeroPaths));
+    PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(HeroPaths));
     UE_LOG(LogTemp, Display, TEXT("Aelor: frontend Village prefetch queued (hidden)"));
     CSV_EVENT_GLOBAL(TEXT("AelorVillagePrefetchQueued"));
 }
@@ -167,7 +167,11 @@ void UChapterDirectorSubsystem::PrefetchMeadow()
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = MeadowId;
     PrefetchedStream->SetPriority(-5);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: next-chapter Meadow prefetch queued (hidden)"));
+    // Prime the largest first-encounter rig while the player still controls Village.
+    TArray<FSoftObjectPath> ScoutMeshPath = { FSoftObjectPath(AelorArrivalAssets::SparrowMesh) };
+    PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        MoveTemp(ScoutMeshPath), FStreamableDelegate(), -5);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: next-chapter Meadow map and archer rig prefetch queued (hidden)"));
     CSV_EVENT_GLOBAL(TEXT("AelorMeadowPrefetchQueued"));
 }
 
@@ -382,7 +386,7 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     }
     RequiredArrivalPaths.Reset();
     PendingArrivalAssets.Reset();
-    PrefetchedHeroAssets.Reset();
+    PrefetchedArrivalAssets.Reset();
     PendingStream.Reset();
     PendingId = NAME_None;
     if (auto* Controller = Cast<AAelorOpeningController>(World->GetFirstPlayerController()))

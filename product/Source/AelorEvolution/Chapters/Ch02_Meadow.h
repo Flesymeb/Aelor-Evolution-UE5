@@ -12,6 +12,7 @@ class UAIPerceptionComponent;
 class UAISenseConfig_Sight;
 class UAISenseConfig_Hearing;
 class UBehaviorTree;
+struct FEnvQueryResult;
 class UAnimSequence;
 class UPointLightComponent;
 class UTargetPoint;
@@ -44,6 +45,9 @@ private:
 };
 
 UENUM()
+enum class EMeadowTacticalRole : uint8 { Sentry, Hound, Shield, Archer };
+
+UENUM()
 enum class EMeadowGuardBranch : uint8 { Recover, Engage, Search, Patrol };
 
 UCLASS()
@@ -68,9 +72,12 @@ public:
     virtual void OnUnPossess() override;
     bool RunBranch(EMeadowGuardBranch Action);
     void StopGuard();
+    void ReceiveCampAlert(const FVector& KnownPosition);
 private:
     UFUNCTION() void OnSensed(AActor* Actor, FAIStimulus Stimulus);
     void UpdateBlackboard();
+    void RequestCombatPosition();
+    void OnCombatPosition(TSharedPtr<FEnvQueryResult> Result);
     void MoveOnNav(const FVector& Destination, float Radius, float Speed);
     UPROPERTY() TObjectPtr<UAIPerceptionComponent> Senses;
     UPROPERTY() TObjectPtr<UAISenseConfig_Sight> Sight;
@@ -81,6 +88,9 @@ private:
     FVector LastMove = FVector::ZeroVector;
     double SearchUntil = 0.;
     double HeardUntil = 0.;
+    double CampAlertUntil = 0.;
+    double NextPositionQuery = 0.;
+    bool bCombatPositionPending = false;
     TOptional<EMeadowGuardBranch> LastBranch;
     void NoteBranch(EMeadowGuardBranch Branch);
     bool bPatrolFar = false;
@@ -94,13 +104,19 @@ public:
     AAelorMeadowGuard();
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage);
     virtual bool TryWindup(APawn& Target);
     void Retire();
     virtual bool IsRecovering() const;
-    virtual bool BlocksStrikeFrom(const FVector&) const { return false; }
+    virtual bool BlocksStrikeFrom(const FVector& Origin) const;
+    virtual void LoseAttackTarget();
     virtual bool IsBridgeCaptain() const { return false; }
     float HealthFraction() const { return float(Health) / StartingHealth; }
+    FText EncounterLabel() const;
+    FName MeadowId = NAME_None;
+    EMeadowTacticalRole Role = EMeadowTacticalRole::Sentry;
+    float AttackReach() const;
     int32 CurrentHealth() const { return Health; }
     bool IsDefeated() const { return Health <= 0; }
     double CooldownUntil() const { return AttackAfter; }
@@ -112,7 +128,11 @@ protected:
     bool ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
     void SetStartingHealth(int32 Amount) { Health = StartingHealth = Amount; }
     void UpdateHealthWidget();
+    void EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale);
+    virtual void UpdateLocomotionPose(float Speed);
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldShield;
     void HitWindow();
+    void ReleaseAttackToken();
     void SetTelegraph(bool bVisible);
     void PlayClip(UAnimSequence* Clip, bool bLoop);
     bool bRetired = false;
@@ -124,6 +144,7 @@ protected:
     UPROPERTY() TObjectPtr<UPointLightComponent> AttackTell;
     UPROPERTY() TObjectPtr<UAnimSequence> Idle;
     UPROPERTY() TObjectPtr<UAnimSequence> Jog;
+    UPROPERTY() TObjectPtr<UAnimSequence> Walk;
     UPROPERTY() TObjectPtr<UAnimSequence> Attack;
     UPROPERTY() TObjectPtr<UAnimSequence> Flinch;
     UPROPERTY() TObjectPtr<UAnimSequence> Death;

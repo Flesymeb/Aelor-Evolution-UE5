@@ -89,10 +89,12 @@ class UAelorRouteHealthWidget : public UUserWidget
 {
     GENERATED_BODY()
 public:
-    void SetHealthFraction(float Fraction);
+    void SetStatus(const FText& EnemyName, float Fraction);
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
 private:
     UPROPERTY() TObjectPtr<UProgressBar> Fill;
+    UPROPERTY() TObjectPtr<UTextBlock> Name;
+    FText DisplayName;
     float DisplayFraction = 1.f;
 };

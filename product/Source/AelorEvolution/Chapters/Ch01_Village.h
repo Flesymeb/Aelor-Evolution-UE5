@@ -141,6 +141,7 @@ private:
     void TickBow(float Delta);
     void PlayBowPose(UAnimSequence* Clip, bool bLoop, float PlayRate = 1.f);
     void RestoreTravelPose();
+    void FinishMeadowHurt();
     void FinishBowRelease();
     bool CanAimBow() const;
     void UseDraught();
@@ -253,6 +254,11 @@ public:
     bool IsRouteGuardActive(const AAelorMeadowGuard& Candidate) const;
     void OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor);
     bool TakeRouteGuardHit(const AAelorMeadowGuard& GuardActor, int32 Amount);
+    bool ReserveMeadowAttack(AAelorMeadowGuard& Guard);
+    void ReleaseMeadowAttack(AAelorMeadowGuard& Guard);
+    bool HoldsMeadowAttack(const AAelorMeadowGuard& Guard) const;
+    bool MeadowAttackBudgetAvailable() const;
+    void AlertSlopeCamp(const AAelorMeadowGuard& Source, const FVector& KnownPosition);
     bool ReserveOutpostAttack(AAelorMeadowGuard& GuardActor);
     bool HasOutpostFocus() const;
     FName GetActiveChapter() const { return ActiveChapter; }
@@ -355,6 +361,10 @@ private:
         const TSet<FName>& Defeated, const TSet<FName>& Lit, const TSet<FName>& Claimed);
     void UpdateMeadowPillar();
     void SpawnMeadowReward(int32 Index);
+    int32 SlopeRemaining() const;
+    bool IsMeadowEncounterCleared(int32 Index) const;
+    bool SpawnSlopeSquad(const AActor& Site, const TSet<FName>& Defeated,
+        TArray<TWeakObjectPtr<AAelorMeadowGuard>>& Squad);
     AAelorMeadowGuard* SpawnMeadowEnemy(const AActor& Site, int32 Index);
     UChapterDirectorSubsystem* Director() const;
 
@@ -373,12 +383,15 @@ private:
     {
         TWeakObjectPtr<AActor> GuardSite;
         TWeakObjectPtr<AAelorMeadowGuard> Enemy;
+        TArray<TWeakObjectPtr<AAelorMeadowGuard>> Squad;
         TWeakObjectPtr<AAelorMeadowBeacon> Lamp;
         TWeakObjectPtr<AAelorOpeningLandmark> Reward;
         double IntroEnds = 0.;
     };
     TArray<FMeadowEncounter> MeadowEncounters;
     TSet<FName> MeadowDefeated;
+    TSet<TWeakObjectPtr<AAelorMeadowGuard>> MeadowAttackOwners;
+    double MeadowPlayerRecoveryUntil = 0.;
     TSet<FName> MeadowLit;
     TSet<FName> MeadowClaimed;
     TWeakObjectPtr<AAelorOpeningLandmark> MeadowPillar;

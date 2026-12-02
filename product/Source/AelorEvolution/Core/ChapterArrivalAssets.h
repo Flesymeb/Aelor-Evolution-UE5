@@ -34,11 +34,30 @@ inline constexpr TCHAR DraughtPickup[] = TEXT("/Game/Items/Pickups/PotionPickups
 inline constexpr TCHAR CaptainSweep[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/PrimaryAttack_LA.PrimaryAttack_LA");
 inline constexpr TCHAR CaptainFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Grux_Skeleton_Absolute20261105.Hit_Grux_Skeleton_Absolute20261105");
 
+inline constexpr TCHAR MeadowShield[] = TEXT("/Game/Environment/Meshes/WarSpoils/SM_Cave_WarSpoils_Shield.SM_Cave_WarSpoils_Shield");
+inline constexpr TCHAR FlankQuery[] = TEXT("/Game/Variant_Combat/Blueprints/AI/EQS/EnvQuery_Flank.EnvQuery_Flank");
+inline constexpr TCHAR WolfMesh[] = TEXT("/Game/AnimalVarietyPack/Wolf/Meshes/SK_Wolf.SK_Wolf");
+inline constexpr TCHAR WolfIdle[] = TEXT("/Game/AnimalVarietyPack/Wolf/Animations/ANIM_Wolf_IdleAggressive.ANIM_Wolf_IdleAggressive");
+inline constexpr TCHAR WolfWalk[] = TEXT("/Game/AnimalVarietyPack/Wolf/Animations/ANIM_Wolf_Walk.ANIM_Wolf_Walk");
+inline constexpr TCHAR WolfRun[] = TEXT("/Game/AnimalVarietyPack/Wolf/Animations/ANIM_Wolf_Run.ANIM_Wolf_Run");
+inline constexpr TCHAR WolfBite[] = TEXT("/Game/AnimalVarietyPack/Wolf/Animations/ANIM_Wolf_JumpBite.ANIM_Wolf_JumpBite");
+inline constexpr TCHAR WolfHit[] = TEXT("/Game/AnimalVarietyPack/Wolf/Animations/ANIM_Wolf_GetHitFront.ANIM_Wolf_GetHitFront");
+inline constexpr TCHAR WolfDeath[] = TEXT("/Game/AnimalVarietyPack/Wolf/Animations/ANIM_Wolf_Death.ANIM_Wolf_Death");
+inline constexpr TCHAR SparrowMesh[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Meshes/Sparrow.Sparrow");
+inline constexpr TCHAR SparrowIdle[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/Travel_Mode_Idle_BowDown.Travel_Mode_Idle_BowDown");
+inline constexpr TCHAR SparrowJog[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/Jog_Fwd.Jog_Fwd");
+inline constexpr TCHAR SparrowFire[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/Primary_Fire_Med.Primary_Fire_Med");
+inline constexpr TCHAR SparrowHit[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/HitReact_Bwd.HitReact_Bwd");
+inline constexpr TCHAR SparrowDeath[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/Death_Bwd.Death_Bwd");
+inline constexpr TCHAR FieldArrow[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/StaticMeshes/Arrow_32_inch_Arrows_0.Arrow_32_inch_Arrows_0");
+
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim};
 
 inline constexpr const TCHAR* Meadow[] = {
     Greystone, TravelAnim, PatrolSword, BeaconLantern, BeaconCore, BeaconGlow, BeaconChime,
     GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardDeath, GuardTell,
+    MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
+    SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,
     BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisDeath, BorisFlinch, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
 };
 

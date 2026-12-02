@@ -263,9 +263,9 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         AddLine(*BossRow, *BossName, 0, HAlign_Center);
         auto* BossMeter = WidgetTree->ConstructWidget<UOverlay>();
         const FVector2D BossSize(524, 19);
+        BossMeter->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, BossSize));
         BossTrail = AddHealthFill(*WidgetTree, *BossMeter, BossSize, FLinearColor(1.f, .68f, .34f));
         BossHealth = AddHealthFill(*WidgetTree, *BossMeter, BossSize, FLinearColor::White);
-        BossMeter->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, BossSize));
         AddLine(*BossRow, *Fit(*WidgetTree, *BossMeter, BossSize.X, BossSize.Y), 3, HAlign_Center);
         BossRow->SetVisibility(ESlateVisibility::Collapsed);
         AddLine(*Direction, *BossRow, 7, HAlign_Center);
@@ -427,6 +427,11 @@ void UAelorOpeningHUD::RefreshBoss(float Delta)
         BossTrail->SetPercent(Fraction);
         BossTrailDelay = 0.f;
     }
+    else if (Fraction > BossHealth->GetPercent())
+    {
+        BossTrail->SetPercent(Fraction);
+        BossTrailDelay = 0.f;
+    }
     else if (Fraction < BossHealth->GetPercent())
         BossTrailDelay = .35f;
     BossHealth->SetPercent(Fraction);
@@ -441,16 +446,25 @@ TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()
     {
         auto* Meter = WidgetTree->ConstructWidget<UOverlay>();
         const FVector2D Size(116, 12);
-        Fill = AddHealthFill(*WidgetTree, *Meter, Size, FLinearColor::White);
         Meter->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, Size));
+        Fill = AddHealthFill(*WidgetTree, *Meter, Size, FLinearColor::White);
         Fill->SetPercent(DisplayFraction);
-        WidgetTree->RootWidget = Meter;
+        auto* Status = WidgetTree->ConstructWidget<UVerticalBox>();
+        Name = Text(*WidgetTree, DisplayName, 14.f, Gold, true);
+        AddLine(*Status, *Name, 0, HAlign_Center);
+        AddLine(*Status, *Fit(*WidgetTree, *Meter, Size.X, Size.Y), 2, HAlign_Center);
+        WidgetTree->RootWidget = Status;
     }
     return Super::RebuildWidget();
 }
 
-void UAelorRouteHealthWidget::SetHealthFraction(float Fraction)
+void UAelorRouteHealthWidget::SetStatus(const FText& EnemyName, float Fraction)
 {
+    if (!DisplayName.EqualTo(EnemyName))
+    {
+        DisplayName = EnemyName;
+        if (Name) Name->SetText(DisplayName);
+    }
     DisplayFraction = Fraction;
     if (Fill) Fill->SetPercent(Fraction);
 }
