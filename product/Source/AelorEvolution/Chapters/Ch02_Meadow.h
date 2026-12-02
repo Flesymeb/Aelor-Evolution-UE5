@@ -129,7 +129,7 @@ public:
     virtual void LoseAttackTarget();
     virtual bool IsBridgeCaptain() const { return false; }
     float HealthFraction() const { return float(Health) / StartingHealth; }
-    FText EncounterLabel() const;
+    virtual FText EncounterLabel() const;
     FName MeadowId = NAME_None;
     EMeadowTacticalRole Role = EMeadowTacticalRole::Sentry;
     float AttackReach() const;

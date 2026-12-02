@@ -1,8 +1,13 @@
 #include "Chapters/Ch02_Meadow.h"
 #include "Chapters/StoneBridgeCaptain.h"
+#include "Chapters/MeadowWyvern.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Core/ChapterArrivalAssets.h"
+#include "Animation/AnimSequence.h"
 #include "Camera/CameraActor.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UI/AelorOpeningUI.h"
@@ -50,6 +55,22 @@ constexpr float CampAlertRadius = 1500.f;
 constexpr int32 LampXP = 30;
 constexpr int32 BeaconTotal = UE_ARRAY_COUNT(Sites);
 const FName PillarId(TEXT("Meadow_RiversidePillar"));
+const FName WyvernId(TEXT("Meadow_StoneBridgeWyvern"));
+const FName WindGapTag(TEXT("Meadow_StoneBridgeWindGap"));
+constexpr TCHAR LampLiftSource[] = TEXT("/Game/Evolution/Animation/A_AelorDrinkDraught.A_AelorDrinkDraught");
+
+void ApplyMeadowCameraSettings(UCameraComponent& Camera)
+{
+    auto& Settings = Camera.PostProcessSettings;
+    Settings.bOverride_BloomIntensity = true;
+    Settings.BloomIntensity = .19f;
+    Settings.bOverride_LensFlareIntensity = true;
+    Settings.LensFlareIntensity = 0.f;
+    Settings.bOverride_ColorCorrectionHighlightsMax = true;
+    Settings.ColorCorrectionHighlightsMax = 1.f;
+    Settings.bOverride_ColorGainHighlights = true;
+    Settings.ColorGainHighlights = FVector4(.84, .86, .90, 1.);
+}
 
 FOpeningState MeadowSeed()
 {
@@ -128,8 +149,8 @@ AAelorMeadowBeacon::AAelorMeadowBeacon()
     BeaconLight->SetupAttachment(GlowingCore);
     BeaconLight->SetAbsolute(false, false, true);
     BeaconLight->SetLightColor(FLinearColor(1.f, .54f, .17f));
-    BeaconLight->SetIntensity(4400.f);
-    BeaconLight->SetAttenuationRadius(880.f);
+    BeaconLight->SetIntensity(2450.f);
+    BeaconLight->SetAttenuationRadius(650.f);
     BeaconLight->SetCastShadows(false);
     BeaconLight->SetVisibility(false);
 }
@@ -323,6 +344,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
     MeadowEncounters = MoveTemp(Route);
     MeadowLevel = Level;
     MeadowArrival = const_cast<APlayerStart*>(&Start);
+    BridgeWindGap = OneTagged<ATargetPoint>(*Level, WindGapTag);
     MeadowPillar = NewPillar;
     UpdateMeadowPillar();
     MeadowEntryProgress = Entry;
@@ -406,7 +428,10 @@ AAelorMeadowGuard* AAelorOpeningController::SpawnMeadowEnemy(const AActor& Site,
 
 void AAelorOpeningController::LockOldMeadow()
 {
-    FinishSlopeRekindle(true);
+    FinishMeadowCinematic(true);
+    bSlopeRekindlePending = false;
+    ResetBridgeEncounter(true);
+    BridgeWindGap.Reset();
     for (auto& Node : MeadowEncounters)
     {
         if (auto* Enemy = Node.Enemy.Get()) Enemy->Retire();
@@ -425,11 +450,15 @@ void AAelorOpeningController::LockOldMeadow()
     MeadowClaimed.Reset();
     MeadowLevel.Reset();
     MeadowArrival.Reset();
-    bMeadowRunHasCheckpoint = bMeadowCheckpointWritten = bMeadowRiversideTravel = bMeadowDraughtSeeded = false;
+    bMeadowRunHasCheckpoint = bMeadowCheckpointWritten = bMeadowRiversideTravel = false;
+#if WITH_EDITOR
+    bMeadowDraughtSeeded = false;
+#endif
 }
 
 int32 AAelorOpeningController::MeadowRouteIndex() const
 {
+    if (bSlopeRekindlePending && !bMeadowCheckpointWritten) return 0;
     for (int32 Index = 0; Index < MeadowEncounters.Num(); ++Index)
         if (!MeadowLit.Contains(Sites[Index].Beacon)) return Index;
     return INDEX_NONE;
@@ -459,6 +488,7 @@ bool AAelorOpeningController::IsMeadowGuardActive(const AAelorMeadowGuard& Candi
     const int32 Index = MeadowRouteIndex();
     if (!MeadowEncounters.IsValidIndex(Index)) return false;
     const auto& Node = MeadowEncounters[Index];
+    if (Index == 1 && NeedsBridgeWyvern()) return BridgeWyvern.Get() == &Candidate;
     return Index == 0 ? Node.Squad.ContainsByPredicate([&](const auto& Member) { return Member.Get() == &Candidate; })
         : Node.Enemy.Get() == &Candidate;
 }
@@ -507,6 +537,13 @@ void AAelorOpeningController::OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated)
     if (!IsMeadowGuardActive(Defeated) || !Defeated.IsDefeated()) return;
     const int32 Index = MeadowRouteIndex();
     MeadowDefeated.Add(Defeated.MeadowId);
+    if (Defeated.MeadowId == WyvernId)
+    {
+        bBridgeVictoryPending = true;
+        NextBridgeAttempt = 0.;
+        TickBridgeApproach();
+        return;
+    }
     const int32 XP = Index == 0 ? Sites[0].DefeatXP / UE_ARRAY_COUNT(SlopeIds) : Sites[Index].DefeatXP;
     State.XP += XP;
     const bool bCleared = IsMeadowEncounterCleared(Index);
@@ -540,6 +577,11 @@ void AAelorOpeningController::TickMeadow()
 {
     const int32 Index = MeadowRouteIndex();
     if (Index <= 0 || !GetPawn()) return;
+    if (Index == 1 && NeedsBridgeWyvern())
+    {
+        TickBridgeApproach();
+        return;
+    }
     auto& Node = MeadowEncounters[Index];
     auto* Boss = Cast<AAelorStoneBridgeCaptain>(Node.Enemy.Get());
     if (!Boss || Boss->IsDefeated() || Boss->IsReady()) return;
@@ -563,7 +605,7 @@ void AAelorOpeningController::TickMeadow()
 bool AAelorOpeningController::SkipMeadowIntro()
 {
     const int32 Index = MeadowRouteIndex();
-    if (Index <= 0 || MeadowEncounters[Index].IntroEnds == 0.) return false;
+    if (Index <= 0 || (Index == 1 && NeedsBridgeWyvern()) || MeadowEncounters[Index].IntroEnds == 0.) return false;
     auto* Boss = Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[Index].Enemy.Get());
     if (!Boss || Boss->IsReady()) return false;
     Boss->ArmAfterIntro();
@@ -575,7 +617,7 @@ AAelorMeadowGuard* AAelorOpeningController::ActiveMeadowBoss() const
 {
     if (!IsMeadow() || !IsPlaying() || !GetPawn() || State.CurrentHealth <= 0) return nullptr;
     const int32 Index = MeadowRouteIndex();
-    if (Index <= 0) return nullptr;
+    if (Index <= 0 || (Index == 1 && NeedsBridgeWyvern())) return nullptr;
     auto* Boss = Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[Index].Enemy.Get());
     if (!Boss || Boss->IsDefeated() || !Boss->IsReady() ||
         FVector::DistSquared2D(GetPawn()->GetActorLocation(), Boss->GetActorLocation()) > FMath::Square(1180.))
@@ -590,6 +632,11 @@ AActor* AAelorOpeningController::MeadowObjective() const
     {
         if (bMeadowPillarUnlocked) return MeadowPillar.Get();
         return MeadowLit.Num() == BeaconTotal ? MeadowEncounters.Last().Lamp.Get() : nullptr;
+    }
+    if (Index == 1 && NeedsBridgeWyvern())
+    {
+        if (auto* Wyvern = BridgeWyvern.Get(); Wyvern && !Wyvern->IsDefeated()) return Wyvern;
+        return BridgeApproach();
     }
     const auto& Node = MeadowEncounters[Index];
     if (!IsMeadowEncounterCleared(Index))
@@ -615,6 +662,9 @@ FText AAelorOpeningController::MeadowObjectiveName() const
     const int32 Index = MeadowRouteIndex();
     if (Index == INDEX_NONE)
         return bMeadowPillarUnlocked ? LOCTEXT("PillarName", "Riverside Pillar") : Sites[BeaconTotal - 1].Title;
+    if (Index == 1 && NeedsBridgeWyvern())
+        return BridgeWyvern.IsValid() && !bBridgeVictoryPending
+            ? LOCTEXT("Wyvern", "Windgap Wyvern") : LOCTEXT("WindGap", "Bridge Approach");
     if (!IsMeadowEncounterCleared(Index))
     {
         if (const auto* Boss = Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[Index].Enemy.Get()))
@@ -631,6 +681,11 @@ FText AAelorOpeningController::MeadowObjectiveText() const
         ? bMeadowPillarUnlocked ? LOCTEXT("ReachPillar", "Enter the Riverside pillar")
             : MeadowLit.Num() == BeaconTotal ? LOCTEXT("SealLampRoad", "Save at the ruins beacon")
                 : LOCTEXT("Rekindling", "Rekindle the lamp road")
+        : bSlopeRekindlePending && !bMeadowCheckpointWritten ? LOCTEXT("SaveSlope", "Save at the Slope Beacon")
+        : Index == 1 && NeedsBridgeWyvern()
+            ? bBridgeVictoryPending ? LOCTEXT("BridgeSave", "Securing the bridge checkpoint")
+                : BridgeWyvern.IsValid() ? LOCTEXT("DefeatWyvern", "Drive off the Windgap Wyvern")
+                : LOCTEXT("ReachWindGap", "Follow the road to Stone Bridge")
         : IsMeadowEncounterCleared(Index) ? LOCTEXT("Rekindle", "Rekindle the beacon")
             : Index == 0 ? FText::Format(LOCTEXT("CampCount", "Clear the slope camp ({0} left)"),
                 FText::AsNumber(SlopeRemaining())) : Sites[Index].Clear;
@@ -713,30 +768,197 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         {
             MeadowLit.Add(Site.Beacon);
             State.XP += LampXP;
-            Node.Lamp->SetLit(true, true);
+            if (Index == 0) bSlopeRekindlePending = true;
+            Node.Lamp->SetLit(true, Index != 0);
             UE_LOG(LogTemp, Display, TEXT("Aelor: beacon_id=%s progress=%d/3 xp=%d"),
                 *Site.Beacon.ToString(), MeadowLit.Num(), State.XP);
         }
         bMeadowCheckpointWritten = WriteMeadowCheckpoint();
+        if (Index == 0 && bMeadowCheckpointWritten && bSlopeRekindlePending)
+        {
+            bSlopeRekindlePending = false;
+            Node.Lamp->SetLit(true, true);
+            UpdateFocus();
+            if (StartSlopeRekindle(*Node.Lamp.Get()))
+            {
+                SetFeedback(FText::GetEmpty(), 0.f);
+                return;
+            }
+        }
         SetFeedback(!bMeadowCheckpointWritten ? LOCTEXT("MeadowSaveError", "The beacon is lit. Try saving again here.")
             : MeadowLit.Num() == BeaconTotal ? LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar.")
             : LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f);
         UpdateFocus();
-        if (Index == 0 && bFirstLighting && bMeadowCheckpointWritten) StartSlopeRekindle(*Node.Lamp.Get());
         return;
     }
+}
+
+bool AAelorOpeningController::NeedsBridgeWyvern() const
+{
+    // Bridge wins from before the aerial encounter already earned the road and need no migration.
+    return !MeadowDefeated.Contains(Sites[1].Enemy) &&
+        (!MeadowDefeated.Contains(WyvernId) || bBridgeVictoryPending);
+}
+
+AActor* AAelorOpeningController::BridgeApproach() const
+{
+    if (auto* Site = BridgeWindGap.Get()) return Site;
+    if (MeadowLevel.IsValid()) return OneTagged<ATargetPoint>(*MeadowLevel.Get(), Sites[1].Nav);
+    return nullptr;
+}
+
+void AAelorOpeningController::TickBridgeApproach()
+{
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now < NextBridgeAttempt) return;
+    if (bBridgeVictoryPending)
+    {
+        bMeadowCheckpointWritten = WriteMeadowCheckpoint();
+        bBridgeVictoryPending = !bMeadowCheckpointWritten;
+        SetFeedback(bBridgeVictoryPending ? LOCTEXT("WyvernSaveRetry", "Checkpoint unavailable. Retrying…")
+            : LOCTEXT("WyvernVictory", "The wyvern is defeated. Continue to Stone Bridge."), 4.f);
+        NextBridgeAttempt = Now + 3.;
+        return;
+    }
+    if (BridgeWyvern.IsValid()) return;
+    const auto* Approach = BridgeApproach();
+    const auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Approach || !Hero || !MeadowLevel.IsValid()) return;
+    const FVector Offset = Hero->GetActorLocation() - Approach->GetActorLocation();
+    if (FMath::Abs(Offset.Z) > 400. || Offset.SizeSquared2D() > FMath::Square(2700.)) return;
+    if (!BridgeAirAssets) BridgeAirAssets = AAelorMeadowWyvern::RequestAssets();
+    if (!BridgeAirAssets || !BridgeAirAssets->HasLoadCompleted() || Offset.SizeSquared2D() > FMath::Square(920.) ||
+        !Hero->GetCharacterMovement()->IsMovingOnGround()) return;
+
+    const FVector Stand = Hero->GetActorLocation();
+    const FVector Heading = (-Offset).GetSafeNormal2D();
+    FVector Perch = Stand + Heading * 610. + FVector(0, 0, 570.);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(WindGapApproach), false, Hero);
+    if (GetWorld()->SweepTestByChannel(Stand + FVector(0, 0, 60), Perch, FQuat::Identity,
+        ECC_Visibility, FCollisionShape::MakeSphere(42), Query))
+    {
+        Perch = Stand + FVector(0, 0, 620.);
+        if (GetWorld()->SweepTestByChannel(Stand, Perch, FQuat::Identity,
+            ECC_Visibility, FCollisionShape::MakeSphere(42), Query))
+        {
+            NextBridgeAttempt = Now + 1.;
+            return;
+        }
+    }
+    FActorSpawnParameters Spawn;
+    Spawn.OverrideLevel = MeadowLevel.Get();
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+    auto* Wyvern = GetWorld()->SpawnActor<AAelorMeadowWyvern>(Perch, (Stand - Perch).GetSafeNormal2D().Rotation(), Spawn);
+    if (!Wyvern || !Wyvern->IsConfigured())
+    {
+        if (Wyvern) Wyvern->Retire();
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: Windgap wyvern spawn or asset binding failed"));
+        NextBridgeAttempt = Now + 2.;
+        return;
+    }
+    Wyvern->MeadowId = WyvernId;
+    Wyvern->Tags.Add(WyvernId);
+    BridgeWyvern = Wyvern;
+    if (bBridgeRevealSeen || !StartBridgeReveal(*Wyvern)) Wyvern->ArmAfterReveal();
+    else bBridgeRevealSeen = true;
+    OnStateChanged.Broadcast();
+}
+
+bool AAelorOpeningController::StartBridgeReveal(AAelorMeadowWyvern& Wyvern)
+{
+    FRotator ViewRotation;
+    GetPlayerViewPoint(MeadowCameraStart, ViewRotation);
+    const auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Hero) return false;
+    MeadowCameraAim = MeadowCameraStart + ViewRotation.Vector() * 390.;
+    const FVector TowardWyvern = (Wyvern.GetActorLocation() - MeadowCameraStart).GetSafeNormal2D();
+    MeadowCameraEnd = MeadowCameraStart + TowardWyvern * 62. + FVector(0, 0, 42);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(WindGapRevealCamera), false, Hero);
+    if (GetWorld()->SweepTestByChannel(MeadowCameraStart, MeadowCameraEnd, FQuat::Identity,
+        ECC_Camera, FCollisionShape::MakeSphere(14), Query))
+        MeadowCameraEnd = MeadowCameraStart;
+    MeadowCameraEndAim = Wyvern.GetActorLocation();
+    if (!BeginMeadowCinematic(*Wyvern.GetLevel(), 54.f)) return false;
+    MeadowRevealSubject = &Wyvern;
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG03 Windgap reveal started"));
+    return true;
+}
+
+void AAelorOpeningController::ResetBridgeEncounter(bool bResetSeen)
+{
+    if (auto* Wyvern = BridgeWyvern.Get()) Wyvern->Retire();
+    BridgeWyvern.Reset();
+    BridgeAirAssets.Reset();
+    NextBridgeAttempt = 0.;
+    bBridgeVictoryPending = false;
+    if (bResetSeen) bBridgeRevealSeen = false;
+}
+
+void AAelorOpeningPawn::SetMeadowCameraTreatment(bool bEnabled)
+{
+    if (bEnabled) ApplyMeadowCameraSettings(*View);
+}
+
+bool AAelorOpeningPawn::BeginLampLift()
+{
+    const FName Hand(TEXT("hand_l"));
+    auto* HeroMesh = GetMesh();
+    const auto* Rig = HeroMesh->GetSkeletalMeshAsset();
+    auto* Lantern = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::BeaconLantern);
+    auto* Lift = LoadObject<UAnimSequence>(nullptr, LampLiftSource);
+    if (!Lantern || !Lift || !Rig || Lift->GetSkeleton() != Rig->GetSkeleton() || !HeroMesh->DoesSocketExist(Hand))
+        return false;
+
+    CinematicLamp = NewObject<UStaticMeshComponent>(this);
+    CinematicLamp->SetStaticMesh(Lantern);
+    CinematicLamp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    CinematicLamp->SetCanEverAffectNavigation(false);
+    CinematicLamp->SetupAttachment(HeroMesh, Hand);
+    CinematicLamp->RegisterComponent();
+    // Reuse the off-hand raise from the Greystone draught clip and omit the drinking beat.
+    LampLiftDuration = Lift->GetPlayLength() * .40f;
+    HeroMesh->PlayAnimation(Lift, false);
+    HeroMesh->SetPlayRate(0.f);
+    if (bBowActive) Bow->SetVisibility(false);
+    TickLampLift(0.f);
+    return true;
+}
+
+void AAelorOpeningPawn::TickLampLift(float Elapsed)
+{
+    if (!CinematicLamp) return;
+    const float Lift = FMath::SmoothStep(.28f, 1.55f, Elapsed);
+    const float Lower = FMath::SmoothStep(2.45f, 3.80f, Elapsed);
+    GetMesh()->SetPosition((Lift - Lower) * LampLiftDuration, false);
+    const FTransform Palm = GetMesh()->GetSocketTransform(TEXT("hand_l"), RTS_World);
+    const FBox Bounds = CinematicLamp->GetStaticMesh()->GetBoundingBox();
+    const double Scale = 36. / FMath::Max(1., Bounds.GetSize().Z);
+    const FVector Handle(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Max.Z);
+    const FQuat Upright = FRotationMatrix::MakeFromXZ(GetActorForwardVector(), FVector::UpVector).ToQuat();
+    const FVector Grip = Palm.TransformPosition(FVector(5, 0, 0));
+    CinematicLamp->SetWorldTransform(FTransform(Upright, Grip - Upright.RotateVector(Handle * Scale), FVector(Scale)));
+}
+
+void AAelorOpeningPawn::EndLampLift()
+{
+    if (!CinematicLamp) return;
+    CinematicLamp->DestroyComponent();
+    CinematicLamp = nullptr;
+    if (bBowActive) SetBowActive(true);
+    if (auto* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim))
+        GetMesh()->SetAnimInstanceClass(Anim);
 }
 
 bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
 {
     auto* Hero = GetPawn<AAelorOpeningPawn>();
-    if (!Hero || bSlopeRekindling) return false;
+    if (!Hero || bMeadowCinematic) return false;
     const FVector Flame = Beacon.GetActorLocation() + FVector(0, 0, 65);
     const FVector HeroUpper = Hero->GetActorLocation() + FVector(0, 0, 45);
     const FVector Axis = (Flame - HeroUpper).GetSafeNormal2D();
     const FVector Side = FVector::CrossProduct(FVector::UpVector, Axis);
-    SlopeCameraAim = FMath::Lerp(HeroUpper, Flame, .54);
-    SlopeCameraEndAim = FMath::Lerp(HeroUpper, Flame, .74);
+    MeadowCameraAim = FMath::Lerp(HeroUpper, Flame, .54);
+    MeadowCameraEndAim = FMath::Lerp(HeroUpper, Flame, .74);
     FCollisionQueryParams Params(SCENE_QUERY_STAT(SlopeRekindleCamera), false, Hero);
     Params.AddIgnoredActor(&Beacon);
     const auto CameraBlocked = [&](const FVector& Start, const FVector& End)
@@ -747,25 +969,37 @@ bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
     bool bFrameClear = false;
     for (const double Direction : {1., -1.})
     {
-        SlopeCameraStart = SlopeCameraAim + Side * (Direction * 310.) - Axis * 65. + FVector(0, 0, 52);
-        SlopeCameraEnd = SlopeCameraEndAim + Side * (Direction * 225.) - Axis * 28. + FVector(0, 0, 35);
-        bFrameClear = !CameraBlocked(SlopeCameraAim, SlopeCameraStart) &&
-            !CameraBlocked(SlopeCameraEndAim, SlopeCameraEnd) && !CameraBlocked(SlopeCameraStart, SlopeCameraEnd);
+        MeadowCameraStart = MeadowCameraAim + Side * (Direction * 310.) - Axis * 65. + FVector(0, 0, 52);
+        MeadowCameraEnd = MeadowCameraEndAim + Side * (Direction * 225.) - Axis * 28. + FVector(0, 0, 35);
+        bFrameClear = !CameraBlocked(MeadowCameraAim, MeadowCameraStart) &&
+            !CameraBlocked(MeadowCameraEndAim, MeadowCameraEnd) && !CameraBlocked(MeadowCameraStart, MeadowCameraEnd);
         if (bFrameClear) break;
     }
     if (!bFrameClear) return false;
 
+    bSlopeLampShot = BeginMeadowCinematic(*Beacon.GetLevel(), 49.f);
+    if (!bSlopeLampShot) return false;
+    if (!Hero->BeginLampLift()) UE_LOG(LogTemp, Warning, TEXT("Aelor: CG05 lamp lift assets or socket unavailable"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle started"));
+    return true;
+}
+
+bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfView)
+{
+    auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Hero || bMeadowCinematic) return false;
     FActorSpawnParameters Spawn;
-    Spawn.OverrideLevel = Beacon.GetLevel();
+    Spawn.OverrideLevel = &Level;
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    auto* Camera = GetWorld()->SpawnActor<ACameraActor>(SlopeCameraStart,
-        (SlopeCameraAim - SlopeCameraStart).Rotation(), Spawn);
+    auto* Camera = GetWorld()->SpawnActor<ACameraActor>(MeadowCameraStart,
+        (MeadowCameraAim - MeadowCameraStart).Rotation(), Spawn);
     if (!Camera) return false;
-    Camera->GetCameraComponent()->SetFieldOfView(49.f);
+    Camera->GetCameraComponent()->SetFieldOfView(FieldOfView);
+    ApplyMeadowCameraSettings(*Camera->GetCameraComponent());
     Camera->GetCameraComponent()->bConstrainAspectRatio = false;
-    SlopeCamera = Camera;
-    SlopeShotElapsed = 0.f;
-    bSlopeRekindling = true;
+    MeadowCamera = Camera;
+    MeadowShotElapsed = 0.f;
+    bMeadowCinematic = true;
     Hero->CancelStrike();
     Hero->CancelDraught();
     Hero->CancelBow();
@@ -774,44 +1008,62 @@ bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
     Hero->GetCharacterMovement()->StopMovementImmediately();
     FlushPressedKeys();
     if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
-    SlopeOverlay = CreateWidget<UAelorSlopeRekindleOverlay>(this, UAelorSlopeRekindleOverlay::StaticClass());
-    if (SlopeOverlay) SlopeOverlay->AddToViewport(5);
+    MeadowCinematicOverlay = CreateWidget<UAelorSlopeRekindleOverlay>(this, UAelorSlopeRekindleOverlay::StaticClass());
+    if (MeadowCinematicOverlay) MeadowCinematicOverlay->AddToViewport(5);
     SetViewTarget(Camera);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle started"));
     return true;
 }
 
-void AAelorOpeningController::TickSlopeRekindle(float DeltaTime)
+void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
-    constexpr float ShotDuration = 4.f;
-    auto* Camera = SlopeCamera.Get();
-    SlopeShotElapsed += DeltaTime;
-    if (!Camera || SlopeShotElapsed >= ShotDuration)
+    const float ShotDuration = bSlopeLampShot ? 4.f : 3.6f;
+    auto* Camera = MeadowCamera.Get();
+    MeadowShotElapsed += DeltaTime;
+    if (!Camera || MeadowShotElapsed >= ShotDuration)
     {
-        FinishSlopeRekindle(true);
+        FinishMeadowCinematic(true);
         return;
     }
-    const float T = FMath::SmoothStep(0.f, ShotDuration, SlopeShotElapsed);
-    const FVector Position = FMath::Lerp(SlopeCameraStart, SlopeCameraEnd, T);
-    const FVector Aim = FMath::Lerp(SlopeCameraAim, SlopeCameraEndAim, T);
+    const float T = FMath::SmoothStep(0.f, ShotDuration, MeadowShotElapsed);
+    const FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, T);
+    FVector Aim = FMath::Lerp(MeadowCameraAim, MeadowCameraEndAim, T);
+    if (bSlopeLampShot)
+    {
+        if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->TickLampLift(MeadowShotElapsed);
+    }
+    else if (const auto* Wyvern = MeadowRevealSubject.Get())
+    {
+        Aim = FMath::Lerp(MeadowCameraAim, Wyvern->GetActorLocation(), FMath::SmoothStep(0.f, .9f, MeadowShotElapsed));
+    }
     Camera->SetActorLocationAndRotation(Position, (Aim - Position).Rotation());
 }
 
-void AAelorOpeningController::FinishSlopeRekindle(bool bRestoreControl)
+void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
 {
-    if (!bSlopeRekindling) return;
-    bSlopeRekindling = false;
-    if (SlopeOverlay) SlopeOverlay->RemoveFromParent();
-    SlopeOverlay = nullptr;
+    if (!bMeadowCinematic) return;
+    bMeadowCinematic = false;
+    const bool bSlope = bSlopeLampShot;
+    bSlopeLampShot = false;
+    if (bSlope)
+        if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->EndLampLift();
+    if (bRestoreControl)
+        if (auto* Wyvern = MeadowRevealSubject.Get()) Wyvern->ArmAfterReveal();
+    MeadowRevealSubject.Reset();
+    if (MeadowCinematicOverlay) MeadowCinematicOverlay->RemoveFromParent();
+    MeadowCinematicOverlay = nullptr;
     if (bRestoreControl)
     {
         if (GetPawn()) SetViewTarget(GetPawn());
         if (HUD && Mode == EMode::Playing) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
         if (Mode == EMode::Playing) BindGameInput();
-        UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle handback elapsed=%.2f"), SlopeShotElapsed);
+        if (bSlope)
+        {
+            SetFeedback(LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle handback elapsed=%.2f"), MeadowShotElapsed);
+        }
     }
-    if (auto* Camera = SlopeCamera.Get()) Camera->Destroy();
-    SlopeCamera.Reset();
+    if (auto* Camera = MeadowCamera.Get()) Camera->Destroy();
+    MeadowCamera.Reset();
 }
 
 void AAelorOpeningController::UpdateMeadowPillar()
@@ -871,6 +1123,8 @@ bool AAelorOpeningController::ReadMeadowCheckpoint(FOpeningState& Out, TSet<FNam
             Anchor = Site.Checkpoint;
         }
     }
+    if (Save->DefeatedIds.Contains(WyvernId) && MeadowEncounters.IsValidIndex(1) && Lit.Contains(Sites[0].Beacon))
+        Defeated.Add(WyvernId);
     if (Save->CheckpointId != Anchor || Defeated.Num() != Save->DefeatedIds.Num() ||
         Lit.Num() != Save->LitBeaconIds.Num() || Claimed.Num() != Save->MeadowRewardClaims.Num())
         return false;
@@ -901,8 +1155,9 @@ void AAelorOpeningController::ReloadMeadowCheckpoint()
         Claimed.Reset();
     }
     Progress.CurrentHealth = Progress.MaxHealth;
-    FinishSlopeRekindle(true);
+    FinishMeadowCinematic(true);
     if (!RestoreMeadow(Progress, *Point, Defeated, Lit, Claimed)) return;
+    bSlopeRekindlePending = false;
     bMeadowCheckpointWritten = bMeadowRunHasCheckpoint = bRead;
     SetFeedback(LOCTEXT("MeadowRestored", "Meadow checkpoint restored."), 4.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow restored beacons=%d/3 xp=%d"), MeadowLit.Num(), State.XP);
@@ -920,6 +1175,7 @@ bool AAelorOpeningController::RestoreMeadow(const FOpeningState& Progress, const
         for (const auto& Member : RestoredSquad) if (auto* Guard = Member.Get()) Guard->Retire();
         return false;
     }
+    ResetBridgeEncounter(false);
     MeadowDefeated = Defeated;
     MeadowAttackOwners.Reset();
     MeadowPlayerRecoveryUntil = 0.;

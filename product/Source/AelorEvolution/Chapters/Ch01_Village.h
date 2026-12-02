@@ -11,6 +11,7 @@
 
 class UBoxComponent;
 class UCameraComponent;
+class AAelorMeadowWyvern;
 class UCapsuleComponent;
 class UInputAction;
 struct FInputActionValue;
@@ -128,6 +129,10 @@ public:
     void CommitDraughtEffect(const UAnimMontage* Source);
     void PlayContact(const FVector& At, bool bSolid);
     void ReactToMeadowHit(const FVector& Origin);
+    void SetMeadowCameraTreatment(bool bEnabled);
+    bool BeginLampLift();
+    void TickLampLift(float Elapsed);
+    void EndLampLift();
     virtual void Tick(float DeltaSeconds) override;
 
 private:
@@ -159,6 +164,8 @@ private:
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Sword;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> CinematicLamp;
+    float LampLiftDuration = 0.f;
     UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
     UPROPERTY() TObjectPtr<UInputAction> MoveAction;
     UPROPERTY() TObjectPtr<UInputAction> LookAction;
@@ -280,7 +287,7 @@ public:
     FText ObjectiveText() const;
     FText FocusText() const;
     FText FeedbackText() const { return Feedback; }
-    bool IsPlaying() const { return Mode == EMode::Playing && !bSlopeRekindling; }
+    bool IsPlaying() const { return Mode == EMode::Playing && !bMeadowCinematic; }
     FSimpleMulticastDelegate OnStateChanged;
 
 private:
@@ -313,16 +320,21 @@ private:
     void TickMeadow();
     bool SkipMeadowIntro();
     bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
-    void TickSlopeRekindle(float DeltaTime);
-    void FinishSlopeRekindle(bool bRestoreControl);
-    TWeakObjectPtr<ACameraActor> SlopeCamera;
-    FVector SlopeCameraStart = FVector::ZeroVector;
-    FVector SlopeCameraEnd = FVector::ZeroVector;
-    FVector SlopeCameraAim = FVector::ZeroVector;
-    FVector SlopeCameraEndAim = FVector::ZeroVector;
-    float SlopeShotElapsed = 0.f;
-    bool bSlopeRekindling = false;
-    UPROPERTY() TObjectPtr<UAelorSlopeRekindleOverlay> SlopeOverlay;
+    bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
+    bool BeginMeadowCinematic(ULevel& Level, float FieldOfView);
+    void TickMeadowCinematic(float DeltaTime);
+    void FinishMeadowCinematic(bool bRestoreControl);
+    TWeakObjectPtr<ACameraActor> MeadowCamera;
+    FVector MeadowCameraStart = FVector::ZeroVector;
+    FVector MeadowCameraEnd = FVector::ZeroVector;
+    FVector MeadowCameraAim = FVector::ZeroVector;
+    FVector MeadowCameraEndAim = FVector::ZeroVector;
+    float MeadowShotElapsed = 0.f;
+    TWeakObjectPtr<AAelorMeadowWyvern> MeadowRevealSubject;
+    bool bSlopeLampShot = false;
+    bool bMeadowCinematic = false;
+    bool bSlopeRekindlePending = false;
+    UPROPERTY() TObjectPtr<UAelorSlopeRekindleOverlay> MeadowCinematicOverlay;
     void LockOldMeadow();
     bool BindOutpost(ULevel& Level);
     void ClearOutpostRuntime(bool bClearSites);
@@ -374,6 +386,16 @@ private:
         const TSet<FName>& Defeated, const TSet<FName>& Lit, const TSet<FName>& Claimed);
     void UpdateMeadowPillar();
     void SpawnMeadowReward(int32 Index);
+    bool NeedsBridgeWyvern() const;
+    AActor* BridgeApproach() const;
+    void TickBridgeApproach();
+    void ResetBridgeEncounter(bool bResetSeen);
+    TWeakObjectPtr<AAelorMeadowWyvern> BridgeWyvern;
+    TWeakObjectPtr<AActor> BridgeWindGap;
+    TSharedPtr<FStreamableHandle> BridgeAirAssets;
+    double NextBridgeAttempt = 0.;
+    bool bBridgeRevealSeen = false;
+    bool bBridgeVictoryPending = false;
     int32 SlopeRemaining() const;
     bool IsMeadowEncounterCleared(int32 Index) const;
     bool SpawnSlopeSquad(const AActor& Site, const TSet<FName>& Defeated,

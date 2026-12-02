@@ -577,6 +577,18 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
             Screen = Best;
         }
     }
+    if (!PC->FeedbackText().IsEmpty())
+    {
+        // The feedback is centered above the quick slot in this same canvas space.
+        const FVector2D FeedbackSize = Message->GetDesiredSize();
+        const FVector2D MarkerHalf = Marker->GetDesiredSize() * .5;
+        const FBox2D FeedbackArea(
+            FVector2D(Center.X - FeedbackSize.X * .5, Size.Y - 116 - FeedbackSize.Y),
+            FVector2D(Center.X + FeedbackSize.X * .5, Size.Y - 116));
+        const FVector2D FeedbackPadding = MarkerHalf + FVector2D(12, 10);
+        const FBox2D Reserved(FeedbackArea.Min - FeedbackPadding, FeedbackArea.Max + FeedbackPadding);
+        if (Reserved.IsInside(Screen)) Screen.Y = Reserved.Min.Y;
+    }
     MarkerSlot->SetPosition(Screen);
 }
 #undef LOCTEXT_NAMESPACE

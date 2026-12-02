@@ -331,7 +331,7 @@ void AAelorOpeningController::BeginPlay()
 
 void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 {
-    FinishSlopeRekindle(false);
+    FinishMeadowCinematic(false);
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     if (HUD) HUD->RemoveFromParent();
     if (InventoryPanel) InventoryPanel->RemoveFromParent();
@@ -576,6 +576,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     }
     if (IsMeadow())
     {
+        if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->SetMeadowCameraTreatment(true);
         ClearOutpostRuntime(true);
         ClearRidge(true);
         if (MeadowLit.IsEmpty())
@@ -649,7 +650,7 @@ void AAelorOpeningController::TogglePause()
     }
     Mode = EMode::Paused;
     if (HUD) HUD->SetVisibility(ESlateVisibility::Collapsed);
-    if (SlopeOverlay) SlopeOverlay->SetVisibility(ESlateVisibility::Collapsed);
+    if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetVisibility(ESlateVisibility::Collapsed);
     OpenMenu();
 }
 void AAelorOpeningController::ResumeGame()
@@ -658,8 +659,8 @@ void AAelorOpeningController::ResumeGame()
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     SetPause(false);
     Mode = EMode::Playing;
-    if (HUD && !bSlopeRekindling) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
-    if (SlopeOverlay) SlopeOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (HUD && !bMeadowCinematic) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
     BindGameInput();
 }
 
@@ -815,9 +816,9 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
 {
     Super::PlayerTick(DeltaTime);
     if (Mode != EMode::Playing) return;
-    if (bSlopeRekindling)
+    if (bMeadowCinematic)
     {
-        TickSlopeRekindle(DeltaTime);
+        TickMeadowCinematic(DeltaTime);
         return;
     }
     if (bArrivalMoveRequested && GetPawn() &&
@@ -847,9 +848,9 @@ void AAelorOpeningController::SetFeedback(FText Text, float Seconds)
 
 void AAelorOpeningController::UseFocusedTarget()
 {
-    if (bSlopeRekindling && Mode == EMode::Playing)
+    if (bMeadowCinematic && Mode == EMode::Playing)
     {
-        FinishSlopeRekindle(true);
+        FinishMeadowCinematic(true);
         return;
     }
     auto* Target = Focus.Get();
