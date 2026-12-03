@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 28</summary>
+
+### Planner
+
+Cycle 28 targets a faster Pillar crossing, a readable two-phase Rampage fight, and a continuous rescue through completed Village Continue. Five linked repairs cover travel, boss cues, the lookout HUD, diagnostic save isolation, and the Scout greeting.
+
+
+[Full record](.hoh/receipts/loop-0028/planner-c885e53c616a.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 27</summary>
 
 ### Planner
