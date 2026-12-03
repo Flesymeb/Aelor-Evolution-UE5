@@ -40,7 +40,10 @@ Meadow’s assisted run earned levels 15, 20, and 25. Timed Rampage claws dealt 
 
 ### Tester
 
-No summary has been published.
+Cycle 30 is partial. Independent PIE verified the three Meadow XP milestones, the Wyvern and Ruins patrol awards, and zero-damage Rampage timed parries. Standard combat inputs from an earned checkpoint defeated Rampage and reached the completed Village after a rescue interruption. Meadow positioning and health were assisted. Pillar-to-movement took 18.72 s cold and 5.96 s on repeat against 5.5 s. Two new findings cover the missing K skill panel and the Bridge marker overlapping the level-up toast. Per-cue listener audio remains unverified.
+
+
+[Full record](.hoh/receipts/loop-0030/tester-7d8b445ae537.json)
 
 ### Meta
 
