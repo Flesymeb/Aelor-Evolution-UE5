@@ -1,4 +1,5 @@
 #include "Core/AelorBowCombat.h"
+#include "Core/AelorSwordFeedback.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Chapters/Ch01_Village.h"
@@ -17,6 +18,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Sound/SoundBase.h"
 #include "Perception/AISense_Hearing.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "TimerManager.h"
@@ -37,6 +42,8 @@ constexpr float ChargeTime = .89f;
 constexpr float ReleaseTime = .32f;
 constexpr float Gravity = 290.f;
 constexpr float SweepRadius = 2.8f;
+constexpr float PierceRecovery = 7.f;
+constexpr float PierceMinimumCharge = .65f;
 const FName LeftHand(TEXT("hand_l"));
 const FName RightHand(TEXT("hand_r"));
 
@@ -61,9 +68,10 @@ AAelorFieldArrow::AAelorFieldArrow()
 }
 
 void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
-    const FVector& InitialVelocity, int32 InDamage)
+    const FVector& InitialVelocity, int32 InDamage, bool bInPierce)
 {
     SourcePawn = &Shooter;
+    bPierce = bInPierce;
     InitializeFlight(Mesh, InitialVelocity, InDamage);
 }
 
@@ -93,13 +101,15 @@ void AAelorFieldArrow::Tick(float Delta)
     RemainingFlight -= Interval;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorArrowFlight), false, Shooter);
     Query.AddIgnoredActor(this);
+    for (const auto& Target : PiercedTargets)
+        if (Target.IsValid()) Query.AddIgnoredActor(Target.Get());
     const FCollisionShape Shape = FCollisionShape::MakeSphere(SweepRadius);
     // Sweep every arc segment. A long frame must not teleport through cover.
     while (Interval > KINDA_SMALL_NUMBER)
     {
         const float Step = FMath::Min(Interval, 1.f / 60.f);
         const FVector Start = GetActorLocation();
-        const FVector Acceleration(0, 0, -Gravity);
+        const FVector Acceleration(0, 0, bPierce ? 0.f : -Gravity);
         const FVector End = Start + FlightVelocity * Step + Acceleration * (.5f * Step * Step);
         FHitResult Contact;
         bool bContact = GetWorld()->SweepSingleByChannel(Contact, Start, End, FQuat::Identity, ECC_Visibility, Shape, Query);
@@ -113,8 +123,11 @@ void AAelorFieldArrow::Tick(float Delta)
         }
         if (bContact)
         {
-            Impact(Contact);
-            return;
+            if (!Impact(Contact, true)) return;
+            Query.AddIgnoredActor(Contact.GetActor());
+            // Sweep the same segment again, so any cover immediately behind
+            // the target still participates in collision ordering.
+            continue;
         }
         FlightVelocity += Acceleration * Step;
         SetActorLocationAndRotation(End, ArrowOrientation(*ArrowMesh->GetStaticMesh(), FlightVelocity));
@@ -127,17 +140,33 @@ void AAelorFieldArrow::Tick(float Delta)
     }
 }
 
-void AAelorFieldArrow::Impact(const FHitResult& Contact)
+bool AAelorFieldArrow::Impact(const FHitResult& Contact, bool bAllowPassThrough)
 {
-    if (bFinished) return;
+    if (bFinished) return false;
     if (auto* Hero = SourcePawn.Get())
     {
         auto* Guard = Cast<AAelorMeadowGuard>(Contact.GetActor());
         auto* Boss = Cast<AAelorRiversideRampage>(Contact.GetActor());
         const bool bDamaged = Guard ? Guard->ReceiveStrike(*Hero, Damage) : Boss && Boss->ReceiveStrike(*Hero, Damage);
-        Hero->PlayContact(Contact.bStartPenetrating ? GetActorLocation() : FVector(Contact.ImpactPoint), !bDamaged);
-        UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow impact actor=%s damage=%d blocked=%d"),
-            *GetNameSafe(Contact.GetActor()), bDamaged ? Damage : 0, !bDamaged);
+        const FVector Point = Contact.bStartPenetrating ? GetActorLocation() : FVector(Contact.ImpactPoint);
+        if (!bPierce) Hero->PlayContact(Point, !bDamaged);
+        else
+        {
+            const TCHAR* EffectPath = bDamaged || Guard || Boss ? AelorSwordAssets::Metal : AelorSwordAssets::Stone;
+            if (auto* Effect = Loaded<UNiagaraSystem>(EffectPath))
+                UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Point, Contact.ImpactNormal.Rotation(),
+                    FVector(.6), true, true, ENCPoolMethod::AutoRelease);
+            if (auto* Sound = Loaded<USoundBase>(bDamaged ? AelorSwordAssets::FleshSound : AelorSwordAssets::MetalSound))
+                UGameplayStatics::PlaySoundAtLocation(this, Sound, Point, .7f, 1.25f);
+        }
+        UE_LOG(LogTemp, Display, TEXT("Aelor: %s impact actor=%s damage=%d blocked=%d"),
+            bPierce ? TEXT("Precision Pierce") : TEXT("field arrow"), *GetNameSafe(Contact.GetActor()),
+            bDamaged ? Damage : 0, !bDamaged);
+        if (bPierce && bAllowPassThrough && bDamaged)
+        {
+            PiercedTargets.Add(Contact.GetActor());
+            return true;
+        }
     }
     else if (auto* Guard = EnemySource.Get())
     {
@@ -150,6 +179,7 @@ void AAelorFieldArrow::Impact(const FHitResult& Contact)
         }
     }
     Settle();
+    return false;
 }
 
 void AAelorFieldArrow::Settle()
@@ -164,7 +194,9 @@ void AAelorOpeningPawn::PrimeBowAssets()
 {
     if (BowAssets) return;
     TArray<FSoftObjectPath> Paths;
-    for (const TCHAR* Path : {BowMesh, ArrowMeshPath, Idle, Aim, Draw, Release}) Paths.Emplace(Path);
+    for (const TCHAR* Path : {BowMesh, ArrowMeshPath, Idle, Aim, Draw, Release,
+        AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Whoosh,
+        AelorSwordAssets::MetalSound, AelorSwordAssets::FleshSound}) Paths.Emplace(Path);
     BowAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
 }
 
@@ -294,9 +326,44 @@ void AAelorOpeningPawn::StopBowAim() { CancelBow(); }
 void AAelorOpeningPawn::PressPrimary()
 {
     if (!bBowActive) { Strike(); return; }
+    BeginBowDraw(false);
+}
+
+FText AAelorOpeningPawn::PierceGlyph() const
+{
+    for (const auto& Entry : Mapping->GetMappings())
+        if (Entry.Action == PierceAction) return Entry.Key.GetDisplayName(false);
+    return FText::GetEmpty();
+}
+
+float AAelorOpeningPawn::PierceCooldown() const
+{
+    return GetWorld() ? FMath::Max(0.f, float(PierceReadyAt - GetWorld()->GetTimeSeconds())) : 0.f;
+}
+
+void AAelorOpeningPawn::StartPierce()
+{
     auto* PC = Cast<AAelorOpeningController>(Controller);
     if (!PC || !PC->IsPlaying()) return;
-    if (!CanAimBow() || BowReleaseEnds > 0.)
+    if (!PC->GetOpeningState().KnowsPierce())
+    {
+        PC->NotifyBow(FText::Format(LOCTEXT("PierceUnlearned", "Learn Precision Pierce in Skills [{0}]."),
+            SkillPanelKey().GetDisplayName(false)));
+        return;
+    }
+    if (PierceCooldown() > 0.f)
+    {
+        PC->NotifyBow(LOCTEXT("PierceCooling", "Precision Pierce is recovering."));
+        return;
+    }
+    BeginBowDraw(true);
+}
+
+void AAelorOpeningPawn::BeginBowDraw(bool bPierce)
+{
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (!PC || !PC->IsPlaying()) return;
+    if (!CanAimBow() || BowReleaseEnds > 0. || HurtMontage)
     {
         PC->NotifyBow(LOCTEXT("DrawBusy", "The bow cannot be drawn during this action."));
         return;
@@ -313,10 +380,11 @@ void AAelorOpeningPawn::PressPrimary()
         return;
     }
     bBowDrawing = true;
+    bPierceDrawing = bPierce;
     BowDrawStarted = GetWorld()->GetTimeSeconds();
     if (auto* Clip = Loaded<UAnimSequence>(Draw)) PlayBowPose(Clip, false, Clip->GetPlayLength() / ChargeTime);
     NockedArrow->SetVisibility(true);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw started"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw started pierce=%d"), bPierce);
 }
 
 float AAelorOpeningPawn::BowCharge() const
@@ -327,13 +395,39 @@ float AAelorOpeningPawn::BowCharge() const
 
 void AAelorOpeningPawn::ReleasePrimary()
 {
-    if (!bBowDrawing) return;
+    if (bBowDrawing && !bPierceDrawing) ReleaseBowShot();
+}
+
+void AAelorOpeningPawn::CancelPrimary()
+{
+    if (!bPierceDrawing) CancelBow();
+}
+
+void AAelorOpeningPawn::ReleasePierce()
+{
+    if (bBowDrawing && bPierceDrawing) ReleaseBowShot();
+}
+
+void AAelorOpeningPawn::CancelPierce()
+{
+    if (bPierceDrawing) CancelBow();
+}
+
+void AAelorOpeningPawn::ReleaseBowShot()
+{
+    const bool bPierce = bPierceDrawing;
     const float Charge = BowCharge();
-    bBowDrawing = false;
+    bBowDrawing = bPierceDrawing = false;
     NockedArrow->SetVisibility(false);
     auto* PC = Cast<AAelorOpeningController>(Controller);
     UStaticMesh* ArrowAsset = NockedArrow->GetStaticMesh();
-    if (!PC || !ArrowAsset || !bBowAiming || !CanAimBow()) { CancelBow(); return; }
+    if (!PC || !ArrowAsset || !bBowAiming || !CanAimBow() || HurtMontage) { CancelBow(); return; }
+    if (bPierce && Charge < PierceMinimumCharge)
+    {
+        PlayBowPose(Loaded<UAnimSequence>(Aim), true);
+        PC->NotifyBow(LOCTEXT("PierceCharge", "Hold longer to charge Precision Pierce."));
+        return;
+    }
 
     const FVector Forward = View->GetForwardVector();
     const FVector Muzzle = Bow->GetComponentLocation() + GetActorForwardVector() * 22.f;
@@ -358,8 +452,19 @@ void AAelorOpeningPawn::ReleasePrimary()
     }
     FlyingArrows.RemoveAll([](const auto& Entry) { return !Entry.IsValid(); });
     FlyingArrows.Add(Arrow);
-    const int32 Damage = FMath::RoundToInt(FMath::Lerp(20.f, 48.f, Charge));
-    Arrow->Launch(*this, *ArrowAsset, Direction * FMath::Lerp(1450.f, 5900.f, Charge), Damage);
+    const int32 Damage = FMath::RoundToInt(bPierce ? FMath::Lerp(42.f, 74.f, Charge) : FMath::Lerp(20.f, 48.f, Charge));
+    const float Speed = bPierce ? 6900.f : FMath::Lerp(1450.f, 5900.f, Charge);
+    Arrow->Launch(*this, *ArrowAsset, Direction * Speed, Damage, bPierce);
+    if (bPierce)
+    {
+        PierceReadyAt = GetWorld()->GetTimeSeconds() + PierceRecovery;
+        if (auto* Effect = Loaded<UNiagaraSystem>(AelorSwordAssets::Metal))
+            UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, Effect, Muzzle, Direction.Rotation(),
+                FVector(.45), true, true, ENCPoolMethod::AutoRelease);
+        if (auto* Sound = Loaded<USoundBase>(AelorSwordAssets::Whoosh))
+            UGameplayStatics::PlaySoundAtLocation(this, Sound, Muzzle, .65f, 1.35f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Precision Pierce released cooldown=%.1f"), PierceRecovery);
+    }
     BowReleaseEnds = GetWorld()->GetTimeSeconds() + ReleaseTime;
     if (auto* Clip = Loaded<UAnimSequence>(Release)) PlayBowPose(Clip, false, Clip->GetPlayLength() / ReleaseTime);
     CSV_EVENT_GLOBAL(TEXT("AelorBowShot"));
@@ -386,7 +491,7 @@ void AAelorOpeningPawn::ClearArrows()
 void AAelorOpeningPawn::CancelBow()
 {
     if (bBowDrawing) UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw canceled"));
-    bBowDrawing = false;
+    bBowDrawing = bPierceDrawing = false;
     BowReleaseEnds = 0.;
     NockedArrow->SetVisibility(false);
     if (bBowAiming)

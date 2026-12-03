@@ -17,13 +17,15 @@ void FOpeningState::RecalculateProgression()
         if (XP < Threshold) break;
         ++Level;
     }
-    SkillPoints = Level - 1;
+    SkillPoints = Level - 1 - (KnowsPierce() ? PierceCost : 0);
 }
 
 bool FOpeningState::HasValidProgression() const
 {
     return XP >= 0 && Level >= 1 && Level <= MaxLevel && XP >= XPForLevel(Level) &&
-        (Level == MaxLevel || XP < XPForLevel(Level + 1)) && SkillPoints == Level - 1 && ActiveSkills == 0;
+        (Level == MaxLevel || XP < XPForLevel(Level + 1)) &&
+        (ActiveSkills & ~PrecisionPierce) == 0 && (!KnowsPierce() || Level >= PierceLevel) &&
+        SkillPoints == Level - 1 - (KnowsPierce() ? PierceCost : 0);
 }
 
 void AAelorOpeningController::AwardExperience(int32 Amount)

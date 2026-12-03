@@ -7,6 +7,7 @@
 #include "Chapters/Ch02_Meadow.h"
 #include "UI/AelorOpeningUI.h"
 #include "UI/AelorInventoryPanel.h"
+#include "UI/AelorSkillPanel.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 
 #include "Camera/CameraComponent.h"
@@ -120,6 +121,10 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     PauseAction = CreateDefaultSubobject<UInputAction>(TEXT("Pause"));
     InventoryAction = CreateDefaultSubobject<UInputAction>(TEXT("Inventory"));
     Mapping->MapKey(InventoryAction, EKeys::I);
+    SkillPanelAction = CreateDefaultSubobject<UInputAction>(TEXT("Skills"));
+    Mapping->MapKey(SkillPanelAction, EKeys::K);
+    PierceAction = CreateDefaultSubobject<UInputAction>(TEXT("PrecisionPierce"));
+    Mapping->MapKey(PierceAction, EKeys::Q);
     auto Key = [&](UInputAction* Action, FKey Button, bool bY, bool bNegate)
     {
         auto& Binding = Mapping->MapKey(Action, Button);
@@ -244,7 +249,11 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
         Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::ToggleInventory);
         Input->BindAction(StrikeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::PressPrimary);
         Input->BindAction(StrikeAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::ReleasePrimary);
-        Input->BindAction(StrikeAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelBow);
+        Input->BindAction(SkillPanelAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::ToggleSkills);
+        Input->BindAction(PierceAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartPierce);
+        Input->BindAction(PierceAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::ReleasePierce);
+        Input->BindAction(PierceAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelPierce);
+        Input->BindAction(StrikeAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelPrimary);
         Input->BindAction(AimBowAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartWeaponDefense);
         Input->BindAction(AimBowAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopWeaponDefense);
         Input->BindAction(AimBowAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::StopWeaponDefense);
@@ -372,13 +381,14 @@ void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     if (HUD) HUD->RemoveFromParent();
     if (InventoryPanel) InventoryPanel->RemoveFromParent();
+    if (SkillPanel) SkillPanel->RemoveFromParent();
     LockOldRiverside();
     Super::EndPlay(Reason);
 }
 
 bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
 {
-    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != CurrentVersion) return false;
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != 9 && Version != CurrentVersion) return false;
     FOpeningState Decoded = Progress;
     if (Version == LegacyVersion)
     {
@@ -404,7 +414,7 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
         if (Decoded.Inventory.HasBowEquipped()) return false;
     }
     if (Decoded.XP < 0 || Decoded.Level < 1 || Decoded.Level > FOpeningState::MaxLevel ||
-        Decoded.SkillPoints < 0 || Decoded.ActiveSkills != 0) return false;
+        Decoded.SkillPoints < 0 || (Version < 10 && Decoded.ActiveSkills != 0)) return false;
     if (Version < 9)
     {
         if (LegacyVersion == 1 && (Decoded.Level != 1 || Decoded.SkillPoints != 0)) return false;

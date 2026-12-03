@@ -24,6 +24,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/Font.h"
@@ -686,6 +687,8 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         At(*Panel, *Left, FVector2D(0, 1), FVector2D(0, 1), FVector2D(37, -38));
 
         auto* Growth = WidgetTree->ConstructWidget<UVerticalBox>();
+        SkillStatus = Text(*WidgetTree, FText::GetEmpty(), 16.f, Gold);
+        AddLine(*Growth, *SkillStatus, 0, HAlign_Right);
         ProgressionReward = Text(*WidgetTree, FText::GetEmpty(), 20.f, Gold);
         AddLine(*Growth, *ProgressionReward, 0, HAlign_Right);
         Progression = Text(*WidgetTree, FText::GetEmpty(), 17.f);
@@ -776,7 +779,7 @@ void UAelorOpeningHUD::RefreshState()
     const auto& State = PC->GetOpeningState();
     if (State.XP < DisplayedXP)
     {
-        ProgressionRewardExpires = 0.;
+        ProgressionRewardRemaining = 0.f;
         ProgressionReward->SetText(FText::GetEmpty());
     }
     DisplayedXP = State.XP;
@@ -816,12 +819,11 @@ void UAelorOpeningHUD::RefreshState()
 }
 void UAelorOpeningHUD::ShowProgressionAward(int32 ExperienceGained, int32 Levels)
 {
-    const double Now = FPlatformTime::Seconds();
-    if (Now >= ProgressionRewardExpires)
+    if (ProgressionRewardRemaining <= 0.f)
         RecentXP = RecentLevels = 0;
     RecentXP += ExperienceGained;
     RecentLevels += Levels;
-    ProgressionRewardExpires = Now + 5.;
+    ProgressionRewardRemaining = 5.f;
     const int32 Level = GetOwningPlayer<AAelorOpeningController>()->GetOpeningState().Level;
     ProgressionReward->SetText(RecentLevels
         ? FText::Format(LOCTEXT("LevelGain", "Level {0}  ·  +{1} XP  ·  +{2} skill {2}|plural(one=point,other=points)"),
@@ -931,8 +933,8 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !PC->IsPlaying() || !Marker || !PC->GetPawn()) return;
     RefreshBoss(Delta);
-    const double RewardRemaining = ProgressionRewardExpires - FPlatformTime::Seconds();
-    ProgressionReward->SetRenderOpacity(FMath::Clamp(RewardRemaining, 0., 1.));
+    ProgressionRewardRemaining = FMath::Max(0.f, ProgressionRewardRemaining - Delta);
+    ProgressionReward->SetRenderOpacity(FMath::Min(ProgressionRewardRemaining, 1.f));
     if (PC->IsRiverside() && Objective)
     {
         const FText CurrentObjective = PC->ObjectiveText();
@@ -947,6 +949,18 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
 
     const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
     const bool bAiming = Hero && Hero->IsBowAiming();
+    if (Hero && PC->GetOpeningState().KnowsPierce())
+    {
+        const int32 Remaining = FMath::CeilToInt(Hero->PierceCooldown());
+        const auto Key = Hero->PierceGlyph();
+        SkillStatus->SetText(Remaining > 0
+            ? FText::Format(LOCTEXT("PierceCooldown", "Precision Pierce [{0}] · {1} s"), Key, Remaining)
+            : FText::Format(LOCTEXT("PierceReady", "Precision Pierce [{0}]"), Key));
+        SkillStatus->SetRenderOpacity(Hero->IsBowActive() && Remaining == 0 ? 1.f : .65f);
+    }
+    else if (Hero)
+        SkillStatus->SetText(FText::Format(LOCTEXT("OpenSkillsHint", "Skills [{0}]"),
+            Hero->SkillPanelKey().GetDisplayName(false)));
     BowSight->SetVisibility(bAiming ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     DrawMeter->SetPercent(bAiming ? Hero->BowCharge() : 0.f);
     Prompt->SetVisibility(bAiming ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
@@ -991,63 +1005,74 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         const double Edge = 1. / FMath::Max(FMath::Abs(Axis.X) / Half.X, FMath::Abs(Axis.Y) / Half.Y);
         Screen = Center + Axis * Edge;
         SetLabel(FText::FromString(FMath::Abs(Axis.X) > FMath::Abs(Axis.Y)
-            ? (Axis.X < 0 ? TEXT("‹") : TEXT("›")) : (Axis.Y < 0 ? TEXT("⌃") : TEXT("⌄"))));
-    }
-    else
-    {
-        // Reserve both the projected body and the combat center. Move the label,
-        // not the objective itself, and keep the offset as small as the viewport allows.
-        const FVector Origin = PC->GetPawn()->GetActorLocation();
-        FBox2D KeepClear(Center + FVector2D(-Size.X * .11, -Size.Y * .06),
-            Center + FVector2D(Size.X * .11, Size.Y * .24));
-        const FVector Right = FRotationMatrix(PC->GetControlRotation()).GetUnitAxis(EAxis::Y);
-        for (const double Height : {-94., 115.})
-            for (const double Side : {-50., 50.})
-            {
-                FVector2D Body;
-                if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
-                    PC, Origin + FVector(0, 0, Height) + Right * Side, Body, false)) KeepClear += Body;
-            }
-        const FBox2D Unsafe(KeepClear.Min - LabelHalf - FVector2D(15, 12),
-            KeepClear.Max + LabelHalf + FVector2D(15, 12));
-        if (Unsafe.IsInside(Screen))
-        {
-            const FVector2D Candidate[] = {
-                {Unsafe.Min.X, Screen.Y}, {Unsafe.Max.X, Screen.Y}, {Screen.X, Unsafe.Min.Y}
-            };
-            double BestDist = TNumericLimits<double>::Max();
-            FVector2D Best(Screen.X, Center.Y - Half.Y);
-            for (const FVector2D& Point : Candidate)
-            {
-                if (FMath::Abs(Point.X - Center.X) > Half.X || FMath::Abs(Point.Y - Center.Y) > Half.Y) continue;
-                const double Dist = (Point - Screen).SizeSquared();
-                if (Dist < BestDist) { Best = Point; BestDist = Dist; }
-            }
-            Screen = Best;
-        }
+            ? (Axis.X < 0 ? TEXT("←") : TEXT("→")) : (Axis.Y < 0 ? TEXT("↑") : TEXT("↓"))));
     }
     const FVector2D MarkerPadding = Marker->GetDesiredSize() * .5 + FVector2D(12, 10);
-    if (PC->IsRiverside())
-    {
-        // Use the rendered bounds of the right-hand text, including wrapped clues.
-        for (const UTextBlock* TextBlock : {Objective.Get(), Prompt.Get(), Message.Get()})
+    TArray<FBox2D, TInlineAllocator<8>> Reserved;
+    const FVector Origin = PC->GetPawn()->GetActorLocation();
+    FBox2D BodyBounds(Center + FVector2D(-Size.X * .11, -Size.Y * .06),
+        Center + FVector2D(Size.X * .11, Size.Y * .24));
+    const FVector Right = FRotationMatrix(PC->GetControlRotation()).GetUnitAxis(EAxis::Y);
+    for (const double Height : {-94., 115.})
+        for (const double Side : {-50., 50.})
         {
-            if (TextBlock->GetText().IsEmpty()) continue;
-            const FGeometry& TextGeometry = TextBlock->GetCachedGeometry();
-            const FVector2D TopLeft = Geometry.AbsoluteToLocal(TextGeometry.GetAbsolutePosition());
-            const FVector2D BottomRight = Geometry.AbsoluteToLocal(
-                TextGeometry.LocalToAbsolute(TextGeometry.GetLocalSize()));
-            const FBox2D Reserved(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
-            if (Reserved.IsInside(Screen)) Screen.Y = FMath::Min(Reserved.Max.Y, Center.Y + Half.Y);
+            FVector2D Point;
+            if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+                PC, Origin + FVector(0, 0, Height) + Right * Side, Point, false)) BodyBounds += Point;
+        }
+    Reserved.Emplace(BodyBounds.Min - MarkerPadding, BodyBounds.Max + MarkerPadding);
+
+    const auto ReserveText = [&](const UTextBlock* Label)
+    {
+        if (Label->GetText().IsEmpty() || Label->GetRenderOpacity() <= 0.f || !Label->IsVisible()) return;
+        const FGeometry& Layout = Label->GetCachedGeometry();
+        const FVector2D TopLeft = Geometry.AbsoluteToLocal(Layout.GetAbsolutePosition());
+        const FVector2D BottomRight = Geometry.AbsoluteToLocal(Layout.LocalToAbsolute(Layout.GetLocalSize()));
+        Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
+    };
+    for (const UTextBlock* Label : {Objective.Get(), Prompt.Get(), Message.Get(), ProgressionReward.Get(),
+        Progression.Get(), SkillStatus.Get()})
+        ReserveText(Label);
+
+    if (const auto* Bar = Target->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible())
+    {
+        FVector2D BarPoint;
+        if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Bar->GetComponentLocation(), BarPoint, false))
+        {
+            const FVector2D BarSize = Bar->GetDrawSize();
+            const FVector2D BarStart = BarPoint - BarSize * Bar->GetPivot();
+            Reserved.Emplace(BarStart - MarkerPadding, BarStart + BarSize + MarkerPadding);
         }
     }
-    else if (!PC->FeedbackText().IsEmpty())
+
+    const FVector2D MarkerHalf = Marker->GetDesiredSize() * .5;
+    const FVector2D Min(FMath::Min(Center.X, MarkerHalf.X + 30), 110);
+    const FVector2D Max(FMath::Max(Center.X, Size.X - MarkerHalf.X - 30), FMath::Max(110., Size.Y - 100));
+    Screen = FVector2D(FMath::Clamp(Screen.X, Min.X, Max.X), FMath::Clamp(Screen.Y, Min.Y, Max.Y));
+    if (Reserved.ContainsByPredicate([&](const FBox2D& Box) { return Box.IsInside(Screen); }))
     {
-        const FVector2D FeedbackSize = Message->GetDesiredSize();
-        const FBox2D Reserved(
-            FVector2D(Center.X - FeedbackSize.X * .5, Size.Y - 116 - FeedbackSize.Y) - MarkerPadding,
-            FVector2D(Center.X + FeedbackSize.X * .5, Size.Y - 116) + MarkerPadding);
-        if (Reserved.IsInside(Screen)) Screen.Y = Reserved.Min.Y;
+        TArray<double, TInlineAllocator<20>> Columns{Screen.X, Min.X, Max.X};
+        TArray<double, TInlineAllocator<20>> Rows{Screen.Y, Min.Y, Max.Y};
+        for (const FBox2D& Box : Reserved)
+        {
+            Columns.Add(Box.Min.X - 1.);
+            Columns.Add(Box.Max.X + 1.);
+            Rows.Add(Box.Min.Y - 1.);
+            Rows.Add(Box.Max.Y + 1.);
+        }
+        double Nearest = TNumericLimits<double>::Max();
+        FVector2D Best = Screen;
+        for (double X : Columns)
+            for (double Y : Rows)
+            {
+                const FVector2D Candidate(X, Y);
+                const double Distance = (Candidate - Screen).SizeSquared();
+                if (X < Min.X || X > Max.X || Y < Min.Y || Y > Max.Y || Distance >= Nearest ||
+                    Reserved.ContainsByPredicate([&](const FBox2D& Box) { return Box.IsInside(Candidate); })) continue;
+                Best = Candidate;
+                Nearest = Distance;
+            }
+        Screen = Best;
     }
     MarkerSlot->SetPosition(Screen);
 }

@@ -24,6 +24,7 @@ class UAelorOpeningHUD;
 class UAelorSlopeRekindleOverlay;
 class ACameraActor;
 class UAelorInventoryPanel;
+class UAelorSkillPanel;
 class UChapterDirectorSubsystem;
 class APlayerStart;
 class AAelorMeadowBeacon;
@@ -57,6 +58,10 @@ struct FOpeningState
     UPROPERTY() bool bLegacyOutpostAward = false;
 
     static constexpr int32 MaxLevel = 30;
+    static constexpr int32 PrecisionPierce = 1;
+    static constexpr int32 PierceLevel = 15;
+    static constexpr int32 PierceCost = 3;
+    bool KnowsPierce() const { return (ActiveSkills & PrecisionPierce) != 0; }
     static int32 XPForLevel(int32 TargetLevel);
     void RecalculateProgression();
     bool HasValidProgression() const;
@@ -85,7 +90,7 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
-    static constexpr int32 CurrentVersion = 9;
+    static constexpr int32 CurrentVersion = 10;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
@@ -146,6 +151,9 @@ public:
     bool IsBowDrawing() const { return bBowDrawing; }
     float BowCharge() const;
     FText WeaponSwapGlyph() const;
+    FText PierceGlyph() const;
+    FKey SkillPanelKey() const;
+    float PierceCooldown() const;
     void SetBowActive(bool bActive);
     void CancelBow();
     void ClearArrows();
@@ -177,6 +185,13 @@ private:
     void Strike();
     void PressPrimary();
     void ReleasePrimary();
+    void CancelPrimary();
+    void StartPierce();
+    void ReleasePierce();
+    void CancelPierce();
+    void BeginBowDraw(bool bPierce);
+    void ReleaseBowShot();
+    void ToggleSkills();
     void StartBowAim();
     void StopBowAim();
     void SwitchWeapons();
@@ -220,6 +235,8 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> LampRevealAction;
     UPROPERTY() TObjectPtr<UInputAction> PauseAction;
     UPROPERTY() TObjectPtr<UInputAction> InventoryAction;
+    UPROPERTY() TObjectPtr<UInputAction> SkillPanelAction;
+    UPROPERTY() TObjectPtr<UInputAction> PierceAction;
     UPROPERTY() TObjectPtr<UInputAction> JumpAction;
     UPROPERTY() TObjectPtr<UInputAction> DodgeAction;
     FVector DodgeDirection = FVector::ZeroVector;
@@ -236,6 +253,8 @@ private:
     TArray<TWeakObjectPtr<AAelorFieldArrow>> FlyingArrows;
     double BowDrawStarted = 0.;
     double BowReleaseEnds = 0.;
+    double PierceReadyAt = 0.;
+    bool bPierceDrawing = false;
     float UnaimedSpeed = 435.f;
     bool bAimUsedControllerYaw = false;
     bool bAimUsedOrientToMovement = true;
@@ -298,6 +317,9 @@ public:
     void QuitGame();
     void TogglePause();
     void ToggleInventory();
+    void OpenSkills();
+    void CloseSkills();
+    FText LearnPierce();
     void CloseInventory();
     bool SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
     bool SetQuickItem(FName Id);
@@ -369,7 +391,7 @@ public:
     FProgressionAward OnProgressionAward;
 
 private:
-    enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending };
+    enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending, Skills };
     bool ReadCheckpoint(FOpeningState& Out, FName& Chapter) const;
     static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
     const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out) const;
@@ -563,6 +585,7 @@ private:
     UPROPERTY() TObjectPtr<UAelorOpeningMenu> Menu;
     UPROPERTY() TObjectPtr<UAelorOpeningHUD> HUD;
     UPROPERTY() TObjectPtr<UAelorInventoryPanel> InventoryPanel;
+    UPROPERTY() TObjectPtr<UAelorSkillPanel> SkillPanel;
     double ArrivalRequestTime = 0.;
     bool bArrivalMoveRequested = false;
     FVector ArrivalInputOrigin = FVector::ZeroVector;

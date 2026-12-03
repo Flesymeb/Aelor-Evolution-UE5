@@ -356,7 +356,7 @@ void AAelorOpeningController::NoteRiversideTravelControl()
 
 bool AAelorOpeningController::SaveRiversideProgress()
 {
-    if (!IsRiverside() || !IsPlaying() || !bRiversideCampaign) return false;
+    if (!IsRiverside() || (!IsPlaying() && Mode != EMode::Skills) || !bRiversideCampaign) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Version = UAelorOpeningSave::CurrentVersion;
     Save->ChapterId = UChapterDirectorSubsystem::RiversideId;

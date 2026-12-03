@@ -92,9 +92,10 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> Vitals;
     UPROPERTY() TObjectPtr<UTextBlock> Progression;
     UPROPERTY() TObjectPtr<UTextBlock> ProgressionReward;
+    UPROPERTY() TObjectPtr<UTextBlock> SkillStatus;
     UPROPERTY() TObjectPtr<UProgressBar> Experience;
     FDelegateHandle ProgressionSubscription;
-    double ProgressionRewardExpires = 0.;
+    float ProgressionRewardRemaining = 0.f;
     int32 DisplayedXP = 0;
     int32 RecentXP = 0;
     int32 RecentLevels = 0;

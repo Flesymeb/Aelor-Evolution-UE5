@@ -14,9 +14,9 @@ class AAelorFieldArrow : public AActor
     GENERATED_BODY()
 public:
     AAelorFieldArrow();
-    void Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage);
+    void Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage, bool bInPierce = false);
     void LaunchEnemy(AAelorMeadowGuard& Shooter, UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage);
-    void Impact(const FHitResult& Hit);
+    bool Impact(const FHitResult& Hit, bool bAllowPassThrough = false);
     virtual void Tick(float Delta) override;
 private:
     void Settle();
@@ -27,5 +27,7 @@ private:
     FVector FlightVelocity = FVector::ZeroVector;
     int32 Damage = 0;
     float RemainingFlight = 2.2f;
+    TArray<TWeakObjectPtr<AActor>, TInlineAllocator<4>> PiercedTargets;
+    bool bPierce = false;
     bool bFinished = false;
 };
