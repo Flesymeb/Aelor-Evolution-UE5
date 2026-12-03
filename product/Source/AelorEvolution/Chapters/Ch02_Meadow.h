@@ -133,6 +133,8 @@ public:
     void Retire();
     virtual bool IsRecovering() const;
     virtual bool BlocksStrikeFrom(const FVector& Origin) const;
+    bool RecoilFromParry(const AAelorOpeningPawn& Defender);
+    void ApplySwordDisplacement(const FVector& Origin, float Distance);
     virtual void LoseAttackTarget();
     virtual bool IsBridgeCaptain() const { return false; }
     float HealthFraction() const { return float(Health) / StartingHealth; }
@@ -158,7 +160,7 @@ protected:
     void HitWindow();
     void StepCommittedAttack(float DeltaSeconds);
     void FinishCommittedAttack(const TCHAR* Result);
-    bool ApplyAttackContact(APawn& Target, int32 Damage);
+    bool ApplyAttackContact(APawn& Target, int32 Damage, bool bBlockable = false);
     void ReleaseAttackToken();
     void SetTelegraph(bool bVisible);
     void PlayClip(UAnimSequence* Clip, bool bLoop);

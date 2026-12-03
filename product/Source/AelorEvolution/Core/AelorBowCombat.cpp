@@ -204,7 +204,7 @@ void AAelorOpeningPawn::SetBowActive(bool bActive)
         }
         else GetMesh()->bDisableMorphTarget = bSavedHeroMorphDisabled;
     }
-    CancelBow();
+    StopWeaponDefense();
     bBowActive = bActive;
     auto* PC = Cast<AAelorOpeningController>(Controller);
     if (bActive)
@@ -409,7 +409,7 @@ void AAelorOpeningPawn::PlayBowPose(UAnimSequence* Clip, bool bLoop, float Rate)
 
 void AAelorOpeningPawn::RestoreTravelPose()
 {
-    if (!CurrentBowPose || GetWorldTimerManager().IsTimerActive(MeadowHurtTimer)) return;
+    if (!CurrentBowPose || HurtMontage) return;
     CurrentBowPose = nullptr;
     if (auto* Anim = Loaded<UClass>(AelorArrivalAssets::TravelAnim)) GetMesh()->SetAnimInstanceClass(Anim);
 }
@@ -430,7 +430,7 @@ void AAelorOpeningPawn::TickBow(float Delta)
         PC->OnStateChanged.Broadcast();
     }
     if (bBowAiming && !CanAimBow()) CancelBow();
-    if (!GetWorldTimerManager().IsTimerActive(MeadowHurtTimer) && !bBowAiming && bBowActive && PC && PC->IsPlaying() && !bStriking && !bDrinking &&
+    if (!HurtMontage && !bBowAiming && bBowActive && PC && PC->IsPlaying() && !bStriking && !bDrinking &&
         GetCharacterMovement()->IsMovingOnGround() && GetVelocity().SizeSquared2D() < 18.f * 18.f)
         PlayBowPose(Loaded<UAnimSequence>(Idle), true);
     else if (!bBowAiming && !bStriking && !bDrinking) RestoreTravelPose();

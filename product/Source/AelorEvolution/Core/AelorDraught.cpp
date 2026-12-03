@@ -78,7 +78,7 @@ void AAelorOpeningPawn::UseDraught()
 {
     auto* PC = Cast<AAelorOpeningController>(Controller);
     if (!PC || bDrinking || FPlatformTime::Seconds() < GameplayInputResumedAt || !PC->CanStartDraught(*this)) return;
-    CancelBow();
+    StopWeaponDefense();
     PrimeDraughtAssets();
     if (DraughtAssets && !DraughtAssets->HasLoadCompleted()) { PC->NotifyDraughtLoading(); return; }
     auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(DrinkClip);

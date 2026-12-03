@@ -1,52 +1,242 @@
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/Ch02_Meadow.h"
 #include "Chapters/RiversideRampage.h"
+#include "Core/AelorSwordFeedback.h"
+#include "Core/AelorSwordNotify.h"
 #include "Core/ChapterArrivalAssets.h"
-#include "Animation/AnimSequence.h"
 #include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimSequence.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/AssetManager.h"
 #include "Engine/OverlapResult.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
-#include "Kismet/GameplayStatics.h"
-#include "Particles/ParticleSystem.h"
+#include "NiagaraSystem.h"
 #include "Perception/AISense_Hearing.h"
 #include "Sound/SoundBase.h"
-#include "TimerManager.h"
 
 namespace
 {
-constexpr float Startup = .23f;
-constexpr float ActiveEnd = .41f;
-constexpr float RecoveryEnd = .77f;
+const FName SwordSlot(TEXT("DefaultSlot"));
 constexpr float Reach = 170.f;
-constexpr TCHAR TravelAnim[] = TEXT("/Game/Aelor/Animation/Unarmed/ABP_AelorUnarmedTravel.ABP_AelorUnarmedTravel_C");
-constexpr TCHAR Attack[] = TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Animations/Attack_A_Fast.Attack_A_Fast");
-constexpr TCHAR Effects[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/P_SwordContact217.P_SwordContact217");
-constexpr TCHAR SwordAudioPath[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/");
+constexpr float ParryWindow = .18f;
+constexpr float HurtTime = .31f;
+constexpr TCHAR GuardClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Deflect_InPlace.Deflect_InPlace");
+
+struct FLightAttack
+{
+    const TCHAR* Clip;
+    float Duration;
+    float ContactStart;
+    float ContactEnd;
+    float ComboEnd;
+    int32 Damage;
+};
+
+constexpr FLightAttack Attacks[] = {
+    {TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Animations/Attack_A_Fast.Attack_A_Fast"), .77f, .23f, .39f, .63f, 34},
+    {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_B_Fast.Attack_B_Fast"), .71f, .21f, .37f, .58f, 34},
+    {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_C_Fast.Attack_C_Fast"), .86f, .29f, .46f, .70f, 40},
+};
+
+UAnimMontage* MakeActionMontage(USkeletalMeshComponent& Mesh, const TCHAR* ClipPath, float Duration)
+{
+    auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(ClipPath);
+    const USkeletalMesh* Rig = Mesh.GetSkeletalMeshAsset();
+    if (!Clip || !Rig || Clip->GetSkeleton() != Rig->GetSkeleton() || !Mesh.GetAnimInstance()) return nullptr;
+    // Dynamic montage creation does not apply its play-rate argument in UE 5.8.
+    auto* Montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Clip, SwordSlot, .06f, .10f);
+    if (Montage) Montage->RateScale = Clip->GetPlayLength() / Duration;
+    return Montage;
+}
+
+void AddCue(UAnimMontage& Montage, EAelorSwordCue Cue, FName Name, float Fraction)
+{
+    FAnimNotifyEvent& Event = Montage.Notifies.AddDefaulted_GetRef();
+    Event.NotifyName = Name;
+    auto* Notify = NewObject<UAelorSwordNotify>(&Montage);
+    Notify->Cue = Cue;
+    Event.Notify = Notify;
+    Event.Link(&Montage, Montage.GetPlayLength() * Fraction);
+}
+}
+
+void UAelorSwordNotify::Notify(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
+    const FAnimNotifyEventReference& EventReference)
+{
+    Super::Notify(Mesh, Animation, EventReference);
+    if (auto* Hero = Mesh ? Cast<AAelorOpeningPawn>(Mesh->GetOwner()) : nullptr)
+        Hero->OnSwordNotify(Cast<UAnimMontage>(Animation), Cue);
+}
+
+void AAelorOpeningPawn::PrimeSwordAssets()
+{
+    if (SwordAssets) return;
+    TArray<FSoftObjectPath> Paths;
+    for (const FLightAttack& Attack : Attacks) Paths.Emplace(Attack.Clip);
+    for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Whoosh,
+        AelorSwordAssets::FleshSound, AelorSwordAssets::MetalSound, AelorSwordAssets::StoneSound,
+        AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::LegacyImpact})
+        Paths.Emplace(Path);
+    SwordAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths),
+        FStreamableDelegate::CreateWeakLambda(this, []
+        {
+            for (const TCHAR* Path : {AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone})
+            {
+                auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(Path);
+                if (!System) continue;
+#if WITH_EDITORONLY_DATA
+                if (System->NeedsRequestCompile()) System->RequestCompile(false);
+#endif
+                System->PrecacheAssetPSOs();
+            }
+        }));
+}
+
+bool AAelorOpeningPawn::CanUseSword() const
+{
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    return PC && PC->IsCombatEnabled() && !bBowActive && !bDrinking && !bDodging && !HurtMontage &&
+        FPlatformTime::Seconds() >= GameplayInputResumedAt && GetCharacterMovement()->IsMovingOnGround();
 }
 
 void AAelorOpeningPawn::Strike()
 {
-    auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (!PC || !PC->IsCombatEnabled() || bStriking || bDrinking || bDodging || FPlatformTime::Seconds() < GameplayInputResumedAt || !GetCharacterMovement()->IsMovingOnGround()) return;
-    if (!SwordAttack) SwordAttack = LoadObject<UAnimSequence>(nullptr, Attack);
-    if (!StrikeSound) StrikeSound = LoadObject<USoundBase>(nullptr, *(FString(SwordAudioPath) + TEXT("knifeSlice.knifeSlice")));
-    GetCharacterMovement()->StopMovementImmediately();
-    ConsumeMovementInputVector();
-    SetActorRotation(FRotator(0, PC->GetControlRotation().Yaw, 0));
+    if (!CanUseSword() || GuardMontage) return;
+    if (bStriking)
+    {
+        if (bComboWindow && !bComboBuffered && SwordSegment + 1 < UE_ARRAY_COUNT(Attacks))
+        {
+            bComboBuffered = true;
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword buffered segment=%d"), SwordSegment + 2);
+        }
+        return;
+    }
+    PrimeSwordAssets();
+    StartSwordSegment(0);
+}
+
+void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
+{
+    const FLightAttack& Attack = Attacks[Segment];
+    auto* Montage = MakeActionMontage(*GetMesh(), Attack.Clip, Attack.Duration);
+    auto* Anim = GetMesh()->GetAnimInstance();
+    if (!Montage || !Anim) return;
+    AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("SwordContactOpen"), Attack.ContactStart / Attack.Duration);
+    AddCue(*Montage, EAelorSwordCue::ComboOpen, TEXT("SwordComboOpen"), (Attack.ContactStart + .06f) / Attack.Duration);
+    AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("SwordContactClose"), Attack.ContactEnd / Attack.Duration);
+    AddCue(*Montage, EAelorSwordCue::ComboClose, TEXT("SwordComboClose"), Attack.ComboEnd / Attack.Duration);
+    Montage->SortNotifies();
+    if (Anim->Montage_Play(Montage, 1.f) <= 0.f) return;
+
+    SwordActionOwner = Anim;
+    SwordMontage = Montage;
+    SwordSegment = Segment;
     bStriking = true;
     bSolidContact = false;
-    StrikeElapsed = 0.f;
+    bStrikeWindow = false;
+    bStrikeSamplePending = false;
+    bComboWindow = false;
+    bComboBuffered = false;
     StrikeHitActors.Reset();
-    if (SwordAttack)
-    {
-        GetMesh()->PlayAnimation(SwordAttack, false);
-        GetMesh()->SetPlayRate(SwordAttack->GetPlayLength() / RecoveryEnd);
-    }
-    if (StrikeSound) UGameplayStatics::PlaySoundAtLocation(this, StrikeSound, GetActorLocation(), .6f);
+    FOnMontageEnded End;
+    End.BindUObject(this, &AAelorOpeningPawn::OnSwordMontageEnded);
+    Anim->Montage_SetEndDelegate(End, Montage);
+    GetCharacterMovement()->StopMovementImmediately();
+    ConsumeMovementInputVector();
+    SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     UAISense_Hearing::ReportNoiseEvent(this, GetActorLocation(), .9f, this, 850.f);
-    GetWorldTimerManager().SetTimer(StrikeFinishTimer, this, &AAelorOpeningPawn::FinishStrike, RecoveryEnd, false);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword started segment=%d clip=%s anim=%s"), Segment + 1,
+        Attack.Clip, *GetNameSafe(Anim->GetClass()));
+}
+
+void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCue Cue)
+{
+    if (!bStriking || Montage != SwordMontage) return;
+    switch (Cue)
+    {
+        case EAelorSwordCue::ContactOpen: bStrikeWindow = bStrikeSamplePending = true; break;
+        case EAelorSwordCue::ContactClose: bStrikeWindow = false; break;
+        case EAelorSwordCue::ComboOpen: bComboWindow = true; break;
+        case EAelorSwordCue::ComboClose: bComboWindow = false; break;
+    }
+    if (Cue == EAelorSwordCue::ContactOpen)
+    {
+        PlaySwordSound(AelorArrivalAssets::FindLoaded<USoundBase>(AelorSwordAssets::Whoosh),
+            GetActorLocation(), .6f, 1.f + SwordSegment * .07f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword contact opened segment=%d"), SwordSegment + 1);
+    }
+}
+
+void AAelorOpeningPawn::OnSwordMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+    if (Montage == HurtMontage)
+    {
+        HurtMontage = nullptr;
+        return;
+    }
+    if (Montage == GuardMontage)
+    {
+        GuardMontage = nullptr;
+        return;
+    }
+    if (Montage != SwordMontage) return;
+    const int32 Next = SwordSegment + 1;
+    const bool bContinue = !bInterrupted && bComboBuffered && Next < UE_ARRAY_COUNT(Attacks) && CanUseSword();
+    SwordMontage = nullptr;
+    bStriking = bStrikeWindow = bStrikeSamplePending = bComboWindow = bComboBuffered = false;
+    StrikeHitActors.Reset();
+    if (bInterrupted) ClearSwordFeedback();
+    if (bContinue) StartSwordSegment(Next);
+}
+
+void AAelorOpeningPawn::StartWeaponDefense()
+{
+    if (bBowActive)
+    {
+        StartBowAim();
+        return;
+    }
+    if (!CanUseSword() || bStriking || GuardMontage) return;
+    auto* Montage = MakeActionMontage(*GetMesh(), GuardClip, .48f);
+    auto* Anim = GetMesh()->GetAnimInstance();
+    if (!Montage || !Anim || Anim->Montage_Play(Montage, 1.f) <= 0.f) return;
+    SwordActionOwner = Anim;
+    GuardMontage = Montage;
+    GuardPressedAt = GetWorld()->GetTimeSeconds();
+    bParrySpent = false;
+    FOnMontageEnded End;
+    End.BindUObject(this, &AAelorOpeningPawn::OnSwordMontageEnded);
+    Anim->Montage_SetEndDelegate(End, Montage);
+    GetCharacterMovement()->StopMovementImmediately();
+    SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword guard raised"));
+}
+
+void AAelorOpeningPawn::StopWeaponDefense()
+{
+    if (bBowActive) StopBowAim();
+    if (!GuardMontage) return;
+    UAnimMontage* Previous = GuardMontage;
+    GuardMontage = nullptr;
+    if (auto* Anim = GetMesh()->GetAnimInstance()) Anim->Montage_Stop(.09f, Previous);
+}
+
+bool AAelorOpeningPawn::DefendAgainst(AAelorMeadowGuard& Attacker, int32& Damage, bool bBlockable)
+{
+    if (!GuardMontage || !CanUseSword() || !bBlockable) return false;
+    const FVector Direction = (Attacker.GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+    if (FVector::DotProduct(GetActorForwardVector(), Direction) < .60f) return false;
+    const bool bParried = !bParrySpent && GetWorld()->GetTimeSeconds() - GuardPressedAt <= ParryWindow &&
+        Attacker.RecoilFromParry(*this);
+    bParrySpent = true;
+    const FVector Point = GetActorLocation() + Direction * 42. + FVector(0, 0, 22.);
+    PlaySwordContact(bParried ? EAelorSwordContact::Parry : EAelorSwordContact::Block, &Attacker, Point, Direction);
+    Damage = bParried ? 0 : FMath::Max(1, FMath::DivideAndRoundUp(Damage, 4));
+    return true;
 }
 
 void AAelorOpeningPawn::Tick(float DeltaSeconds)
@@ -55,16 +245,28 @@ void AAelorOpeningPawn::Tick(float DeltaSeconds)
     TickDodge(DeltaSeconds);
     TickDraught();
     TickBow(DeltaSeconds);
-    if (!bStriking) return;
-    auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (!PC || !PC->IsCombatEnabled() || !GetCharacterMovement()->IsMovingOnGround())
+    TickSwordFeedback();
+    if (!bStriking && !GuardMontage && !HurtMontage) return;
+
+    auto* Anim = GetMesh()->GetAnimInstance();
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (!Anim || Anim != SwordActionOwner.Get() || !PC || !PC->IsPlaying() || PC->GetOpeningState().CurrentHealth <= 0 ||
+        ((bStriking || GuardMontage) && !CanUseSword()))
     {
         CancelStrike();
         return;
     }
-    const float Before = StrikeElapsed;
-    StrikeElapsed += DeltaSeconds;
-    if (Before <= ActiveEnd && StrikeElapsed >= Startup) ResolveStrike();
+    if (GuardMontage && Anim->Montage_GetPlayRate(GuardMontage) > 0.f &&
+        Anim->Montage_GetPosition(GuardMontage) >= GuardMontage->GetPlayLength() * .36f)
+    {
+        Anim->Montage_SetPosition(GuardMontage, GuardMontage->GetPlayLength() * .36f);
+        Anim->Montage_SetPlayRate(GuardMontage, 0.f);
+    }
+    if (bStriking && (bStrikeWindow || bStrikeSamplePending))
+    {
+        bStrikeSamplePending = false;
+        ResolveStrike();
+    }
 }
 
 void AAelorOpeningPawn::ResolveStrike()
@@ -73,110 +275,82 @@ void AAelorOpeningPawn::ResolveStrike()
     const FVector Center = GetActorLocation() + FVector(0, 0, 14);
     const FVector Forward = GetActorForwardVector();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorSwordHit), false, this);
-    TArray<FHitResult> Contacts;
-    const bool bObstructed = GetWorld()->SweepMultiByChannel(Contacts, Center, Center + Forward * Reach,
-        FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(28.f), Query);
-
-    // Gather pawn overlaps separately. Visibility provides the true obstruction for each hit,
-    // including angled cover that does not intersect the center of the swing.
     TArray<FOverlapResult> Potential;
     GetWorld()->OverlapMultiByObjectType(Potential, Center + Forward * 84.f, FQuat::Identity,
         FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(110.f), Query);
-    for (const FOverlapResult& Overlap : Potential)
-    {
-        auto* Target = Cast<AAelorMeadowGuard>(Overlap.GetActor());
-        if (!IsValid(Target) || StrikeHitActors.Contains(Target)) continue;
-        const FVector Offset = Target->GetActorLocation() - GetActorLocation();
-        if (Offset.SizeSquared2D() > FMath::Square(Reach + 24.f) || FMath::Abs(Offset.Z) > 95.f ||
-            FVector::DotProduct(Forward, Offset.GetSafeNormal2D()) < .63f) continue;
-        FHitResult Wall;
-        const FVector To = Target->GetActorLocation() + FVector(0, 0, 16);
-        const bool bBlocked = GetWorld()->LineTraceSingleByChannel(Wall, Center, To, ECC_Visibility, Query);
-        if (bBlocked && Wall.GetActor() != Target) continue;
-        if (PC->IsRouteGuardActive(*Target) && Target->BlocksStrikeFrom(GetActorLocation()))
-        {
-            StrikeHitActors.Add(Target);
-            PlayContact(bBlocked ? Wall.ImpactPoint : To - Offset.GetSafeNormal2D() * 28.f, true);
-            continue;
-        }
-        if (Target->ReceiveStrike(*this, 34))
-        {
-            StrikeHitActors.Add(Target);
-            PlayContact(bBlocked ? Wall.ImpactPoint : To - Offset.GetSafeNormal2D() * 28.f, false);
-        }
-    }
-    for (const FOverlapResult& Overlap : Potential)
-    {
-        auto* Boss = Cast<AAelorRiversideRampage>(Overlap.GetActor());
-        if (!IsValid(Boss) || StrikeHitActors.Contains(Boss)) continue;
-        const FVector Offset = Boss->GetActorLocation() - Center;
-        if (FVector::DotProduct(Forward, Offset.GetSafeNormal2D()) < .55) continue;
-        // Trace to the capsule at sword height so a large target is hittable from its edge.
-        const FVector To(Offset.X + Center.X, Offset.Y + Center.Y, Center.Z);
-        FHitResult Hit;
-        if (!GetWorld()->LineTraceSingleByChannel(Hit, Center, To, ECC_Visibility, Query) ||
-            Hit.GetActor() != Boss || Hit.Distance > Reach + 24.f) continue;
-        if (Boss->ReceiveStrike(*this, 34))
-        {
-            StrikeHitActors.Add(Boss);
-            PlayContact(Hit.ImpactPoint, false);
-        }
-    }
-    if (!bSolidContact && bObstructed && !Contacts.IsEmpty())
-    {
-        const FHitResult& Solid = Contacts.Last();
-        if (Solid.bBlockingHit && !Cast<APawn>(Solid.GetActor()))
-        {
-            bSolidContact = true;
-            PlayContact(Solid.ImpactPoint, true);
-        }
-    }
-}
 
-void AAelorOpeningPawn::PlayContact(const FVector& At, bool bSolid)
-{
-    if (!ContactSound) ContactSound = LoadObject<USoundBase>(nullptr, *(FString(SwordAudioPath) + TEXT("chop.chop")));
-    if (!SolidSound) SolidSound = LoadObject<USoundBase>(nullptr, *(FString(SwordAudioPath) + TEXT("metalClick.metalClick")));
-    if (!ContactEffect) ContactEffect = LoadObject<UParticleSystem>(nullptr, Effects);
-    if (auto* Sound = bSolid ? SolidSound.Get() : ContactSound.Get())
-        UGameplayStatics::PlaySoundAtLocation(this, Sound, At, bSolid ? .5f : .75f);
-    if (ContactEffect)
-        UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ContactEffect, At, FRotator::ZeroRotator,
-            FVector(bSolid ? .5f : .8f), true, EPSCPoolMethod::AutoRelease);
+    const int32 Damage = Attacks[SwordSegment].Damage;
+    for (const FOverlapResult& Overlap : Potential)
+    {
+        AActor* Target = Overlap.GetActor();
+        if (!IsValid(Target) || StrikeHitActors.Contains(Target)) continue;
+        auto* Guard = Cast<AAelorMeadowGuard>(Target);
+        auto* Boss = Cast<AAelorRiversideRampage>(Target);
+        if ((!Guard && !Boss) || (Guard && !PC->IsRouteGuardActive(*Guard))) continue;
+
+        const FVector Offset = Target->GetActorLocation() - Center;
+        const FVector Direction = Offset.GetSafeNormal2D();
+        if (FVector::DotProduct(Forward, Direction) < (Boss ? .55f : .63f)) continue;
+        if (Guard && (Offset.SizeSquared2D() > FMath::Square(Reach + 24.f) || FMath::Abs(Offset.Z) > 95.f)) continue;
+
+        const FVector To = Boss ? FVector(Target->GetActorLocation().X, Target->GetActorLocation().Y, Center.Z) :
+            Target->GetActorLocation() + FVector(0, 0, 16);
+        FHitResult Hit;
+        const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Center, To, ECC_Visibility, Query);
+        if ((bHit && Hit.GetActor() != Target) || (Boss && (!bHit || Hit.Distance > Reach + 24.f))) continue;
+
+        const bool bShield = Guard && Guard->BlocksStrikeFrom(GetActorLocation());
+        const bool bDamaged = !bShield && (Guard ? Guard->ReceiveStrike(*this, Damage) : Boss->ReceiveStrike(*this, Damage));
+        if (!bShield && !bDamaged) continue;
+        // Some reactions start a cinematic and release the montage inside ReceiveStrike.
+        if (!bStriking) return;
+        StrikeHitActors.Add(Target);
+        PlaySwordContact(bShield ? EAelorSwordContact::Shield : EAelorSwordContact::Flesh, Target,
+            bHit ? FVector(Hit.ImpactPoint) : To - Direction * 28.f, bHit ? FVector(Hit.ImpactNormal) : -Direction);
+    }
+
+    FHitResult Wall;
+    if (!bSolidContact && GetWorld()->SweepSingleByChannel(Wall, Center, Center + Forward * Reach, FQuat::Identity,
+        ECC_Visibility, FCollisionShape::MakeSphere(28.f), Query) && !Cast<APawn>(Wall.GetActor()))
+    {
+        bSolidContact = true;
+        PlaySwordContact(EAelorSwordContact::Wall, Wall.GetActor(), Wall.ImpactPoint, Wall.ImpactNormal);
+    }
 }
 
 void AAelorOpeningPawn::ReactToMeadowHit(const FVector& Origin)
 {
-    if (auto* Hurt = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::HeroHurt))
-    {
-        GetMesh()->PlayAnimation(Hurt, false);
-        GetMesh()->SetPlayRate(Hurt->GetPlayLength() / .31f);
-        GetWorldTimerManager().SetTimer(MeadowHurtTimer, this, &AAelorOpeningPawn::FinishMeadowHurt, .31f, false);
-    }
-    GameplayInputResumedAt = FMath::Max(GameplayInputResumedAt, FPlatformTime::Seconds() + .31);
-    GetCharacterMovement()->AddImpulse((GetActorLocation() - Origin).GetSafeNormal2D() * 155.f, true);
-}
-
-void AAelorOpeningPawn::FinishMeadowHurt()
-{
     const auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (!PC || PC->GetOpeningState().CurrentHealth <= 0 || bStriking || bDrinking || bBowAiming) return;
-    CurrentBowPose = nullptr;
-    if (auto* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim))
-        GetMesh()->SetAnimInstanceClass(Anim);
-}
-
-void AAelorOpeningPawn::FinishStrike()
-{
-    bStriking = false;
-    StrikeHitActors.Reset();
-    if (SwordAttack)
-        if (auto* Anim = LoadClass<UAnimInstance>(nullptr, TravelAnim)) GetMesh()->SetAnimInstanceClass(Anim);
+    if (!PC || !PC->IsPlaying()) return;
+    if (auto* Montage = MakeActionMontage(*GetMesh(), AelorArrivalAssets::HeroHurt, HurtTime))
+    {
+        auto* Anim = GetMesh()->GetAnimInstance();
+        if (Anim->Montage_Play(Montage, 1.f) > 0.f)
+        {
+            SwordActionOwner = Anim;
+            HurtMontage = Montage;
+            FOnMontageEnded End;
+            End.BindUObject(this, &AAelorOpeningPawn::OnSwordMontageEnded);
+            Anim->Montage_SetEndDelegate(End, Montage);
+        }
+    }
+    GameplayInputResumedAt = FMath::Max(GameplayInputResumedAt, FPlatformTime::Seconds() + HurtTime);
+    GetCharacterMovement()->AddImpulse((GetActorLocation() - Origin).GetSafeNormal2D() * 155.f, true);
 }
 
 void AAelorOpeningPawn::CancelStrike()
 {
-    if (!bStriking) return;
-    GetWorldTimerManager().ClearTimer(StrikeFinishTimer);
-    FinishStrike();
+    UAnimMontage* StrikeToStop = SwordMontage;
+    UAnimMontage* HurtToStop = HurtMontage;
+    SwordMontage = HurtMontage = nullptr;
+    SwordActionOwner.Reset();
+    bStriking = bStrikeWindow = bStrikeSamplePending = bComboWindow = bComboBuffered = false;
+    StrikeHitActors.Reset();
+    if (auto* Anim = GetMesh()->GetAnimInstance())
+    {
+        if (StrikeToStop) Anim->Montage_Stop(.08f, StrikeToStop);
+        if (HurtToStop) Anim->Montage_Stop(.08f, HurtToStop);
+    }
+    if (GuardMontage) StopWeaponDefense();
+    ClearSwordFeedback();
 }

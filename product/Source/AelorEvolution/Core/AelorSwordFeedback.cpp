@@ -1,0 +1,143 @@
+#include "Chapters/Ch01_Village.h"
+#include "Chapters/Ch02_Meadow.h"
+#include "Core/AelorSwordFeedback.h"
+#include "Core/ChapterArrivalAssets.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
+#include "Particles/ParticleSystem.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+namespace
+{
+constexpr float HitStopSeconds = .050f;
+constexpr float CameraImpulseSeconds = .15f;
+constexpr float ImpactDilation = .05f;
+}
+
+void AAelorOpeningPawn::PlaySwordSound(USoundBase* Sound, const FVector& Point, float Volume, float Pitch)
+{
+    if (!Sound) return;
+    if (!SwordAttenuation)
+    {
+        SwordAttenuation = NewObject<USoundAttenuation>(this);
+        SwordAttenuation->Attenuation.AttenuationShapeExtents = FVector(120.f, 0.f, 0.f);
+        SwordAttenuation->Attenuation.FalloffDistance = 850.f;
+    }
+    SwordSounds.RemoveAll([](const auto& Cue) { return !Cue.IsValid(); });
+    if (auto* Audio = UGameplayStatics::SpawnSoundAtLocation(this, Sound, Point, FRotator::ZeroRotator,
+        Volume, Pitch, 0.f, SwordAttenuation))
+        SwordSounds.Add(Audio);
+}
+
+void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Target, const FVector& Point,
+    const FVector& Normal)
+{
+    const bool bFlesh = Outcome == EAelorSwordContact::Flesh;
+    const bool bWall = Outcome == EAelorSwordContact::Wall;
+    const bool bParry = Outcome == EAelorSwordContact::Parry;
+    const TCHAR* EffectPath = bFlesh ? AelorSwordAssets::Flesh : bWall ? AelorSwordAssets::Stone : AelorSwordAssets::Metal;
+    const TCHAR* SoundPath = bFlesh ? AelorSwordAssets::FleshSound : bWall ? AelorSwordAssets::StoneSound : AelorSwordAssets::MetalSound;
+    auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(EffectPath);
+    auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(SoundPath);
+    PlaySwordSound(Sound, Point, bParry ? .95f : .72f, bParry ? 1.22f : 1.f);
+    if (System)
+    {
+        SwordParticles.RemoveAll([](const auto& Effect) { return !Effect.IsValid(); });
+        if (auto* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, Point, Normal.Rotation(),
+            FVector(bParry ? .85f : .60f), true, false, ENCPoolMethod::None))
+        {
+            Effect->SetSystemFixedBounds(FBox(FVector(-350.f), FVector(350.f)));
+            Effect->Activate();
+            SwordParticles.Add(Effect);
+        }
+    }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword resolved segment=%d outcome=%s target=%s effect=%s sound=%s point=%s normal=%s"),
+        bStriking ? SwordSegment + 1 : 0, bFlesh ? TEXT("flesh") : bWall ? TEXT("wall") :
+        bParry ? TEXT("parry") : Outcome == EAelorSwordContact::Block ? TEXT("block") : TEXT("shield"),
+        *GetNameSafe(Target), *GetNameSafe(System), *GetNameSafe(Sound), *Point.ToCompactString(), *Normal.ToCompactString());
+
+    auto* Guard = Cast<AAelorMeadowGuard>(Target);
+    if (bFlesh && Guard) Guard->ApplySwordDisplacement(GetActorLocation(), 24.f + SwordSegment * 7.f);
+    if (bWall || (Guard && Guard->IsDefeated()) || GetWorldTimerManager().IsTimerActive(SwordHitStopTimer)) return;
+
+    // Keep the world clock, input, AI timers and music running. Slow only the
+    // participants' poses for one bounded interval. Mesh ticks have a
+    // separate rate from AActor::Tick, including character root-motion ticks.
+    HeroDilationBeforeHit = GetMesh()->GlobalAnimRateScale;
+    GetMesh()->GlobalAnimRateScale *= ImpactDilation;
+    if (auto* Character = Cast<ACharacter>(Target); IsValid(Character) && (!Guard || !Guard->IsDefeated()))
+    {
+        HitStopVictim = Character;
+        VictimDilationBeforeHit = Character->GetMesh()->GlobalAnimRateScale;
+        Character->GetMesh()->GlobalAnimRateScale *= ImpactDilation;
+    }
+    GetWorldTimerManager().SetTimer(SwordHitStopTimer, this, &AAelorOpeningPawn::RestoreHitStop, HitStopSeconds, false);
+    CameraImpulseStartedAt = GetWorld()->GetTimeSeconds();
+    CameraImpulseStrength = bParry ? .85f : SwordSegment == 2 ? .62f : .40f;
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword impact pause requested_s=%.3f camera_deg=%.2f"),
+        HitStopSeconds, CameraImpulseStrength);
+}
+
+void AAelorOpeningPawn::RestoreHitStop()
+{
+    GetMesh()->GlobalAnimRateScale = HeroDilationBeforeHit;
+    if (auto* Victim = Cast<ACharacter>(HitStopVictim.Get()))
+        Victim->GetMesh()->GlobalAnimRateScale = VictimDilationBeforeHit;
+    if (CameraImpulseStartedAt >= 0.)
+        UE_LOG(LogTemp, Display, TEXT("Aelor: sword impact pause restored_s=%.3f mesh_rate=%.2f"),
+            GetWorld()->GetTimeSeconds() - CameraImpulseStartedAt, GetMesh()->GlobalAnimRateScale);
+    HitStopVictim.Reset();
+    GetWorldTimerManager().ClearTimer(SwordHitStopTimer);
+}
+
+void AAelorOpeningPawn::TickSwordFeedback()
+{
+    if (CameraImpulseStartedAt < 0.) return;
+    const float Phase = (GetWorld()->GetTimeSeconds() - CameraImpulseStartedAt) / CameraImpulseSeconds;
+    View->ClearAdditiveOffset();
+    if (Phase >= 1.f)
+    {
+        CameraImpulseStartedAt = -1.;
+        return;
+    }
+    const float Pitch = CameraImpulseStrength * FMath::Sin(2.f * UE_PI * Phase) * (1.f - Phase);
+    View->AddAdditiveOffset(FTransform(FRotator(Pitch, 0, Pitch * .3f)), 0.f);
+}
+
+void AAelorOpeningPawn::ClearSwordFeedback()
+{
+    if (SwordHitStopTimer.IsValid()) RestoreHitStop();
+    if (CameraImpulseStartedAt >= 0.)
+    {
+        View->ClearAdditiveOffset();
+        CameraImpulseStartedAt = -1.;
+    }
+    for (const auto& Entry : SwordParticles)
+        if (auto* Effect = Entry.Get()) Effect->DestroyComponent();
+    SwordParticles.Reset();
+    for (const auto& Entry : SwordSounds)
+        if (auto* Audio = Entry.Get()) Audio->Stop();
+    SwordSounds.Reset();
+}
+
+void AAelorOpeningPawn::PlayContact(const FVector& At, bool bSolid)
+{
+    // Bow and enemy callers retain their existing presentation.
+    if (!ContactSound) ContactSound = LoadObject<USoundBase>(nullptr, AelorSwordAssets::FleshSound);
+    if (!SolidSound) SolidSound = LoadObject<USoundBase>(nullptr, AelorSwordAssets::MetalSound);
+    if (!ContactEffect) ContactEffect = LoadObject<UParticleSystem>(nullptr, AelorSwordAssets::LegacyImpact);
+    if (auto* Sound = bSolid ? SolidSound.Get() : ContactSound.Get())
+        UGameplayStatics::PlaySoundAtLocation(this, Sound, At, bSolid ? .5f : .75f);
+    if (ContactEffect)
+        UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ContactEffect, At, FRotator::ZeroRotator,
+            FVector(bSolid ? .5f : .8f), true, EPSCPoolMethod::AutoRelease);
+}

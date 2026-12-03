@@ -146,36 +146,6 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareChapter(
     return PrepareVillage(Level, Start) ? EArrivalResult::Ready : EArrivalResult::Rejected;
 }
 
-bool AAelorOpeningController::TakeMeadowHit(int32 Amount)
-{
-    if (!IsPlaying() || !IsMeadow() || Amount <= 0) return false;
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (State.CurrentHealth <= 0 || Now < MeadowPlayerRecoveryUntil) return false;
-
-    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
-    {
-        if (Hero->IsDodgeInvulnerable()) return false;
-        Hero->CancelDodge();
-        Hero->CancelDraught();
-        Hero->CancelStrike();
-        Hero->CancelBow();
-    }
-    MeadowPlayerRecoveryUntil = Now + .48;
-    State.CurrentHealth = FMath::Max(0, State.CurrentHealth - Amount);
-    OnStateChanged.Broadcast();
-    UE_LOG(LogTemp, Display, TEXT("Aelor: sentry landed a legal hit health=%d"), State.CurrentHealth);
-    if (State.CurrentHealth == 0)
-    {
-        // Schedule reset outside the guard hit stack. This is diagnostic retry, not campaign death UI.
-        GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]
-        {
-            if (!IsMeadow() || !IsPlaying()) return;
-            ReloadMeadowCheckpoint();
-        }));
-    }
-    return true;
-}
-
 AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(ULevel* Level, const APlayerStart& Start)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(AelorPrepareMeadow);

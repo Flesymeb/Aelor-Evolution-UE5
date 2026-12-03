@@ -32,7 +32,7 @@ void AAelorOpeningPawn::StartDodge()
     DodgeDirection = GetPendingMovementInputVector().GetSafeNormal2D();
     if (DodgeDirection.IsNearlyZero()) DodgeDirection = Movement->GetCurrentAcceleration().GetSafeNormal2D();
     if (DodgeDirection.IsNearlyZero()) DodgeDirection = GetActorForwardVector().GetSafeNormal2D();
-    CancelBow();
+    StopWeaponDefense();
     StopJumping();
     ConsumeMovementInputVector();
     Movement->StopMovementImmediately();

@@ -120,6 +120,13 @@ public:
     UPROPERTY(EditInstanceOnly) EOpeningLandmark Kind = EOpeningLandmark::Isha;
 };
 
+class UAnimInstance;
+class UAudioComponent;
+class USoundAttenuation;
+class UNiagaraComponent;
+enum class EAelorSwordCue : uint8;
+enum class EAelorSwordContact : uint8;
+
 UCLASS()
 class AAelorOpeningPawn : public ACharacter
 {
@@ -144,6 +151,8 @@ public:
     void HideSwordVisual() { SetSwordVisible(false); }
     bool IsBusyForInventory() const;
     void CancelStrike();
+    void OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCue Cue);
+    bool DefendAgainst(AAelorMeadowGuard& Attacker, int32& Damage, bool bBlockable);
     void CancelDodge();
     bool IsDodgeInvulnerable() const;
     void RebuildGameplayMappings();
@@ -173,14 +182,23 @@ private:
     void TickBow(float Delta);
     void PlayBowPose(UAnimSequence* Clip, bool bLoop, float PlayRate = 1.f);
     void RestoreTravelPose();
-    void FinishMeadowHurt();
     void FinishBowRelease();
     bool CanAimBow() const;
     void UseDraught();
     void TickDraught();
     void EndDraught(bool bInterrupted);
+    void PrimeSwordAssets();
+    void StartWeaponDefense();
+    void StopWeaponDefense();
+    bool CanUseSword() const;
+    void StartSwordSegment(int32 Segment);
+    void OnSwordMontageEnded(UAnimMontage* Montage, bool bInterrupted);
     void ResolveStrike();
-    void FinishStrike();
+    void PlaySwordContact(EAelorSwordContact Outcome, AActor* Target, const FVector& Point, const FVector& Normal);
+    void PlaySwordSound(USoundBase* Sound, const FVector& Point, float Volume, float Pitch = 1.f);
+    void RestoreHitStop();
+    void ClearSwordFeedback();
+    void TickSwordFeedback();
     void Pause();
     void ToggleInventory();
     void SetSwordVisible(bool bVisible);
@@ -231,15 +249,31 @@ private:
     bool bDraughtCommitted = false;
     double GameplayInputResumedAt = 0.;
     TSharedPtr<FStreamableHandle> DraughtAssets;
-    UPROPERTY() TObjectPtr<UAnimSequence> SwordAttack;
-    UPROPERTY() TObjectPtr<USoundBase> StrikeSound;
+    UPROPERTY() TObjectPtr<USoundAttenuation> SwordAttenuation;
     UPROPERTY() TObjectPtr<USoundBase> ContactSound;
     UPROPERTY() TObjectPtr<USoundBase> SolidSound;
     UPROPERTY() TObjectPtr<UParticleSystem> ContactEffect;
-    FTimerHandle StrikeFinishTimer;
-    FTimerHandle MeadowHurtTimer;
+    TSharedPtr<FStreamableHandle> SwordAssets;
+    TWeakObjectPtr<UAnimInstance> SwordActionOwner;
+    UPROPERTY() TObjectPtr<UAnimMontage> SwordMontage;
+    UPROPERTY() TObjectPtr<UAnimMontage> GuardMontage;
+    UPROPERTY() TObjectPtr<UAnimMontage> HurtMontage;
+    FTimerHandle SwordHitStopTimer;
+    TWeakObjectPtr<AActor> HitStopVictim;
+    TArray<TWeakObjectPtr<UNiagaraComponent>> SwordParticles;
+    TArray<TWeakObjectPtr<UAudioComponent>> SwordSounds;
+    float HeroDilationBeforeHit = 1.f;
+    float VictimDilationBeforeHit = 1.f;
+    double CameraImpulseStartedAt = -1.;
+    float CameraImpulseStrength = 0.f;
+    double GuardPressedAt = 0.;
+    bool bParrySpent = false;
     TSet<TWeakObjectPtr<AActor>> StrikeHitActors;
-    float StrikeElapsed = 0.f;
+    int32 SwordSegment = 0;
+    bool bStrikeWindow = false;
+    bool bStrikeSamplePending = false;
+    bool bComboWindow = false;
+    bool bComboBuffered = false;
     bool bStriking = false;
     bool bSolidContact = false;
     TWeakObjectPtr<ULocalPlayer> MappingOwner;
@@ -294,11 +328,10 @@ public:
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);
     void ReloadMeadowCheckpoint();
     void OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated);
-    bool TakeMeadowHit(int32 Amount);
     bool IsMeadowGuardActive(const AAelorMeadowGuard& Candidate) const;
     bool IsRouteGuardActive(const AAelorMeadowGuard& Candidate) const;
     void OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor);
-    bool TakeRouteGuardHit(const AAelorMeadowGuard& GuardActor, int32 Amount);
+    bool TakeRouteGuardHit(AAelorMeadowGuard& GuardActor, int32 Amount, bool bBlockable = false, bool* bDefended = nullptr);
     bool ReserveMeadowAttack(AAelorMeadowGuard& Guard);
     void ReleaseMeadowAttack(AAelorMeadowGuard& Guard);
     bool HoldsMeadowAttack(const AAelorMeadowGuard& Guard) const;

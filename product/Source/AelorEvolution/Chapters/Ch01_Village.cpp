@@ -245,9 +245,9 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
         Input->BindAction(StrikeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::PressPrimary);
         Input->BindAction(StrikeAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::ReleasePrimary);
         Input->BindAction(StrikeAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelBow);
-        Input->BindAction(AimBowAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartBowAim);
-        Input->BindAction(AimBowAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopBowAim);
-        Input->BindAction(AimBowAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::StopBowAim);
+        Input->BindAction(AimBowAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartWeaponDefense);
+        Input->BindAction(AimBowAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopWeaponDefense);
+        Input->BindAction(AimBowAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::StopWeaponDefense);
         Input->BindAction(WeaponSwapAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::SwitchWeapons);
         Input->BindAction(QuickUseAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::UseDraught);
     }
@@ -255,7 +255,7 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
 
 void AAelorOpeningPawn::Move(const FInputActionValue& Value)
 {
-    if (bStriking || bDrinking || bDodging || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
+    if (bStriking || bDrinking || bDodging || GuardMontage || HurtMontage || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
     const FVector2D Axis = Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
     const FRotationMatrix Yaw(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     if (!Axis.IsNearlyZero()) CastChecked<AAelorOpeningController>(Controller)->NoteArrivalMoveInput();
@@ -273,7 +273,7 @@ void AAelorOpeningPawn::Look(const FInputActionValue& Value)
 
 void AAelorOpeningPawn::Interact()
 {
-    if (!bStriking && !bDrinking && !bDodging && !bBowAiming) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
+    if (!bStriking && !bDrinking && !bDodging && !HurtMontage && !bBowAiming) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
 }
 
 void AAelorOpeningPawn::RevealWithLamp()
@@ -289,9 +289,9 @@ void AAelorOpeningPawn::Pause()
 
 void AAelorOpeningPawn::JumpPressed()
 {
-    if (const auto* PC = Cast<AAelorOpeningController>(Controller); PC && PC->IsPlaying() && !bStriking && !bDrinking && !bDodging)
+    if (const auto* PC = Cast<AAelorOpeningController>(Controller); PC && PC->IsPlaying() && !bStriking && !bDrinking && !bDodging && !HurtMontage)
     {
-        CancelBow();
+        StopWeaponDefense();
         Jump();
     }
 }
@@ -303,7 +303,7 @@ void AAelorOpeningPawn::ToggleInventory()
 
 bool AAelorOpeningPawn::IsBusyForInventory() const
 {
-    return bStriking || bDrinking || bDodging || !GetCharacterMovement()->IsMovingOnGround();
+    return bStriking || bDrinking || bDodging || HurtMontage || !GetCharacterMovement()->IsMovingOnGround();
 }
 
 void AAelorOpeningPawn::SetSwordVisible(bool bVisible) { Sword->SetVisibility(bVisible); }
@@ -318,8 +318,14 @@ bool AAelorOpeningPawn::EquipSwordVisual()
         Sword->SetStaticMesh(SwordMesh);
     }
     if (!Sword->GetStaticMesh()) return false;
-    Sword->SetRelativeLocationAndRotation(FVector(4, 1, 0), FRotator(0, 0, 90));
+    // The mesh uses a centered pivot. Its crossguard is at local Z=-30 cm
+    // and the usable grip centers at Z=-40 cm on the exported LOD 0 geometry.
+    const FRotator GripRotation(0, 0, 90);
+    const FVector PalmInSocket(4, 1, 0);
+    const FVector GripInSword(0, 0, -40);
+    Sword->SetRelativeLocationAndRotation(PalmInSocket - GripRotation.RotateVector(GripInSword), GripRotation);
     Sword->SetVisibility(true);
+    PrimeSwordAssets();
     return true;
 }
 
@@ -921,6 +927,7 @@ void AAelorOpeningController::ToggleInventory()
     auto* Panel = CreateWidget<UAelorInventoryPanel>(this, UAelorInventoryPanel::StaticClass());
     if (!Panel || !SetPause(true)) return;
     Mode = EMode::Inventory;
+    Hero->CancelStrike();
     Hero->CancelBow();
     Hero->StopJumping();
     Hero->ConsumeMovementInputVector();

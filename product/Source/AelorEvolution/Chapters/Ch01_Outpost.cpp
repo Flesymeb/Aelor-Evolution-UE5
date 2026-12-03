@@ -171,7 +171,7 @@ void AAelorOpeningController::PrimeOutpost()
     using namespace AelorArrivalAssets;
     TArray<FSoftObjectPath> Paths;
     if (State.OutpostDefeats.Num() < UE_ARRAY_COUNT(Required) || !State.bRidgeGuardDefeated)
-        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardDeath}) Paths.Emplace(Path);
+        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
     for (const TCHAR* Path : {GuardTell, BeaconChime, DropMesh}) Paths.Emplace(Path);
     OutpostRequestedAt = FPlatformTime::Seconds();
     OutpostAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
@@ -310,23 +310,44 @@ bool AAelorOpeningController::VillageCombatUncommitted() const
          (bRidgeEngaged && !State.bRidgeGuardDefeated));
 }
 
-bool AAelorOpeningController::TakeRouteGuardHit(const AAelorMeadowGuard& GuardActor, int32 Amount)
+bool AAelorOpeningController::TakeRouteGuardHit(AAelorMeadowGuard& GuardActor, int32 Amount,
+    bool bBlockable, bool* bDefended)
 {
-    if (!GuardActor.IsOutpostGuard()) return TakeMeadowHit(Amount);
-    if (!IsRouteGuardActive(GuardActor) || State.CurrentHealth <= 0 || Amount <= 0) return false;
-    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!IsPlaying() || !IsRouteGuardActive(GuardActor) || State.CurrentHealth <= 0 || Amount <= 0 ||
+        Now < MeadowPlayerRecoveryUntil) return false;
+    if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {
         if (Hero->IsDodgeInvulnerable()) return false;
-        Hero->CancelDodge();
-        Hero->CancelDraught();
-        Hero->CancelStrike();
-        Hero->CancelBow();
+        const bool bGuarded = Hero->DefendAgainst(GuardActor, Amount, bBlockable);
+        if (bDefended) *bDefended = bGuarded;
+        if (!bGuarded || Amount >= State.CurrentHealth)
+        {
+            Hero->CancelDodge();
+            Hero->CancelDraught();
+            Hero->CancelStrike();
+            Hero->CancelBow();
+        }
     }
+    MeadowPlayerRecoveryUntil = Now + .48;
+    if (Amount <= 0) return false;
     State.CurrentHealth = FMath::Max(0, State.CurrentHealth - Amount);
     OnStateChanged.Broadcast();
-    UE_LOG(LogTemp, Display, TEXT("Aelor: outpost landed id=%s health=%d"), *GuardActor.OutpostId.ToString(), State.CurrentHealth);
-    if (!State.CurrentHealth)
-        GetWorldTimerManager().SetTimerForNextTick(this, &AAelorOpeningController::RestoreOutpostCheckpoint);
+    if (GuardActor.IsOutpostGuard())
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: outpost landed id=%s health=%d"), *GuardActor.OutpostId.ToString(), State.CurrentHealth);
+        if (!State.CurrentHealth)
+            GetWorldTimerManager().SetTimerForNextTick(this, &AAelorOpeningController::RestoreOutpostCheckpoint);
+    }
+    else
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: sentry landed a legal hit health=%d"), State.CurrentHealth);
+        if (!State.CurrentHealth)
+            GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]
+            {
+                if (IsMeadow() && IsPlaying()) ReloadMeadowCheckpoint();
+            }));
+    }
     return true;
 }
 

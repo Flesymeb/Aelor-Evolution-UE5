@@ -1,0 +1,3 @@
+Unreal Engine samples from Epic Games, staged from the local Fab catalog.
+Niagara Examples (NiagaraExamplesPack): Concrete and Metal impact systems and their asset dependencies.
+Lyra Starter Game 5.8 (Lyra_5.8): Lyra_ImpactPlasterDebris_04.

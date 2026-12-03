@@ -18,4 +18,7 @@ public:
     // scoped trace check without changing any component's saved collision flags.
     UFUNCTION(BlueprintCallable, Category="Aelor|Chapter Authoring")
     static bool SyncRiversideEditorQueries(UWorld* World);
+ 
+    UFUNCTION(BlueprintCallable, Category="Aelor|Chapter Authoring")
+    static bool InstallTravelMontageSlot();
 };

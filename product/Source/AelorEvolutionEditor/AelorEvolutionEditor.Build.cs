@@ -6,6 +6,6 @@ public class AelorEvolutionEditor : ModuleRules
     {
         // Keep project compiles independent of the oversized engine-wide UnrealEd PCH.
         PCHUsage = PCHUsageMode.NoPCHs;
-        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "PhysicsCore", "UnrealEd" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "PhysicsCore", "UnrealEd", "AnimGraph", "AnimGraphRuntime" });
     }
 }

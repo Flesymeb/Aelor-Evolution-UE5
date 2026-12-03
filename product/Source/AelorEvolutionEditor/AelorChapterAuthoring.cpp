@@ -1,5 +1,9 @@
 #include "AelorChapterAuthoring.h"
 
+#include "Animation/AnimBlueprint.h"
+#include "AnimGraphNode_Root.h"
+#include "AnimGraphNode_Slot.h"
+#include "EdGraph/EdGraphPin.h"
 #include "EdGraph/EdGraph.h"
 #include "EdGraph/EdGraphNode.h"
 #include "Engine/Level.h"
@@ -84,6 +88,54 @@ bool UAelorChapterAuthoring::SyncRiversideEditorQueries(UWorld* World)
         UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside editor query scene flushed re_registered=%d"),
             bNeedsRegistration);
         return true;
+    }
+    return false;
+}
+
+bool UAelorChapterAuthoring::InstallTravelMontageSlot()
+{
+    auto* Blueprint = LoadObject<UAnimBlueprint>(nullptr,
+        TEXT("/Game/Aelor/Animation/Unarmed/ABP_AelorUnarmedTravel.ABP_AelorUnarmedTravel"));
+    if (!Blueprint) return false;
+
+    TArray<UEdGraph*> Graphs;
+    Blueprint->GetAllGraphs(Graphs);
+    for (UEdGraph* Graph : Graphs)
+    {
+        if (!Graph || Graph->GetFName() != TEXT("AnimGraph")) continue;
+        TArray<UAnimGraphNode_Root*> Roots;
+        Graph->GetNodesOfClass(Roots);
+        if (Roots.Num() != 1) return false;
+        UEdGraphPin* FinalPose = Roots[0]->FindPin(TEXT("Result"), EGPD_Input);
+        if (!FinalPose || FinalPose->LinkedTo.Num() != 1) return false;
+        UEdGraphPin* PreviousPose = FinalPose->LinkedTo[0];
+        const FName SlotName(TEXT("DefaultSlot"));
+        if (const auto* Existing = Cast<UAnimGraphNode_Slot>(PreviousPose->GetOwningNode()))
+            return Existing->Node.SlotName == SlotName;
+
+        Blueprint->Modify();
+        Graph->Modify();
+        FGraphNodeCreator<UAnimGraphNode_Slot> Creator(*Graph);
+        UAnimGraphNode_Slot* Slot = Creator.CreateNode();
+        Slot->Node.SlotName = SlotName;
+        Slot->Node.bAlwaysUpdateSourcePose = true;
+        Slot->NodePosX = Roots[0]->NodePosX - 200;
+        Slot->NodePosY = Roots[0]->NodePosY;
+        Creator.Finalize();
+
+        UEdGraphPin* Input = Slot->FindPin(TEXT("Source"), EGPD_Input);
+        UEdGraphPin* Output = Slot->FindPin(TEXT("Pose"), EGPD_Output);
+        if (!Input || !Output)
+        {
+            Slot->DestroyNode();
+            return false;
+        }
+        FinalPose->BreakLinkTo(PreviousPose);
+        PreviousPose->MakeLinkTo(Input);
+        Output->MakeLinkTo(FinalPose);
+        FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(Blueprint);
+        FKismetEditorUtilities::CompileBlueprint(Blueprint);
+        return Blueprint->Status == BS_UpToDate || Blueprint->Status == BS_UpToDateWithWarnings;
     }
     return false;
 }

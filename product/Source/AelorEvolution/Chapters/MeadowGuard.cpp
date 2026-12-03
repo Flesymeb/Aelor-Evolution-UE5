@@ -817,17 +817,22 @@ void AAelorMeadowGuard::HitWindow()
         if (Arrow) Arrow->LaunchEnemy(*this, *ProjectileMesh, (Target->GetActorLocation() - Origin).GetSafeNormal() * 2350.f, 12);
         return;
     }
-    ApplyAttackContact(*Target, IsOutpostGuard() ? 16 : 14);
+    ApplyAttackContact(*Target, IsOutpostGuard() ? 16 : 14, true);
 }
 
-bool AAelorMeadowGuard::ApplyAttackContact(APawn& Target, int32 Damage)
+bool AAelorMeadowGuard::ApplyAttackContact(APawn& Target, int32 Damage, bool bBlockable)
 {
     auto* Hero = Cast<AAelorOpeningPawn>(&Target);
     auto* PC = Hero ? Cast<AAelorOpeningController>(Hero->GetController()) : nullptr;
-    if (!PC || !PC->TakeRouteGuardHit(*this, Damage)) return false;
-    if (!IsOutpostGuard() && PC->GetOpeningState().CurrentHealth > 0) Hero->ReactToMeadowHit(GetActorLocation());
-    Hero->PlayContact(Target.GetActorLocation(), false);
-    return true;
+    if (!PC) return false;
+    bool bDefended = false;
+    const bool bDamaged = PC->TakeRouteGuardHit(*this, Damage, bBlockable, &bDefended);
+    if (bDamaged && !bDefended)
+    {
+        if (PC->GetOpeningState().CurrentHealth > 0) Hero->ReactToMeadowHit(GetActorLocation());
+        Hero->PlayContact(Target.GetActorLocation(), false);
+    }
+    return bDamaged || bDefended;
 }
 
 void AAelorMeadowGuard::StepCommittedAttack(float DeltaSeconds)
@@ -916,6 +921,40 @@ bool AAelorMeadowGuard::ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Dam
         RecoveryEnd = GetWorld()->GetTimeSeconds() + .44;
         PlayClip(Flinch, false);
     }
+    return true;
+}
+
+void AAelorMeadowGuard::ApplySwordDisplacement(const FVector& Origin, float Distance)
+{
+    if (IsDefeated() || bRetired || IsBridgeCaptain() || !GetCharacterMovement()->IsMovingOnGround()) return;
+    const FVector Before = GetActorLocation();
+    const FVector Delta = (Before - Origin).GetSafeNormal2D() * Distance;
+    FFindFloorResult Floor;
+    GetCharacterMovement()->FindFloor(Before + Delta, Floor, false);
+    if (!Floor.IsWalkableFloor()) return;
+    FHitResult Hit;
+    AddActorWorldOffset(Delta, true, &Hit);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword recoil target=%s swept_cm=%.1f blocked=%d"), *GetName(),
+        FVector::Dist2D(Before, GetActorLocation()), Hit.bBlockingHit);
+}
+
+bool AAelorMeadowGuard::RecoilFromParry(const AAelorOpeningPawn& Defender)
+{
+    if (IsDefeated() || bRetired || IsBridgeCaptain()) return false;
+    LoseAttackTarget();
+    if (auto* Brain = Cast<AAelorMeadowGuardBrain>(GetController())) Brain->StopMovement();
+    GetCharacterMovement()->StopMovementImmediately();
+    const double Now = GetWorld()->GetTimeSeconds();
+    RecoveryEnd = FMath::Max(RecoveryEnd, Now + .76);
+    AttackAfter = FMath::Max(AttackAfter, RecoveryEnd + .25);
+    ++Staggers;
+    PlayingClip = nullptr;
+    UAnimSequence* Recoil = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::GuardParryRecoil);
+    const USkeletalMesh* RecoilRig = GetMesh()->GetSkeletalMeshAsset();
+    if (!Recoil || !RecoilRig || Recoil->GetSkeleton() != RecoilRig->GetSkeleton() || Recoil->IsValidAdditive())
+        Recoil = Flinch && !Flinch->IsValidAdditive() ? Flinch : Idle;
+    PlayClip(Recoil, false);
+    ApplySwordDisplacement(Defender.GetActorLocation(), 46.f);
     return true;
 }
 
