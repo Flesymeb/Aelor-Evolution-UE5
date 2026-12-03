@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 46 | 97 | 143 |
+| 43 | 103 | 146 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,14 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 36 is partial. Verified Forest Edge handback, patrol guidance and checkpoint recovery, the stone Guardian, and the 3/3 lamp cascade with safe Riverside walking. Pillar skip returned input in 5.33 s on the fresh Editor and 3.69 s on repeat. The fence-side camera still loses both characters on a turn. Submitted three new defects covering a Village Continue crash, a pretravel frame gap, and a seam in the final Pillar shot.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
+  - Cycle 35 Developer and Tester each sent ordinary input before Continue finished returning control. The Tester retry waited for a distinctive gameplay HUD label and delivered W through the viewport. Schema-2 already exposes a bounded read-only state wait over the Player UI response. A compact example in the shared Unreal guide lets roles express the observed recovery through the existing replay surface.
 
 </details>
 
