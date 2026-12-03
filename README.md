@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `skills/unreal-audio-vfx/SKILL.md`, `tools/native_loop/reference_game_harvester.py`
+  - Independent Developer and Tester captures in cycle 29 repeated the silent-first-capture pattern already observed by Tester in cycle 28. Owned-preview foregrounding accompanied each useful retry. The existing active-foreground guidance leaves focus verification and a short signal check implicit, and instructs the reader to compare duration with cue timing without requiring a verified clock mapping. Make those steps explicit in the shared skill and existing harvester audio preset.
 
 </details>
 
