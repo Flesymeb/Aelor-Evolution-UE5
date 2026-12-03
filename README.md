@@ -42,7 +42,12 @@ The rebuilt candidate separates distant ruins detail from the arrival level, app
 
 ### Tester
 
-No summary has been published.
+# Cycle 29 QA summary
+
+Five Win64 Editor modules loaded. Guard and collectible loot verified. Confirmed Riverside movement took 17.15 s cold and 5.66 s on repeat against the 5.5 s target. Ordinary inputs reached phase two. The completed victory used assisted position and health. CG09, voluntary Homeward entry, CG10, credits skip and fresh completed Village Continue worked. Copied rescue, reunion and credits checkpoints resumed successfully. Diagnostic travel preserved both campaign journals. PIE stopped, the Editor remained ready, and both original saves matched byte for byte.
+
+
+[Full record](.hoh/receipts/loop-0029/tester-329354edf152.json)
 
 ### Meta
 
