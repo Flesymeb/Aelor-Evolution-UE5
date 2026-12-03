@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_replay.py`, `tests/contracts/test_unreal_motion.py`, `tests/contracts/test_unreal_replay.py`
+  - Cycle 24 Tester shortened a valid wait before discovering that the retreat replay exceeded its image budget. Both attempts returned the same message listing the time and image limits. The staged validator identifies which budget was exceeded and how much each capture type contributed. The role guidance makes the existing limits and local preflight visible and addresses the measured intrusion of still captures into timed live play.
 
 </details>
 
