@@ -42,7 +42,10 @@ Adapted the CommonUI frontend and added persistent Options. The Village outpost 
 
 ### Tester
 
-No summary has been published.
+Cycle 26 verified the adapted Title and Pause screens, Options Apply and Cancel, both exact viewport sizes, and the Village level-up through earned Continue and death rollback. Three closures and the new two-guard outpost gap were submitted. Control remapping remains open. A 17.15 s first Riverside handback and unverified phase-two Rampage audio leave the verdict partial.
+
+
+[Full record](.hoh/receipts/loop-0026/tester-2b6787a43890.json)
 
 ### Meta
 
