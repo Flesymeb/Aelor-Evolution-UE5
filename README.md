@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 50 | 92 | 142 |
+| 46 | 97 | 143 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,14 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 35 is partial. Independent PIE verified the Village lighting repair, cold-steel Patrol Sword trails, the earned Ridgewarden pickup and saved equipment, and the first Riverside entry repair. Ridgewarden hit for 44 HP versus Patrol Sword’s 34 HP in assisted contact tests. The original Outpost camera failure still hides the guard during the fight. A new inventory portrait defect makes the hero and equipped sword nearly black. Distinct Rampage pounce and quake cues also passed after Editor recovery.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_editor_build.py`, `src/hoh/e2e/unreal_editor_recovery.py`, `src/hoh/e2e/unreal_editor_session.py`, `tests/contracts/test_unreal_editor_exit_reconciliation.py`
+  - Two cycle 34 managed iterate jobs failed after the worker had reconciled an owned Editor exit. The original restart path rejected the resulting zero scheduler exit even though the worker already had a receipt and the build path knew how to authenticate it. Reuse that validation for explicit or managed restart and preserve launch generation, request settlement, and unknown exit-cause reporting.
 
 </details>
 
