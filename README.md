@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 29</summary>
+
+### Planner
+
+Cycle 29 targets a responsive first Riverside crossing, legal Rampage defense with readable cues, and an optional victory pickup that persists through rescue and Village Continue. The proposed retest distinguishes Cycle 28’s 21.22-second cold readiness and assisted victory from confirmed movement and an ordinary-input win.
+
+
+[Full record](.hoh/receipts/loop-0029/planner-db422bdf9e2e.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 28</summary>
 
 ### Planner
