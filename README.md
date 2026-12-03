@@ -40,7 +40,10 @@ The Win64 Editor build loaded and passed focused PIE checks for learning and usi
 
 ### Tester
 
-No summary has been published.
+Cycle 31 is partial. Verified four repairs for closure. Precision Pierce spent three points once, persisted through Continue and Riverside, and hit the live Wyvern for 65 damage with one arrow. The earned fast-skip crossing took 6.45 s cold and 5.46 s on repeat against 5.5 s. A blocked landing preserved the source journal. The copied-victory rescue through Village Continue passed. Filed two HUD findings. The Rampage listener check remains inconclusive. GitHub delivery and README acknowledgement remain unconfirmed. PIE stopped and both original saves matched byte for byte.
+
+
+[Full record](.hoh/receipts/loop-0031/tester-730dfa10ec40.json)
 
 ### Meta
 
