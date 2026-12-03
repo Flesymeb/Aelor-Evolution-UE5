@@ -33,7 +33,12 @@ Cycle 29 targets a responsive first Riverside crossing, legal Rampage defense wi
 
 ### Developer
 
-No summary has been published.
+# Riverside developer summary
+
+The rebuilt candidate separates distant ruins detail from the arrival level, applies frontal guard to Rampage claws, and commits the optional victory pickup with the inventory. The cold-to-movement result was 19.88 s. The verified rescue used combat assistance and ended in completed Village Continue.
+
+
+[Full record](.hoh/receipts/loop-0029/developer-b1db6f3bf133.json)
 
 ### Tester
 
