@@ -44,7 +44,12 @@ The run began after the Pillar crossing. Matched 1080p streaming timing, dodge i
 
 ### Tester
 
-No summary has been published.
+Cycle 24 received a partial QA verdict. The bound Win64 Editor loaded five modules. Tester verified the dodge binding, Riverside pack access after retreat, and CG09 riverbank clearance. Natural and skipped CG09 converged on one rescue save. Resumed CG10 credits skipped and completed Title Continue restored movement.
+
+Three ordinary-input combat attempts died in phase one. The best reduced Rampage from 510 to 272 HP. Cold Continue to the lookout took 31.39 s, with a 2.01 s peak frame gap. The viewport reverted before Meadow handback, leaving the matched 1080p comparison open. Tester recorded pounce range and late CG09 framing defects.
+
+
+[Full record](.hoh/receipts/loop-0024/tester-61fb0ad9d229.json)
 
 ### Meta
 
