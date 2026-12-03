@@ -22,6 +22,29 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 34</summary>
+
+### Planner
+
+Cycle 34 prioritizes restoring the standard build and polishing the opening from the exterior road through Aelor’s first Outpost fight. It targets readable Village lighting, a visible abduction, distinct civilian behavior, and measured sword grip, trails and finishing impacts.
+
+
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 33</summary>
 
 ### Planner
