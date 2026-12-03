@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 27</summary>
+
+### Planner
+
+Cycle 27 pairs a montage-driven Patrol Sword combo and guard/parry with six impact and melee repairs on the earned Village route. The plan preserves the Level 5 bow checkpoint and carries control remapping, squad expansion and Riverside follow-ups.
+
+
+[Full record](.hoh/receipts/loop-0027/planner-de06fb9a137c.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 26</summary>
 
 ### Planner
