@@ -1,6 +1,7 @@
 #include "Engine/OverlapResult.h"
 #include "Misc/ScopeExit.h"
 #include "Chapters/Ch01_Village.h"
+#include "AnimationRuntime.h"
 #include "Chapters/Ch01_Outpost.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
@@ -327,14 +328,27 @@ bool AAelorOpeningPawn::EquipSwordVisual()
         Sword->SetStaticMesh(SwordMesh);
     }
     if (!Sword->GetStaticMesh()) return false;
-    // Align the replacement crossguard and blade axis against Greystone's
-    // original sword_bottom / sword_top in hand_r space. The replacement
-    // crossguard is at local Z=-30 cm on its centered mesh.
-    const FVector GuardInHand(-6.96, 2.91, 0.);
-    const FVector BladeInHand = FVector(0., -9.51, 50.57).GetSafeNormal();
-    const FQuat GripRotation = FQuat::FindBetweenNormals(FVector::UpVector, BladeInHand);
-    const FVector GuardInSword(0, 0, -30.);
-    Sword->SetRelativeLocationAndRotation(GuardInHand - GripRotation.RotateVector(GuardInSword), GripRotation);
+    // Hidden built-in blade bones have zero scale in the evaluated pose.
+    // Read the equipped rig's reference transforms to recover their grip geometry.
+    const USkeletalMesh* Rig = GetMesh()->GetSkeletalMeshAsset();
+    if (!Rig) return false;
+    const FReferenceSkeleton& Ref = Rig->GetRefSkeleton();
+    const int32 HandIndex = Ref.FindBoneIndex(SwordSocket);
+    const int32 HeelIndex = Ref.FindBoneIndex(TEXT("sword_bottom"));
+    const int32 TipIndex = Ref.FindBoneIndex(TEXT("sword_top"));
+    if (HandIndex == INDEX_NONE || HeelIndex == INDEX_NONE || TipIndex == INDEX_NONE) return false;
+    const FTransform Hand = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, HandIndex);
+    const FVector RigHeel = Hand.InverseTransformPosition(
+        FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, HeelIndex).GetLocation());
+    const FVector RigTip = Hand.InverseTransformPosition(
+        FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, TipIndex).GetLocation());
+    const FVector Heel = Sword->GetSocketTransform(UAelorPatrolBladeComponent::BladeHeel, RTS_Component).GetLocation();
+    const FVector Tip = Sword->GetSocketTransform(UAelorPatrolBladeComponent::BladeTip, RTS_Component).GetLocation();
+    const FQuat GripRotation = FQuat::FindBetweenNormals((Tip - Heel).GetSafeNormal(), (RigTip - RigHeel).GetSafeNormal());
+    Sword->SetRelativeLocationAndRotation(RigHeel - GripRotation.RotateVector(Heel), GripRotation);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword grip rig=%s hand_heel=%s hand_tip=%s mesh_heel=%s mesh_tip=%s"),
+        *Rig->GetName(), *RigHeel.ToCompactString(), *RigTip.ToCompactString(),
+        *Heel.ToCompactString(), *Tip.ToCompactString());
     Sword->SetVisibility(true);
     PrimeSwordAssets();
     return true;

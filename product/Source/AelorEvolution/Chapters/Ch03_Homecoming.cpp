@@ -32,15 +32,30 @@ struct FWelcomeRole
     const TCHAR* Idle;
     const TCHAR* Greeting;
     FText Line;
+    const TCHAR* OpeningTag;
+    const TCHAR* RaidReaction = nullptr;
+    FText OpeningLine;
 };
 
 const FWelcomeRole WelcomeRoles[] = {
     {TEXT("Village_Homecoming_Quartermaster"), AelorArrivalAssets::QuartermasterMesh,
         AelorArrivalAssets::QuartermasterIdle, AelorArrivalAssets::QuartermasterGreeting,
-        LOCTEXT("QuartermasterWelcome", "Quartermaster: Welcome home, Oren. I'll keep the forge lit tonight.")},
+        LOCTEXT("QuartermasterWelcome", "Quartermaster: Welcome home, Oren. I'll keep the forge lit tonight."),
+        TEXT("Village_Opening_Quartermaster")},
     {TEXT("Village_Homecoming_Scout"), AelorArrivalAssets::SparrowMesh,
         AelorArrivalAssets::SparrowIdle, nullptr,
-        LOCTEXT("ScoutWelcome", "Scout: The meadow road is clear. You brought the lights back, Aelor.")}
+        LOCTEXT("ScoutWelcome", "Scout: The meadow road is clear. You brought the lights back, Aelor."),
+        TEXT("Village_Opening_Scout")},
+    {TEXT("Village_Homecoming_Chandler"), AelorArrivalAssets::ChandlerMesh,
+        AelorArrivalAssets::OrenIdle, AelorArrivalAssets::OrenReunion,
+        LOCTEXT("ChandlerWelcome", "Chandler: Set a candle in every window tonight. Oren is home."),
+        TEXT("Village_Opening_Chandler"), AelorArrivalAssets::ChandlerAlarm,
+        LOCTEXT("ChandlerRaid", "Chandler: I barred the shop when the shouting started. Isha was still at the market.")},
+    {TEXT("Village_Homecoming_Herbalist"), AelorArrivalAssets::HerbalistMesh,
+        AelorArrivalAssets::HerbalistIdle, AelorArrivalAssets::HerbalistWelcome,
+        LOCTEXT("HerbalistWelcome", "Herbalist: Bring Oren inside. I've kept the kettle warm."),
+        TEXT("Village_Opening_Herbalist"), AelorArrivalAssets::HerbalistAlarm,
+        LOCTEXT("HerbalistRaid", "Herbalist: I saw them take the old keeper. The scout might know where they went.")}
 };
 
 bool PlayReunionClip(AAelorOpeningLandmark* CastMember, const TCHAR* Path, bool bLoop)
@@ -280,15 +295,21 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
             ? Supply->GetActorLocation() + FVector(0, 0, 88) : Host.GetActorLocation();
         auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(ResidentRole.Mesh);
         if (!Mesh) continue;
-        const double Sign = Index == 0 ? 1. : -1.;
-        for (const FVector& Offset : {Side * Sign * 280. - Forward * 225.,
-            Side * Sign * 290. + Forward * 120., Side * Sign * 360. - Forward * 55.,
-            Side * Sign * 230. + Forward * 255.})
+        const double Sign = Index % 2 == 0 ? 1. : -1.;
+        const FVector AlongRoad = Index < 2 ? FVector::ZeroVector : Forward * (Index == 2 ? 435. : 660.);
+        for (const FVector& Offset : {AlongRoad + Side * Sign * 280. - Forward * 225.,
+            AlongRoad + Side * Sign * 290. + Forward * 120., AlongRoad + Side * Sign * 360. - Forward * 55.,
+            AlongRoad + Side * Sign * 230. + Forward * 255., AlongRoad + Side * -Sign * 300.})
         {
             const FVector Site = Anchor + Offset;
             if (FVector::Dist2D(Site, Hero.GetActorLocation()) < 205. ||
                 (bOpening && Supply && FVector::Dist2D(Site, Supply->GetActorLocation()) < 205.) ||
                 (Oren && FVector::Dist2D(Site, Oren->GetActorLocation()) < 205.)) continue;
+            if (FVector::Dist2D(Site, Host.GetActorLocation()) < 205. ||
+                VillageResidents.ContainsByPredicate([&](const auto& Nearby)
+                {
+                    return Nearby.IsValid() && FVector::Dist2D(Site, Nearby->GetActorLocation()) < 205.;
+                })) continue;
             FVector Point;
             if (!FindStandingPoint(Host, Site, &Hero, Oren, Point)) continue;
 
@@ -298,9 +319,8 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
             auto* Resident = GetWorld()->SpawnActor<AAelorOpeningLandmark>(Point,
                 (Anchor - Point).GetSafeNormal2D().Rotation(), Spawn);
             if (!Resident) continue;
-            Resident->Tags.Add(bOpening
-                ? (Index == 0 ? TEXT("Village_Opening_Quartermaster") : TEXT("Village_Opening_Scout"))
-                : ResidentRole.Tag);
+            Resident->Tags.Add(bOpening ? ResidentRole.OpeningTag : ResidentRole.Tag);
+            Resident->Solid->SetCanEverAffectNavigation(false);
             Resident->Person->SetSkeletalMesh(Mesh);
             if (ResidentRole.Mesh == AelorArrivalAssets::QuartermasterMesh)
             {
@@ -322,6 +342,24 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
     }
 }
 
+void AAelorOpeningController::SetVillageRaidReaction(const AActor* Threat)
+{
+    for (int32 Index = 0; Index < VillageResidents.Num(); ++Index)
+    {
+        auto* Resident = VillageResidents[Index].Get();
+        const FWelcomeRole& ResidentRole = WelcomeRoles[Index];
+        if (!Resident || !ResidentRole.RaidReaction) continue;
+        if (Threat)
+        {
+            const FVector Facing = Threat->GetActorLocation() - Resident->GetActorLocation();
+            Resident->SetActorRotation(Facing.GetSafeNormal2D().Rotation());
+            const bool bPlayed = PlayReunionClip(Resident, ResidentRole.RaidReaction, false);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 civilian reaction role=%s played=%d"), ResidentRole.OpeningTag, bPlayed);
+        }
+        else PlayReunionClip(Resident, ResidentRole.Idle, true);
+    }
+}
+
 void AAelorOpeningController::GreetVillageResident(int32 Index, const AActor& Visitor)
 {
     if (!VillageResidents.IsValidIndex(Index)) return;
@@ -333,6 +371,7 @@ void AAelorOpeningController::GreetVillageResident(int32 Index, const AActor& Vi
         Facing += (MeadowCamera->GetActorLocation() - Site).GetSafeNormal2D() * .8;
     Resident->SetActorRotation(Facing.GetSafeNormal2D().Rotation());
     const FWelcomeRole& ResidentRole = WelcomeRoles[Index];
+    if (ResidentRole.RaidReaction && State.Ending == EAelorEnding::None) return;
     if (!ResidentRole.Greeting || !PlayReunionClip(Resident, ResidentRole.Greeting, false)) return;
     const auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(ResidentRole.Greeting);
     const TWeakObjectPtr<AAelorOpeningLandmark> Actor = Resident;
@@ -362,10 +401,11 @@ void AAelorOpeningController::TickVillageWelcome()
                 Line = State.Inventory.HasSwordEquipped()
                     ? LOCTEXT("QuartermasterEquipped", "Quartermaster: Keep that edge up. The outpost guards rush in pairs.")
                     : LOCTEXT("QuartermasterOpening", "Quartermaster: Your patrol sword and draughts are in that chest, Aelor.");
-            else
+            else if (Index == 1)
                 Line = State.bBowChestClaimed
                     ? LOCTEXT("ScoutArmed", "Scout: Watch Ridge overlooks the road. Make that bow count.")
                     : LOCTEXT("ScoutOpening", "Scout: They took the outpost. Clear the guards and you can reach the bow chest.");
+            else Line = WelcomeRoles[Index].OpeningLine;
         }
         SetFeedback(Line, 5.f);
         return;

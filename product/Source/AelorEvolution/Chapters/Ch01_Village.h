@@ -298,6 +298,9 @@ private:
     UPROPERTY() TObjectPtr<UAnimMontage> SwordMontage;
     UPROPERTY() TObjectPtr<UAnimMontage> FirstSwordDrawMontage;
     TWeakObjectPtr<UParticleSystemComponent> SwordTrail;
+    TArray<TWeakObjectPtr<UParticleSystemComponent>> SwordTrailTails;
+    FVector PreviousBladeHeel = FVector::ZeroVector;
+    FVector PreviousBladeTip = FVector::ZeroVector;
     UPROPERTY() TObjectPtr<UAnimMontage> GuardMontage;
     UPROPERTY() TObjectPtr<UAnimMontage> HurtMontage;
     FTimerHandle SwordHitStopTimer;
@@ -466,6 +469,11 @@ private:
     bool bVillageRaidShot = false;
     TWeakObjectPtr<AAelorOpeningLandmark> RaidCaptor;
     TWeakObjectPtr<AAelorOpeningLandmark> RaidOren;
+    FVector RaidOrenStart = FVector::ZeroVector;
+    FVector RaidCaptorStart = FVector::ZeroVector;
+    FVector RaidExitDelta = FVector::ZeroVector;
+    bool bRaidWideEscortFrame = false;
+    void SetVillageRaidReaction(const AActor* Threat);
     void BindVillageSwordChest();
     void TickFirstSwordDraw();
     bool bFirstSwordDrawQueued = false;

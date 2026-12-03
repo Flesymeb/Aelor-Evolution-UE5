@@ -153,6 +153,13 @@ bool AAelorOpeningController::BindOutpost(ULevel& Level)
         ClearOutpostRuntime(true);
         UE_LOG(LogTemp, Warning, TEXT("Aelor: Village outpost authored site set is incomplete"));
     }
+    else if (auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
+    {
+        // Process the authored bounds after the streamed Village becomes visible.
+        // A discarded serialized Recast actor must not leave the Outpost without nav data.
+        if (auto* Bounds = UniqueTagged<AAelorMeadowNavBounds>(Level, TEXT("Village_OutpostNav")))
+            Nav->OnNavigationBoundsUpdated(Bounds);
+    }
     return bReady;
 }
 

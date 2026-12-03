@@ -374,8 +374,11 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
     }
     // Only the requested destination and equipment are required at handback.
     TArray<FSoftObjectPath> ArrivalPaths = RequiredArrivalPaths;
+    if (ChapterId == VillageId)
+        for (const TCHAR* Path : AelorArrivalAssets::VillageCivilians) ArrivalPaths.Emplace(Path);
     if (ChapterId == VillageId && !bNeedsReunion)
         for (const TCHAR* Path : {AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenBound,
+            AelorArrivalAssets::OrenWalk, AelorArrivalAssets::GuardJog, AelorArrivalAssets::OrenReunion,
             AelorArrivalAssets::OrenIdle, AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle,
             AelorArrivalAssets::GuardAttack, AelorArrivalAssets::IshaReach, AelorArrivalAssets::IshaIdle,
             AelorArrivalAssets::QuartermasterMesh, AelorArrivalAssets::QuartermasterIdle,

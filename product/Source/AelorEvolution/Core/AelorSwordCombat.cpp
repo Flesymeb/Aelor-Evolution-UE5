@@ -17,6 +17,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NiagaraSystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
+#include "Components/CapsuleComponent.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Perception/AISense_Hearing.h"
@@ -117,6 +119,9 @@ void AAelorOpeningPawn::StartSwordTrail()
         true, EPSCPoolMethod::None, false);
     if (!Emitter) return;
     SwordTrail = Emitter;
+    SwordTrailTails.RemoveAll([](const auto& Effect) { return !Effect.IsValid(); });
+    if (auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(AelorSwordAssets::TrailMaterial))
+        Emitter->SetMaterial(0, Material);
     Emitter->BeginTrails(UAelorPatrolBladeComponent::BladeHeel, UAelorPatrolBladeComponent::BladeTip,
         ETrailWidthMode_FromCentre, 1.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword trail started segment=%d"), SwordSegment + 1);
@@ -127,9 +132,19 @@ void AAelorOpeningPawn::EndSwordTrail(bool bImmediate)
     if (auto* Emitter = SwordTrail.Get())
     {
         if (bImmediate) Emitter->DestroyComponent();
-        else Emitter->EndTrails();
+        else
+        {
+            Emitter->EndTrails();
+            SwordTrailTails.Add(Emitter);
+        }
     }
     SwordTrail.Reset();
+    if (bImmediate)
+    {
+        for (const auto& Tail : SwordTrailTails)
+            if (auto* Emitter = Tail.Get()) Emitter->DestroyComponent();
+        SwordTrailTails.Reset();
+    }
 }
 
 void UAelorSwordNotify::Notify(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
@@ -145,7 +160,7 @@ void AAelorOpeningPawn::PrimeSwordAssets()
     if (SwordAssets) return;
     TArray<FSoftObjectPath> Paths;
     for (const FLightAttack& Attack : Attacks) Paths.Emplace(Attack.Clip);
-    for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Trail, AelorSwordAssets::Whoosh,
+    for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Trail, AelorSwordAssets::TrailMaterial, AelorSwordAssets::Whoosh,
         AelorSwordAssets::FleshSound, AelorSwordAssets::MetalSound, AelorSwordAssets::StoneSound,
         AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::LegacyImpact})
         Paths.Emplace(Path);
@@ -233,6 +248,8 @@ void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCu
     }
     if (Cue == EAelorSwordCue::ContactOpen)
     {
+        PreviousBladeHeel = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel);
+        PreviousBladeTip = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip);
         StartSwordTrail();
         PlaySwordSound(AelorArrivalAssets::FindLoaded<USoundBase>(AelorSwordAssets::Whoosh),
             GetActorLocation(), .6f, 1.f + SwordSegment * .07f);
@@ -350,6 +367,25 @@ void AAelorOpeningPawn::ResolveStrike()
     const auto* PC = CastChecked<AAelorOpeningController>(Controller);
     const FVector Center = GetActorLocation() + FVector(0, 0, 14);
     const FVector Forward = GetActorForwardVector();
+    const FVector BladeHeel = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel);
+    const FVector BladeTip = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip);
+    const FVector LastHeel = PreviousBladeHeel;
+    const FVector LastTip = PreviousBladeTip;
+    PreviousBladeHeel = BladeHeel;
+    PreviousBladeTip = BladeTip;
+    const auto VisitBlade = [&](auto&& Visit)
+    {
+        // Subdivide by endpoint travel so fast swings and low frame rates
+        // sample the area between two poses as well as the endpoints.
+        const double Travel = FMath::Max(FVector::Distance(LastHeel, BladeHeel), FVector::Distance(LastTip, BladeTip));
+        const int32 Samples = FMath::Clamp(FMath::CeilToInt(Travel / 16.), 1, 12);
+        for (int32 Index = 0; Index <= Samples; ++Index)
+        {
+            const double Alpha = static_cast<double>(Index) / Samples;
+            if (Visit(FMath::Lerp(LastHeel, BladeHeel, Alpha), FMath::Lerp(LastTip, BladeTip, Alpha))) return true;
+        }
+        return false;
+    };
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorSwordHit), false, this);
     TArray<FOverlapResult> Potential;
     GetWorld()->OverlapMultiByObjectType(Potential, Center + Forward * 84.f, FQuat::Identity,
@@ -375,6 +411,22 @@ void AAelorOpeningPawn::ResolveStrike()
         const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Center, To, ECC_Visibility, Query);
         if ((bHit && Hit.GetActor() != Target) || (Boss && (!bHit || Hit.Distance > Reach + 24.f))) continue;
 
+        if (Guard)
+        {
+            const UCapsuleComponent* Capsule = Guard->GetCapsuleComponent();
+            const double Radius = Capsule->GetScaledCapsuleRadius() + 12.;
+            const FVector Axis = Capsule->GetUpVector() *
+                (Capsule->GetScaledCapsuleHalfHeight() - Capsule->GetScaledCapsuleRadius());
+            const FVector Position = Capsule->GetComponentLocation();
+            FVector BladeContact;
+            FVector BodyContact;
+            if (!VisitBlade([&](const FVector& Heel, const FVector& Tip)
+            {
+                FMath::SegmentDistToSegmentSafe(Heel, Tip, Position - Axis, Position + Axis, BladeContact, BodyContact);
+                return FVector::DistSquared(BladeContact, BodyContact) <= FMath::Square(Radius);
+            })) continue;
+            Hit.ImpactPoint = BladeContact;
+        }
         const bool bShield = Guard && Guard->BlocksStrikeFrom(GetActorLocation());
         const bool bDamaged = !bShield && (Guard ? Guard->ReceiveStrike(*this, Damage) : Boss->ReceiveStrike(*this, Damage));
         if (!bShield && !bDamaged) continue;
@@ -382,12 +434,16 @@ void AAelorOpeningPawn::ResolveStrike()
         if (!bStriking) return;
         StrikeHitActors.Add(Target);
         PlaySwordContact(bShield ? EAelorSwordContact::Shield : EAelorSwordContact::Flesh, Target,
-            bHit ? FVector(Hit.ImpactPoint) : To - Direction * 28.f, bHit ? FVector(Hit.ImpactNormal) : -Direction);
+            bHit || Guard ? FVector(Hit.ImpactPoint) : To - Direction * 28.f,
+            bHit ? FVector(Hit.ImpactNormal) : -Direction);
     }
 
     FHitResult Wall;
-    if (!bSolidContact && GetWorld()->SweepSingleByChannel(Wall, Center, Center + Forward * Reach, FQuat::Identity,
-        ECC_Visibility, FCollisionShape::MakeSphere(28.f), Query) && !Cast<APawn>(Wall.GetActor()))
+    if (!bSolidContact && VisitBlade([&](const FVector& Heel, const FVector& Tip)
+    {
+        return GetWorld()->SweepSingleByChannel(Wall, Heel, Tip, FQuat::Identity,
+            ECC_Visibility, FCollisionShape::MakeSphere(9.f), Query) && !Cast<APawn>(Wall.GetActor());
+    }))
     {
         bSolidContact = true;
         PlaySwordContact(EAelorSwordContact::Wall, Wall.GetActor(), Wall.ImpactPoint, Wall.ImpactNormal);

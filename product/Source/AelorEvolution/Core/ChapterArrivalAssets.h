@@ -70,6 +70,15 @@ inline constexpr TCHAR RiversideReturn[] = TEXT("/Game/Effects/Particles/Environ
 
 inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, OrenIdle, OrenChains};
 inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn, BeaconLantern, LampRekindle};
+inline constexpr TCHAR OrenWalk[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Walk_Fwd.Walk_Fwd");
+inline constexpr TCHAR ChandlerMesh[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Skins/Tier_1/Winter2016/Meshes/FengMaoWinter.FengMaoWinter");
+inline constexpr TCHAR ChandlerAlarm[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_Start.Stunned_Start");
+inline constexpr TCHAR HerbalistMesh[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Skins/NorthernMystic/Meshes/Morigesh_NorthernMystic.Morigesh_NorthernMystic");
+inline constexpr TCHAR HerbalistIdle[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Animations/Idle_Short.Idle_Short");
+inline constexpr TCHAR HerbalistAlarm[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Animations/Stun_Start.Stun_Start");
+inline constexpr TCHAR HerbalistWelcome[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Animations/Idle_MainMenu.Idle_MainMenu");
+inline constexpr const TCHAR* VillageCivilians[] = {ChandlerMesh, ChandlerAlarm,
+    HerbalistMesh, HerbalistIdle, HerbalistAlarm, HerbalistWelcome};
 inline constexpr TCHAR QuartermasterMesh[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Meshes/Gideon.Gideon");
 inline constexpr TCHAR QuartermasterIdle[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Animations/Idle_Relaxed.Idle_Relaxed");
 inline constexpr TCHAR QuartermasterGreeting[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Animations/Emote_Bravo_Intro.Emote_Bravo_Intro");

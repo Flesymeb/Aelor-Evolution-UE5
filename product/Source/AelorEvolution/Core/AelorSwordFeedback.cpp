@@ -67,7 +67,7 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
 
     auto* Guard = Cast<AAelorMeadowGuard>(Target);
     if (bFlesh && Guard) Guard->ApplySwordDisplacement(GetActorLocation(), 24.f + SwordSegment * 7.f);
-    if (bWall || (Guard && Guard->IsDefeated()) || GetWorldTimerManager().IsTimerActive(SwordHitStopTimer)) return;
+    if (bWall || GetWorldTimerManager().IsTimerActive(SwordHitStopTimer)) return;
 
     // Keep the world clock, input, AI timers and music running. Slow only the
     // participants' poses for one bounded interval. Mesh ticks have a
@@ -83,8 +83,8 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
     GetWorldTimerManager().SetTimer(SwordHitStopTimer, this, &AAelorOpeningPawn::RestoreHitStop, HitStopSeconds, false);
     CameraImpulseStartedAt = GetWorld()->GetTimeSeconds();
     CameraImpulseStrength = bParry ? .85f : SwordSegment == 2 ? .62f : .40f;
-    UE_LOG(LogTemp, Display, TEXT("Aelor: sword impact pause requested_s=%.3f camera_deg=%.2f"),
-        HitStopSeconds, CameraImpulseStrength);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword impact pause requested_s=%.3f camera_deg=%.2f finishing=%d"),
+        HitStopSeconds, CameraImpulseStrength, Guard && Guard->IsDefeated());
 }
 
 void AAelorOpeningPawn::RestoreHitStop()
