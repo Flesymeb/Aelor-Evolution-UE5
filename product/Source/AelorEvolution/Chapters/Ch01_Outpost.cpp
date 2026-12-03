@@ -311,9 +311,11 @@ bool AAelorOpeningController::VillageCombatUncommitted() const
 bool AAelorOpeningController::TakeRouteGuardHit(const AAelorMeadowGuard& GuardActor, int32 Amount)
 {
     if (!GuardActor.IsOutpostGuard()) return TakeMeadowHit(Amount);
-    if (!IsRouteGuardActive(GuardActor) || Amount <= 0) return false;
+    if (!IsRouteGuardActive(GuardActor) || State.CurrentHealth <= 0 || Amount <= 0) return false;
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
+        if (Hero->IsDodgeInvulnerable()) return false;
+        Hero->CancelDodge();
         Hero->CancelDraught();
         Hero->CancelStrike();
         Hero->CancelBow();

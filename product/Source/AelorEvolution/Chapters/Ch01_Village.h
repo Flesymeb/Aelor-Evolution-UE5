@@ -138,6 +138,8 @@ public:
     void HideSwordVisual() { SetSwordVisible(false); }
     bool IsBusyForInventory() const;
     void CancelStrike();
+    void CancelDodge();
+    bool IsDodgeInvulnerable() const;
     void RebuildGameplayMappings();
     void CancelDraught();
     void PrimeDraughtAssets();
@@ -177,6 +179,8 @@ private:
     void ToggleInventory();
     void SetSwordVisible(bool bVisible);
     void JumpPressed();
+    void StartDodge();
+    void TickDodge(float DeltaSeconds);
     void JumpReleased() { StopJumping(); }
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
@@ -191,6 +195,11 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> PauseAction;
     UPROPERTY() TObjectPtr<UInputAction> InventoryAction;
     UPROPERTY() TObjectPtr<UInputAction> JumpAction;
+    UPROPERTY() TObjectPtr<UInputAction> DodgeAction;
+    FVector DodgeDirection = FVector::ZeroVector;
+    float DodgeElapsed = 0.f;
+    bool bDodging = false;
+    bool bDodgeBlocked = false;
     UPROPERTY() TObjectPtr<UInputAction> StrikeAction;
     UPROPERTY() TObjectPtr<UInputAction> AimBowAction;
     UPROPERTY() TObjectPtr<UInputAction> WeaponSwapAction;
@@ -552,6 +561,7 @@ private:
     bool bRiversideScene = false;
     bool bRiversideEntranceFade = false;
     bool bRiversideRescueScene = false;
+    FTransform RiversideReleaseView;
     bool bRiversideOrenRescued = false;
     bool bRiversideRescueLamp = false;
     bool bRiversideRescueRevealed = false;

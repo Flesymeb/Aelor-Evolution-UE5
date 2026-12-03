@@ -62,6 +62,7 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
     MeadowCamera = Camera;
     MeadowShotElapsed = 0.f;
     bMeadowCinematic = true;
+    Hero->CancelDodge();
     Hero->CancelStrike();
     Hero->CancelDraught();
     Hero->CancelBow();

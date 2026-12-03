@@ -282,7 +282,12 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
 {
     if (bRiversideArenaReady && !bRiversideRampageDefeated)
         RiversideBossAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-            AAelorRiversideRampage::AssetPaths(), FStreamableDelegate(), -5);
+            AAelorRiversideRampage::AssetPaths(), FStreamableDelegate::CreateWeakLambda(this, [this]
+            {
+                if (IsRiverside())
+                    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside arena package load complete now=%.6f"),
+                        FPlatformTime::Seconds());
+            }), -5);
     TArray<FSoftObjectPath> RescuePaths;
     for (const TCHAR* Path : AelorArrivalAssets::RiversideRescue) RescuePaths.Emplace(Path);
     RiversideRescueAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(RescuePaths),
@@ -583,14 +588,17 @@ bool AAelorOpeningController::TakeRiversideHit(AAelorRiversideRampage& Boss, int
     if (!CanFightRiverside(Boss) || Damage <= 0 || Now < RiversideHitRecoveryUntil ||
         FVector::DistSquared2D(RiversideArenaCenter, GetPawn()->GetActorLocation()) >
             FMath::Square(AAelorRiversideRampage::Leash)) return false;
-    RiversideHitRecoveryUntil = Now + .53;
+
     if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {
+        if (Hero->IsDodgeInvulnerable()) return false;
+        Hero->CancelDodge();
         Hero->CancelStrike();
         Hero->CancelBow();
         Hero->CancelDraught();
         if (State.CurrentHealth > Damage) Hero->ReactToMeadowHit(Boss.GetActorLocation());
     }
+    RiversideHitRecoveryUntil = Now + .53;
     State.CurrentHealth = FMath::Max(0, State.CurrentHealth - Damage);
     OnStateChanged.Broadcast();
     if (State.CurrentHealth == 0)
@@ -798,21 +806,37 @@ bool AAelorOpeningController::StartRiversideRescue()
 {
     auto* Core = RiversideCore.Get();
     auto* Hero = GetPawn<AAelorOpeningPawn>();
-    if (!Core || !Hero || !RiversideOren.IsValid()) return false;
+    auto* Oren = RiversideOren.Get();
+    if (!Core || !Hero || !Oren) return false;
 
-    const FVector At = Core->GetActorLocation();
-    const FVector TowardHero = (Hero->GetActorLocation() - At).GetSafeNormal2D();
-    const FVector Side(-TowardHero.Y, TowardHero.X, 0);
-    MeadowCameraStart = At + TowardHero * 490. + Side * 150. + FVector(0, 0, 145);
-    MeadowCameraEnd = At + TowardHero * 310. + Side * 95. + FVector(0, 0, 85);
-    const FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideRescueCamera), false, Core);
-    FHitResult Hit;
-    for (FVector* CameraPoint : {&MeadowCameraStart, &MeadowCameraEnd})
-        if (GetWorld()->SweepSingleByChannel(Hit, At, *CameraPoint, FQuat::Identity,
-            ECC_Visibility, FCollisionShape::MakeSphere(26.f), Query))
-            *CameraPoint = Hit.Location + (At - *CameraPoint).GetSafeNormal() * 32.;
-    MeadowCameraAim = At;
-    MeadowCameraEndAim = RiversideOren.IsValid() ? RiversideOren->GetActorLocation() + FVector(0, 0, 105) : At;
+    const FVector CoreFocus = Core->GetActorLocation();
+    const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 20);
+    const auto* Lookout = RiversideLookout.Get();
+    const FVector Bank = Lookout ? Lookout->GetActorLocation() : Hero->GetActorLocation();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideRescueCamera), false, Hero);
+    Query.AddIgnoredActor(Oren);
+    Query.AddIgnoredActor(Core);
+    if (auto* Bindings = RiversideBindings.Get()) Query.AddIgnoredActor(Bindings);
+
+    if (!FrameChapterSubject(OrenFocus, Bank - OrenFocus, 360., 55., Query) &&
+        !FrameChapterSubject(OrenFocus, CoreFocus - OrenFocus, 245., 80., Query))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: CG09 no clear release angle, using the gameplay viewpoint"));
+        FRotator UnusedRotation;
+        GetPlayerViewPoint(MeadowCameraStart, UnusedRotation);
+        MeadowCameraEnd = MeadowCameraStart;
+    }
+    RiversideReleaseView = FTransform((OrenFocus - MeadowCameraStart).Rotation(), MeadowCameraStart);
+    const FVector ReleaseEnd = MeadowCameraEnd;
+    const FVector Pair[] = {CoreFocus, OrenFocus};
+    const FVector Center = (CoreFocus + OrenFocus) * .5;
+    if (!FrameChapterSubject(Center, Bank - Center, 610., 125., Query, Pair) &&
+        !FrameChapterSubject(CoreFocus, Bank - CoreFocus, 420., 105., Query))
+    {
+        MeadowCameraStart = RiversideReleaseView.GetLocation();
+        MeadowCameraEnd = ReleaseEnd;
+        MeadowCameraAim = MeadowCameraEndAim = OrenFocus;
+    }
     bRiversideRescueScene = BeginMeadowCinematic(*Core->GetLevel(), 52.f);
     if (bRiversideRescueScene)
     {

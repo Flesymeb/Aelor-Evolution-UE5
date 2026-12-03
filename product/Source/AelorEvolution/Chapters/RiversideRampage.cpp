@@ -37,6 +37,7 @@
 #include "Perception/AISenseConfig_Hearing.h"
 #include "Perception/AISenseConfig_Sight.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
 
 #define LOCTEXT_NAMESPACE "RiversideRampage"
 
@@ -54,6 +55,11 @@ constexpr auto Snarl = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Ability_LMB_
 constexpr auto RockMesh = RAMPAGE_PATH TEXT("FX/Meshes/Debris/SM_Rampage_Rock_FragA.SM_Rampage_Rock_FragA");
 constexpr auto ContactFX = RAMPAGE_PATH TEXT("FX/Particles/Abilities/Primary/FX/P_Rampage_Melee_Impact.P_Rampage_Melee_Impact");
 #define RAMPAGE_DONOR TEXT("/Game/ParagonRampage/Characters/Heroes/Rampage/")
+constexpr auto PouncePose = RAMPAGE_DONOR TEXT("Animations/Jump_Start.Jump_Start");
+constexpr auto QuakePose = RAMPAGE_DONOR TEXT("Animations/Ability_GroundSmash_Start.Ability_GroundSmash_Start");
+constexpr auto PounceTell = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_JumpHeavy_02.Rampage_Effort_JumpHeavy_02");
+constexpr auto QuakeTell = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_Ability_RMB_01.Rampage_Effort_Ability_RMB_01");
+constexpr auto TellAttenuation = TEXT("/Game/Aelor/Chapters/CH02/Air/SA_WingWarning.SA_WingWarning");
 constexpr auto Enrage = RAMPAGE_DONOR TEXT("Animations/Ability_Enrage_Start.Ability_Enrage_Start");
 constexpr auto Death = RAMPAGE_DONOR TEXT("Animations/Death_A.Death_A");
 constexpr auto EnrageRoar = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_Ability_Ultimate_Grow_01.Rampage_Effort_Ability_Ultimate_Grow_01");
@@ -221,7 +227,9 @@ TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
     return {FSoftObjectPath(RampageMesh), FSoftObjectPath(Idle), FSoftObjectPath(Run), FSoftObjectPath(Claw),
         FSoftObjectPath(Rip), FSoftObjectPath(Effort), FSoftObjectPath(Snarl), FSoftObjectPath(ContactFX),
         FSoftObjectPath(Telegraph), FSoftObjectPath(RockMesh), FSoftObjectPath(Enrage),
-        FSoftObjectPath(EnrageRoar), FSoftObjectPath(Death), FSoftObjectPath(DeathVoice)};
+        FSoftObjectPath(EnrageRoar), FSoftObjectPath(Death), FSoftObjectPath(DeathVoice),
+        FSoftObjectPath(PouncePose), FSoftObjectPath(QuakePose), FSoftObjectPath(PounceTell),
+        FSoftObjectPath(QuakeTell), FSoftObjectPath(TellAttenuation)};
 }
 
 bool AAelorRiversideRampage::AssetsReady()
@@ -423,10 +431,20 @@ bool AAelorRiversideRampage::TryBeginAttack(APawn& Target)
     HitsResolved = 0;
     bRockReleased = false;
     Windup = Attack == EAttack::Rock || Attack == EAttack::Quake ? .95f : .62f;
-    const bool bHeavy = Attack == EAttack::Rock || Attack == EAttack::Quake;
-    PlayPose(bHeavy ? Rip : Claw, Windup + .45f);
-    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(bHeavy ? Effort : Snarl))
-        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), .85f);
+    const TCHAR* Pose = Claw;
+    const TCHAR* Tell = Snarl;
+    float PoseDuration = Windup + .45f;
+    switch (Attack)
+    {
+        case EAttack::Pounce: Pose = PouncePose; Tell = PounceTell; PoseDuration = Windup; break;
+        case EAttack::Quake: Pose = QuakePose; Tell = QuakeTell; PoseDuration = Windup; break;
+        case EAttack::Rock: Pose = Rip; Tell = Effort; break;
+        default: break;
+    }
+    PlayPose(Pose, PoseDuration);
+    if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(Tell))
+        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), GetActorRotation(),
+            .85f, 1.f, 0.f, AelorArrivalAssets::FindLoaded<USoundAttenuation>(TellAttenuation));
 
     if (Attack == EAttack::Rock || Attack == EAttack::Quake)
     {

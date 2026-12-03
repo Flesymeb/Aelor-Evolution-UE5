@@ -138,6 +138,9 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     Key(LookAction, EKeys::MouseX, false, false);
     Key(LookAction, EKeys::MouseY, true, true);
     Mapping->MapKey(JumpAction, EKeys::SpaceBar);
+    DodgeAction = CreateDefaultSubobject<UInputAction>(TEXT("Dodge"));
+    Mapping->MapKey(DodgeAction, EKeys::LeftAlt);
+    Mapping->MapKey(DodgeAction, EKeys::Gamepad_FaceButton_Right);
     Mapping->MapKey(InteractAction, EKeys::E);
     LampRevealAction = CreateDefaultSubobject<UInputAction>(TEXT("RevealWithOldLamp"));
     Mapping->MapKey(LampRevealAction, EKeys::F);
@@ -216,6 +219,7 @@ void AAelorOpeningPawn::UnPossessed()
     if (auto* Manager = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(MappingOwner.Get()))
         Manager->RemoveMappingContext(Mapping);
     MappingOwner.Reset();
+    CancelDodge();
     CancelStrike();
     CancelDraught();
     CancelBow();
@@ -230,6 +234,7 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
     {
         Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AAelorOpeningPawn::Move);
         Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAelorOpeningPawn::Look);
+        Input->BindAction(DodgeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartDodge);
         Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::JumpPressed);
         Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::JumpReleased);
         Input->BindAction(JumpAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::JumpReleased);
@@ -250,7 +255,7 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
 
 void AAelorOpeningPawn::Move(const FInputActionValue& Value)
 {
-    if (bStriking || bDrinking || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
+    if (bStriking || bDrinking || bDodging || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
     const FVector2D Axis = Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
     const FRotationMatrix Yaw(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     if (!Axis.IsNearlyZero()) CastChecked<AAelorOpeningController>(Controller)->NoteArrivalMoveInput();
@@ -268,7 +273,7 @@ void AAelorOpeningPawn::Look(const FInputActionValue& Value)
 
 void AAelorOpeningPawn::Interact()
 {
-    if (!bStriking && !bDrinking && !bBowAiming) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
+    if (!bStriking && !bDrinking && !bDodging && !bBowAiming) if (auto* PC = Cast<AAelorOpeningController>(Controller)) PC->UseFocusedTarget();
 }
 
 void AAelorOpeningPawn::RevealWithLamp()
@@ -284,7 +289,7 @@ void AAelorOpeningPawn::Pause()
 
 void AAelorOpeningPawn::JumpPressed()
 {
-    if (const auto* PC = Cast<AAelorOpeningController>(Controller); PC && PC->IsPlaying() && !bStriking && !bDrinking)
+    if (const auto* PC = Cast<AAelorOpeningController>(Controller); PC && PC->IsPlaying() && !bStriking && !bDrinking && !bDodging)
     {
         CancelBow();
         Jump();
@@ -298,7 +303,7 @@ void AAelorOpeningPawn::ToggleInventory()
 
 bool AAelorOpeningPawn::IsBusyForInventory() const
 {
-    return bStriking || bDrinking || !GetCharacterMovement()->IsMovingOnGround();
+    return bStriking || bDrinking || bDodging || !GetCharacterMovement()->IsMovingOnGround();
 }
 
 void AAelorOpeningPawn::SetSwordVisible(bool bVisible) { Sword->SetVisibility(bVisible); }
@@ -564,6 +569,7 @@ void AAelorOpeningController::BeginArrival(FName ChapterId, double RequestTime, 
     if (Mode != EMode::Title) bContinueRequested = false;
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
+        Hero->CancelDodge();
         Hero->CancelStrike();
         Hero->CancelDraught();
     }
@@ -871,6 +877,7 @@ void AAelorOpeningController::TogglePause()
     if (Mode != EMode::Playing || !SetPause(true)) return;
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
+        Hero->CancelDodge();
         Hero->CancelStrike();
         Hero->CancelDraught();
         Hero->CancelBow();
@@ -894,8 +901,12 @@ void AAelorOpeningController::ResumeGame()
 void AAelorOpeningController::ToggleInventory()
 {
     if (!IsPlaying() || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsRiverside()) ||
-        (bRiversideBossRevealed && !bRiversideRampageDefeated) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return;
+    if (IsRiverside() && ActiveRiversideBoss())
+    {
+        SetFeedback(LOCTEXT("PackInCombat", "Retreat from the Rampage to open your pack."), 2.5f);
+        return;
+    }
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     if (!Hero || Hero->IsBusyForInventory()) return;
     auto* Panel = CreateWidget<UAelorInventoryPanel>(this, UAelorInventoryPanel::StaticClass());

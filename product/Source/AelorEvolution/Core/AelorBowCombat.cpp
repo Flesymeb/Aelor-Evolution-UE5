@@ -235,7 +235,7 @@ void AAelorOpeningPawn::SwitchWeapons()
     auto* PC = Cast<AAelorOpeningController>(Controller);
     if (!PC || !PC->IsPlaying() || PC->GetOpeningState().CurrentHealth <= 0 ||
         FPlatformTime::Seconds() < GameplayInputResumedAt) return;
-    if (bStriking || bDrinking || !GetCharacterMovement()->IsMovingOnGround())
+    if (IsBusyForInventory())
     {
         PC->NotifyBow(LOCTEXT("SwapBusy", "Finish the current action to switch weapons."));
         return;
@@ -265,7 +265,7 @@ void AAelorOpeningPawn::SwitchWeapons()
 bool AAelorOpeningPawn::CanAimBow() const
 {
     const auto* PC = Cast<AAelorOpeningController>(Controller);
-    return PC && PC->CanUseBow(*this) && bBowActive && !bStriking && !bDrinking &&
+    return PC && PC->CanUseBow(*this) && bBowActive && !bStriking && !bDrinking && !bDodging &&
         GetCharacterMovement()->IsMovingOnGround() && FPlatformTime::Seconds() >= GameplayInputResumedAt;
 }
 
@@ -423,7 +423,7 @@ void AAelorOpeningPawn::FinishBowRelease()
 void AAelorOpeningPawn::TickBow(float Delta)
 {
     auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (PC && PC->IsPlaying() && !bBowActive && !bStriking && !bDrinking && !Bow->IsVisible() &&
+    if (PC && PC->IsPlaying() && !bBowActive && !bStriking && !bDrinking && !bDodging && !Bow->IsVisible() &&
         PC->GetOpeningState().Inventory.HasBowEquipped() && IsBowReady())
     {
         SetBowActive(!PC->GetOpeningState().Inventory.HasSwordEquipped());

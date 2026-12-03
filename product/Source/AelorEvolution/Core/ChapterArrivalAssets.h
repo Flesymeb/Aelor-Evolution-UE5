@@ -69,10 +69,11 @@ inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, Ore
 inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn};
 inline constexpr const TCHAR* VillageReunion[] = {OrenMesh, OrenIdle, OrenReunion, IshaIdle, IshaReach, IshaLowerHand, BeaconLantern};
 
-inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim};
+inline constexpr TCHAR HeroRoll[] = TEXT("/Game/Aelor/Animation/Unarmed/Clips/A_Als_Roll.A_Als_Roll");
+inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim, HeroRoll};
 
 inline constexpr const TCHAR* Meadow[] = {
-    Greystone, TravelAnim, PatrolSword, BeaconLantern, BeaconCore, BeaconGlow, BeaconChime,
+    Greystone, TravelAnim, HeroRoll, PatrolSword, BeaconLantern, BeaconCore, BeaconGlow, BeaconChime,
     GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardDeath, GuardTell,
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,

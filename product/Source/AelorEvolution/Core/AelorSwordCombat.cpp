@@ -29,7 +29,7 @@ constexpr TCHAR SwordAudioPath[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Depen
 void AAelorOpeningPawn::Strike()
 {
     auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (!PC || !PC->IsCombatEnabled() || bStriking || bDrinking || FPlatformTime::Seconds() < GameplayInputResumedAt || !GetCharacterMovement()->IsMovingOnGround()) return;
+    if (!PC || !PC->IsCombatEnabled() || bStriking || bDrinking || bDodging || FPlatformTime::Seconds() < GameplayInputResumedAt || !GetCharacterMovement()->IsMovingOnGround()) return;
     if (!SwordAttack) SwordAttack = LoadObject<UAnimSequence>(nullptr, Attack);
     if (!StrikeSound) StrikeSound = LoadObject<USoundBase>(nullptr, *(FString(SwordAudioPath) + TEXT("knifeSlice.knifeSlice")));
     GetCharacterMovement()->StopMovementImmediately();
@@ -52,6 +52,7 @@ void AAelorOpeningPawn::Strike()
 void AAelorOpeningPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    TickDodge(DeltaSeconds);
     TickDraught();
     TickBow(DeltaSeconds);
     if (!bStriking) return;

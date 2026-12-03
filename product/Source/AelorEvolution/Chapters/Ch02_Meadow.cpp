@@ -152,13 +152,16 @@ bool AAelorOpeningController::TakeMeadowHit(int32 Amount)
     if (!IsPlaying() || !IsMeadow() || Amount <= 0) return false;
     const double Now = GetWorld()->GetTimeSeconds();
     if (State.CurrentHealth <= 0 || Now < MeadowPlayerRecoveryUntil) return false;
-    MeadowPlayerRecoveryUntil = Now + .48;
+
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
+        if (Hero->IsDodgeInvulnerable()) return false;
+        Hero->CancelDodge();
         Hero->CancelDraught();
         Hero->CancelStrike();
         Hero->CancelBow();
     }
+    MeadowPlayerRecoveryUntil = Now + .48;
     State.CurrentHealth = FMath::Max(0, State.CurrentHealth - Amount);
     OnStateChanged.Broadcast();
     UE_LOG(LogTemp, Display, TEXT("Aelor: sentry landed a legal hit health=%d"), State.CurrentHealth);
@@ -1210,7 +1213,14 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
             bRiversideRescueRevealed = true;
             PresentOrenRescue(true);
         }
-        if (!bRiversideRescueRevealed) TickRiversidePurification(MeadowShotElapsed);
+        if (bRiversideRescueRevealed)
+        {
+            if (PreviousElapsed < 4.5f && PlayerCameraManager)
+                PlayerCameraManager->SetGameCameraCutThisFrame();
+            Camera->SetActorTransform(RiversideReleaseView);
+            return;
+        }
+        TickRiversidePurification(MeadowShotElapsed);
     }
     else if (bSlopeLampShot)
     {
