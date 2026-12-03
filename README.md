@@ -38,7 +38,9 @@ Cycle 34 built and loaded a standard Win64 Editor module. Ordinary-input PIE ver
 
 ### Tester
 
-No summary has been published.
+Cycle 34 is partial. Independent PIE on the bound standard Editor module verified the Village opening through Isha, sword acquisition and CG01b, both Continue routes, and an Outpost finisher. Five closures and four openings were submitted to the issue handoff. Market shadows, warm sword ribbons, brief close-geometry camera occlusion and the missing second sword tier remain. PIE is stopped and all four shared saves were restored byte-for-byte.
+
+
 
 ### Meta
 
