@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/common.md`
+  - Cycle 25 Developer and Tester both received an Editor launch acknowledgement and then separately hit the same Player identity discovery error on the first PIE start. The Tester recovery script then ran four process observations whose readiness predicate could never succeed. The shared role prompt now points both roles to the existing read-only Player status command for bridge readiness and preserves settlement of ambiguous launches and PIE writes.
 
 </details>
 
