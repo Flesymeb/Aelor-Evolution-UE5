@@ -54,6 +54,12 @@ struct FOpeningState
     UPROPERTY() int32 XP = 0;
     UPROPERTY() int32 SkillPoints = 0;
     UPROPERTY() int32 ActiveSkills = 0;
+    UPROPERTY() bool bLegacyOutpostAward = false;
+
+    static constexpr int32 MaxLevel = 30;
+    static int32 XPForLevel(int32 TargetLevel);
+    void RecalculateProgression();
+    bool HasValidProgression() const;
     UPROPERTY() int32 CurrentHealth = 100;
     UPROPERTY() int32 MaxHealth = 100;
     UPROPERTY() FAelorInventory Inventory;
@@ -79,7 +85,7 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
-    static constexpr int32 CurrentVersion = 8;
+    static constexpr int32 CurrentVersion = 9;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
@@ -325,6 +331,8 @@ public:
     FText FeedbackText() const { return Feedback; }
     bool IsPlaying() const { return Mode == EMode::Playing && !bMeadowCinematic; }
     FSimpleMulticastDelegate OnStateChanged;
+    DECLARE_MULTICAST_DELEGATE_TwoParams(FProgressionAward, int32, int32);
+    FProgressionAward OnProgressionAward;
 
 private:
     enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending };
@@ -335,6 +343,7 @@ private:
     void EnterVillage(bool bContinue);
     void OpenMenu();
     void SetFeedback(FText Text, float Seconds);
+    void AwardExperience(int32 Amount);
     void BindGameInput();
     void UpdateFocus();
     bool CanUse(const AAelorOpeningLandmark& Target) const;

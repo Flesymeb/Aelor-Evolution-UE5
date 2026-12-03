@@ -5,6 +5,8 @@
 #include "AelorOpeningUI.generated.h"
 
 class UButton;
+class UComboBoxString;
+class USlider;
 class UCanvasPanelSlot;
 class UHorizontalBox;
 class UVerticalBox;
@@ -23,6 +25,7 @@ public:
     { bPause = bIsPause; bLoading = bIsLoading; bEnding = bIsEnding; }
     bool FocusInitialButton();
     TSharedPtr<SWidget> GetKeyboardTarget();
+    static void RestoreAudioPreference(UWorld& World);
 
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -37,7 +40,26 @@ private:
     UFUNCTION() void OnTitle();
     UFUNCTION() void OnEpilogue();
     UFUNCTION() void OnQuit();
-    UPROPERTY() TObjectPtr<UButton> Initial;
+    UFUNCTION() void OnOptions();
+    UFUNCTION() void OnOptionsCancel();
+    UFUNCTION() void OnOptionsApply();
+    UFUNCTION() void OnWindowModeChanged(FString Option, ESelectInfo::Type SelectionType);
+    UFUNCTION() void OnVolumeChanged(float Volume);
+    UFUNCTION() UWidget* MakeOptionLabel(FString Option);
+    bool BindDonorScreen();
+    void BuildOptions();
+    void RefreshResolutions(FIntPoint Preferred);
+    UPROPERTY() TObjectPtr<UWidget> Initial;
+    UPROPERTY() TObjectPtr<UWidget> OptionsButton;
+    UPROPERTY() TObjectPtr<UWidget> PrimaryMenu;
+    UPROPERTY() TObjectPtr<UWidget> OptionsMenu;
+    UPROPERTY() TObjectPtr<UComboBoxString> DisplayMode;
+    UPROPERTY() TObjectPtr<UComboBoxString> Resolution;
+    UPROPERTY() TObjectPtr<USlider> MasterVolume;
+    UPROPERTY() TObjectPtr<UTextBlock> VolumeValue;
+    TArray<FIntPoint> Resolutions;
+    FIntPoint DraftResolution = FIntPoint::ZeroValue;
+    bool bOptionsOpen = false;
     bool bPause = false;
     bool bLoading = false;
     bool bEnding = false;
@@ -55,6 +77,7 @@ protected:
 private:
     void RefreshState();
     void RefreshBoss(float Delta);
+    void ShowProgressionAward(int32 Experience, int32 Levels);
     UPROPERTY() TObjectPtr<UVerticalBox> BossRow;
     UPROPERTY() TObjectPtr<UTextBlock> BossName;
     UPROPERTY() TObjectPtr<UProgressBar> BossHealth;
@@ -67,6 +90,14 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> Prompt;
     UPROPERTY() TObjectPtr<UTextBlock> Message;
     UPROPERTY() TObjectPtr<UTextBlock> Vitals;
+    UPROPERTY() TObjectPtr<UTextBlock> Progression;
+    UPROPERTY() TObjectPtr<UTextBlock> ProgressionReward;
+    UPROPERTY() TObjectPtr<UProgressBar> Experience;
+    FDelegateHandle ProgressionSubscription;
+    double ProgressionRewardExpires = 0.;
+    int32 DisplayedXP = 0;
+    int32 RecentXP = 0;
+    int32 RecentLevels = 0;
     UPROPERTY() TObjectPtr<UProgressBar> Health;
     UPROPERTY() TObjectPtr<UProgressBar> DamageTrail;
     UPROPERTY() TObjectPtr<UHorizontalBox> Weapon;

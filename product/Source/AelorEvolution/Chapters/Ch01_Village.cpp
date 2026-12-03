@@ -338,6 +338,7 @@ void AAelorOpeningController::BeginPlay()
 {
     Super::BeginPlay();
     if (!IsLocalController()) return;
+    UAelorOpeningMenu::RestoreAudioPreference(*GetWorld());
     if (!Director()->BootDirect(*this))
     {
         const double TitleStart = FPlatformTime::Seconds();
@@ -371,7 +372,7 @@ void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 
 bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
 {
-    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != CurrentVersion) return false;
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != CurrentVersion) return false;
     FOpeningState Decoded = Progress;
     if (Version == LegacyVersion)
     {
@@ -396,7 +397,16 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
         Decoded.bRidgeGuardDefeated = false;
         if (Decoded.Inventory.HasBowEquipped()) return false;
     }
-    if (LegacyVersion == 1 && !AAelorOpeningController::ValidateOutpostProgress(Decoded)) return false;
+    if (Decoded.XP < 0 || Decoded.Level < 1 || Decoded.Level > FOpeningState::MaxLevel ||
+        Decoded.SkillPoints < 0 || Decoded.ActiveSkills != 0) return false;
+    if (Version < 9)
+    {
+        if (LegacyVersion == 1 && (Decoded.Level != 1 || Decoded.SkillPoints != 0)) return false;
+        Decoded.bLegacyOutpostAward = !Decoded.OutpostDefeats.IsEmpty();
+        Decoded.RecalculateProgression();
+    }
+    if (!Decoded.HasValidProgression() ||
+        (LegacyVersion == 1 && !AAelorOpeningController::ValidateOutpostProgress(Decoded))) return false;
     Decoded.Medicine = 0;
     Decoded.bOldLamp = Decoded.bPatrolSword = Decoded.bSwordEquipped = false;
     if (!Decoded.Inventory.IsValid()) return false;
@@ -410,7 +420,7 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
     FOpeningState P;
     if (Save->Progress.Ending != EAelorEnding::None)
     {
-        if (Save->Version != UAelorOpeningSave::CurrentVersion ||
+        if (Save->Version < 8 ||
             (Save->Progress.Ending != EAelorEnding::ReunionPending && Save->Progress.Ending != EAelorEnding::Complete &&
                 Save->Progress.Ending != EAelorEnding::CreditsPending) ||
             Save->ChapterId != UChapterDirectorSubsystem::VillageId || Save->CheckpointId != TEXT("Ch01_Homecoming") ||
@@ -449,8 +459,7 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
         (Save->ChapterId != UChapterDirectorSubsystem::VillageId || Save->CheckpointId != ExpectedAnchor))
         return false;
     if (P.Step != EOpeningStep::Checkpoint || P.Inventory.Count(FAelorInventory::OldLamp) != 1 ||
-        P.Inventory.Count(FAelorInventory::PatrolSword) != 1 || P.Level != 1 || !ValidateOutpostProgress(P) ||
-        P.SkillPoints != 0 || P.ActiveSkills != 0 ||
+        P.Inventory.Count(FAelorInventory::PatrolSword) != 1 ||
         (Save->Version < 4
             ? P.Inventory.Count(FAelorInventory::HealingDraught) != 2
             : P.Inventory.Count(FAelorInventory::HealingDraught) > 2) ||
@@ -962,7 +971,7 @@ void AAelorOpeningController::ReturnToTitle()
 
 void AAelorOpeningController::QuitGame()
 {
-    if (Mode == EMode::Title || Mode == EMode::Ending)
+    if (Mode == EMode::Title || Mode == EMode::Ending || Mode == EMode::Paused)
         UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
 }
 

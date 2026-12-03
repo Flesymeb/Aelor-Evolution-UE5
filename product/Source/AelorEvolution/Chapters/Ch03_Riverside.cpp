@@ -643,11 +643,11 @@ void AAelorOpeningController::OnRiversideRampageDefeated(AAelorRiversideRampage&
     if (!IsRiverside() || RiversideBoss.Get() != &Boss || bRiversideRampageDefeated) return;
     bRiversideRampageDefeated = true;
     RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 2.5;
-    State.XP = FMath::Min(State.XP, MAX_int32 - 1300) + 1300;
+    AwardExperience(1300);
     CommitRiversideState();
     SetFeedback(bRiversideSavePending
         ? LOCTEXT("RampageSaveRetry", "Rampage defeated. Checkpoint unavailable. Press E to retry.")
-        : LOCTEXT("RampageVictory", "Rift Rampage defeated. +1,300 XP"),
+        : LOCTEXT("RampageVictory", "Rift Rampage defeated."),
         bRiversideSavePending ? 0.f : 9.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage defeated xp=%d save_pending=%d"),
         State.XP, bRiversideSavePending);

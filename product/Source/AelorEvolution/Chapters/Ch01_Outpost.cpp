@@ -33,7 +33,9 @@ namespace
 const FName Required[] = {TEXT("Village_Outpost_Watch"), TEXT("Village_Outpost_Reaver")};
 const FName Patrol[] = {TEXT("Village_Outpost_WatchPatrol"), TEXT("Village_Outpost_ReaverPatrol")};
 const FName SafeTag(TEXT("Ch01_OutpostCheckpoint"));
-constexpr int32 GuardXP = 55;
+constexpr int32 LegacyGuardXP = 55;
+constexpr int32 GuardXP = 160;
+constexpr int32 OutpostClearXP = 480;
 constexpr int32 RidgeXP = 55;
 const FName RidgeId(TEXT("Village_WatchRidgeGuard"));
 constexpr int32 DropArrows = 3;
@@ -372,20 +374,20 @@ void AAelorOpeningController::OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor
         Hit.ImpactNormal.Z > .72f && !Hit.bStartPenetrating && !Cast<APawn>(Hit.GetActor()))
         Location = Hit.ImpactPoint + FVector(0, 0, 5);
     State.OutpostDefeats.Add(GuardActor.OutpostId, Location);
-    State.XP += GuardXP;
     bOutpostActorsRestored = false;
     NextOutpostAttempt = 0.;
     const bool bClear = State.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required);
+    AwardExperience(GuardXP + (bClear ? OutpostClearXP : 0));
     if (bClear)
     {
         bOutpostEngaged = false;
         if (auto* Crate = BowChest.Get()) Crate->PresentChest(false, false, false, true);
         bCheckpointWritten = SaveVillageProgress();
         SetFeedback(bCheckpointWritten
-            ? LOCTEXT("Clear", "+55 XP. Outpost clear. The bow chest is unlocked.")
-            : LOCTEXT("ClearUnsaved", "+55 XP. Bow chest unlocked. Checkpoint not saved."), 5.f);
+            ? LOCTEXT("Clear", "Outpost clear. The bow chest is unlocked.")
+            : LOCTEXT("ClearUnsaved", "Bow chest unlocked. Checkpoint not saved."), 5.f);
     }
-    else SetFeedback(LOCTEXT("GuardDown", "+55 XP. One outpost guard remains."), 4.f);
+    else SetFeedback(LOCTEXT("GuardDown", "One outpost guard remains."), 4.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: outpost defeated id=%s count=%d xp=%d checkpoint=%d"),
         *GuardActor.OutpostId.ToString(), State.OutpostDefeats.Num(), State.XP, bClear && bCheckpointWritten);
 }
@@ -564,8 +566,11 @@ bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progr
     const int32 Count = Progress.OutpostDefeats.Num();
     const int32 ArrowGrant = Progress.OutpostCollected.Num() * DropArrows +
         (Progress.bBowChestClaimed ? FAelorInventory::BowChestArrows : 0);
-    return (Count == 0 || Count == UE_ARRAY_COUNT(Required)) &&
-        Progress.XP == Count * GuardXP + (Progress.bRidgeGuardDefeated ? RidgeXP : 0) &&
+    const bool bCleared = Count == UE_ARRAY_COUNT(Required);
+    const int32 OutpostXP = Progress.bLegacyOutpostAward ? Count * LegacyGuardXP
+        : Count * GuardXP + (bCleared ? OutpostClearXP : 0);
+    return (Count == 0 || bCleared) && (!Progress.bLegacyOutpostAward || bCleared) &&
+        Progress.HasValidProgression() && Progress.XP == OutpostXP + (Progress.bRidgeGuardDefeated ? RidgeXP : 0) &&
         (!Progress.bRidgeGuardDefeated || Progress.bBowChestClaimed) &&
         Progress.FieldArrowsSpent >= 0 && Progress.FieldArrowsSpent <= ArrowGrant &&
         (Progress.bBowChestClaimed || Progress.FieldArrowsSpent == 0) &&
@@ -655,11 +660,11 @@ void AAelorOpeningController::FinishRidge(AAelorMeadowGuard& Candidate)
 {
     if (!IsActiveRidgeGuard(Candidate) || !Candidate.IsDefeated()) return;
     State.bRidgeGuardDefeated = true;
-    State.XP += RidgeXP;
+    AwardExperience(RidgeXP);
     bRidgeEngaged = false;
     bCheckpointWritten = SaveVillageProgress();
-    SetFeedback(bCheckpointWritten ? LOCTEXT("RidgeDefeat", "+55 XP. Watch Ridge is secure.") :
-        LOCTEXT("RidgeDefeatUnsaved", "+55 XP. Ridge secure. Checkpoint not saved."), 5.f);
+    SetFeedback(bCheckpointWritten ? LOCTEXT("RidgeDefeat", "Watch Ridge is secure.") :
+        LOCTEXT("RidgeDefeatUnsaved", "Ridge secure. Checkpoint not saved."), 5.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Watch Ridge secured xp=%d arrows=%d saved=%d"),
         State.XP, State.Inventory.Count(FAelorInventory::FieldArrow), bCheckpointWritten);
 }

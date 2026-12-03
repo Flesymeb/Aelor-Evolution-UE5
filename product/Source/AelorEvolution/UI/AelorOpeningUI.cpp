@@ -5,6 +5,13 @@
 #include "Chapters/Ch01_Village.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
+#include "AudioDevice.h"
+#include "CommonButtonBase.h"
+#include "Components/ComboBoxString.h"
+#include "Components/Slider.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
@@ -24,6 +31,7 @@
 #include "Input/Events.h"
 #include "Engine/Texture2D.h"
 #include "Styling/CoreStyle.h"
+#include "Widgets/SCompoundWidget.h"
 
 #define LOCTEXT_NAMESPACE "AelorOpeningUI"
 namespace AelorTheme
@@ -31,7 +39,7 @@ namespace AelorTheme
 const FLinearColor Ivory(.94f, .88f, .72f);
 const FLinearColor Gold(.92f, .72f, .43f);
 const FLinearColor Muted(.74f, .68f, .56f);
-const FName ButtonNames[] = {TEXT("NewGame"), TEXT("Continue"), TEXT("Quit"), TEXT("Resume"), TEXT("ReturnToTitle")};
+const FName ButtonNames[] = {TEXT("NewGame"), TEXT("Continue"), TEXT("Quit"), TEXT("Resume"), TEXT("ReturnToTitle"), TEXT("Options")};
 
 FSlateFontInfo Font(float Size, bool bDisplay = false)
 {
@@ -137,6 +145,79 @@ void AddLine(UVerticalBox& Box, UWidget& Child, float Gap, EHorizontalAlignment 
 
 using namespace AelorTheme;
 
+namespace
+{
+class SAelorMenuFocusScope : public SCompoundWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SAelorMenuFocusScope) {}
+        SLATE_ATTRIBUTE(bool, DrawDonorFocus)
+        SLATE_DEFAULT_SLOT(FArguments, Content)
+    SLATE_END_ARGS()
+
+    void Construct(const FArguments& Args)
+    {
+        DrawDonorFocus = Args._DrawDonorFocus;
+        ChildSlot[Args._Content.Widget];
+    }
+
+    virtual TOptional<bool> OnQueryShowFocus(EFocusCause) const override
+    {
+        return DrawDonorFocus.Get(false) ? TOptional<bool>(false) : TOptional<bool>();
+    }
+
+private:
+    TAttribute<bool> DrawDonorFocus;
+};
+
+constexpr TCHAR AudioSection[] = TEXT("Aelor.Audio");
+constexpr TCHAR MasterVolumeKey[] = TEXT("MasterVolume");
+constexpr EWindowMode::Type WindowModes[] = {EWindowMode::Windowed, EWindowMode::WindowedFullscreen, EWindowMode::Fullscreen};
+
+float SavedMasterVolume()
+{
+    float Volume = 1.f;
+    GConfig->GetFloat(AudioSection, MasterVolumeKey, Volume, GGameUserSettingsIni);
+    return FMath::IsFinite(Volume) ? FMath::Clamp(Volume, 0.f, 1.f) : 1.f;
+}
+
+void StyleMenuButton(UWidgetTree& Tree, UButton& Button, const FText& Label, bool bEnabled = true)
+{
+    FButtonStyle Style = Button.GetStyle();
+    Style.SetNormal(Art(TEXT("T_Button"), true));
+    Style.SetHovered(Art(TEXT("T_ButtonHover"), true));
+    Style.SetPressed(Art(TEXT("T_ButtonPressed"), true));
+    FSlateBrush Disabled = Art(TEXT("T_Button"), true);
+    Disabled.TintColor = FSlateColor(FLinearColor(.5f, .5f, .5f, .7f));
+    Style.SetDisabled(Disabled);
+    Style.SetNormalPadding(FMargin(16, 10));
+    Style.SetPressedPadding(FMargin(16, 11, 16, 9));
+    Button.SetStyle(Style);
+    Button.SetIsEnabled(bEnabled);
+    auto* ButtonText = Text(Tree, Label, 23.f, bEnabled ? Ivory : Muted);
+    ButtonText->SetJustification(ETextJustify::Center);
+    auto* LabelSlot = CastChecked<UButtonSlot>(Button.AddChild(ButtonText));
+    LabelSlot->SetHorizontalAlignment(HAlign_Fill);
+    LabelSlot->SetVerticalAlignment(VAlign_Center);
+}
+
+void FillCanvas(UCanvasPanel& Canvas, UWidget& Child, int32 ZOrder = 0)
+{
+    auto* CanvasSlot = Canvas.AddChildToCanvas(&Child);
+    CanvasSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+    CanvasSlot->SetOffsets(FMargin(0));
+    CanvasSlot->SetZOrder(ZOrder);
+}
+
+UUserWidget* CreateDonor(APlayerController& PC, const TCHAR* Name)
+{
+    const FString Path = FString::Printf(TEXT("/Game/CommonUI/MainWidgets/%s.%s_C"), Name, Name);
+    UClass* Class = LoadClass<UCommonActivatableWidget>(nullptr, *Path);
+    return Class ? CreateWidget<UUserWidget>(&PC, Class) : nullptr;
+}
+}
+
+
 void UAelorOpeningMenu::NativeOnInitialized()
 {
     Super::NativeOnInitialized();
@@ -156,7 +237,16 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
             CoverPlace->SetAnchors(FAnchors(0, 0, 1, 1));
             CoverPlace->SetOffsets(FMargin(0));
         }
+        if (!bLoading && !bEnding && BindDonorScreen())
+        {
+            const TWeakObjectPtr<UAelorOpeningMenu> Menu(this);
+            return SNew(SAelorMenuFocusScope)
+                .DrawDonorFocus_Lambda([Menu] { return Menu.IsValid() && !Menu->bOptionsOpen; })
+                [Super::RebuildWidget()];
+        }
+
         auto* Composition = WidgetTree->ConstructWidget<UOverlay>();
+        PrimaryMenu = Composition;
         auto* FrameSlot = Composition->AddChildToOverlay(
             Image(*WidgetTree, TEXT("T_MenuFrame"), true, FVector2D(600, 420)));
         FrameSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -178,23 +268,8 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
         auto AddButton = [&](int32 Id, FText Label, bool bEnabled = true)
         {
             auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), ButtonNames[Id]);
-            FButtonStyle Style = Button->GetStyle();
-            Style.SetNormal(Art(TEXT("T_Button"), true));
-            Style.SetHovered(Art(TEXT("T_ButtonHover"), true));
-            Style.SetPressed(Art(TEXT("T_ButtonPressed"), true));
-            auto Disabled = Art(TEXT("T_Button"), true);
-            Disabled.TintColor = FSlateColor(FLinearColor(.5f, .5f, .5f, .7f));
-            Style.SetDisabled(Disabled);
-            Style.SetNormalPadding(FMargin(9));
-            Style.SetPressedPadding(FMargin(9, 10, 9, 8));
-            Button->SetStyle(Style);
-            Button->SetIsEnabled(bEnabled);
-            auto* ButtonText = Text(*WidgetTree, Label, 23.f, bEnabled ? Ivory : Muted);
-            ButtonText->SetJustification(ETextJustify::Center);
-            auto* LabelSlot = CastChecked<UButtonSlot>(Button->AddChild(ButtonText));
-            LabelSlot->SetHorizontalAlignment(HAlign_Fill);
-            LabelSlot->SetVerticalAlignment(VAlign_Center);
-            AddLine(*Column, *Fit(*WidgetTree, *Button, 280, 49), Id == 0 || Id == 3 ? 22.f : 8.f, HAlign_Center);
+            StyleMenuButton(*WidgetTree, *Button, Label, bEnabled);
+            AddLine(*Column, *Fit(*WidgetTree, *Button, 306, 64), Id == 0 || Id == 3 ? 22.f : 8.f, HAlign_Center);
             if (!Initial && bEnabled) Initial = Button;
             return Button;
         };
@@ -212,6 +287,9 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
         else if (bPause)
         {
             AddButton(3, LOCTEXT("Resume", "Resume"))->OnClicked.AddDynamic(this, &ThisClass::OnResume);
+            auto* Options = AddButton(5, LOCTEXT("Options", "Options"));
+            Options->OnClicked.AddDynamic(this, &ThisClass::OnOptions);
+            OptionsButton = Options;
             AddButton(4, LOCTEXT("Return", "Return to Title"))->OnClicked.AddDynamic(this, &ThisClass::OnTitle);
         }
         else
@@ -221,6 +299,9 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
             AddButton(1, LOCTEXT("Continue", "Continue"), bCanContinue)->OnClicked.AddDynamic(this, &ThisClass::OnContinue);
             if (!bCanContinue && PC)
                 AddLine(*Column, *Text(*WidgetTree, PC->ContinueReason(), 16.f, Muted), 3, HAlign_Center);
+            auto* Options = AddButton(5, LOCTEXT("Options", "Options"));
+            Options->OnClicked.AddDynamic(this, &ThisClass::OnOptions);
+            OptionsButton = Options;
             AddButton(2, LOCTEXT("Quit", "Quit"))->OnClicked.AddDynamic(this, &ThisClass::OnQuit);
         }
         if (!bLoading && PC && !PC->FeedbackText().IsEmpty())
@@ -245,7 +326,12 @@ bool UAelorOpeningMenu::FocusInitialButton()
 
 FReply UAelorOpeningMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-    if (bPause && (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::P))
+    if (bOptionsOpen && Event.GetKey() == EKeys::Escape && !DisplayMode->IsOpen() && !Resolution->IsOpen())
+    {
+        OnOptionsCancel();
+        return FReply::Handled();
+    }
+    if (bPause && !bOptionsOpen && (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::P))
     {
         OnResume();
         return FReply::Handled();
@@ -259,6 +345,264 @@ void UAelorOpeningMenu::OnResume() { if (auto* PC = GetOwningPlayer<AAelorOpenin
 void UAelorOpeningMenu::OnTitle() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ReturnToTitle(); }
 void UAelorOpeningMenu::OnEpilogue() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ContinueEpilogue(); }
 void UAelorOpeningMenu::OnQuit() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->QuitGame(); }
+
+bool UAelorOpeningMenu::BindDonorScreen()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC) return false;
+    // Install the same composite fallback before the donor text widgets build their Slate controls.
+    Font(24.f, true);
+    Font(24.f, false);
+    auto* Screen = CreateDonor(*PC, bPause ? TEXT("UI_Pause") : TEXT("UI_MainMenu"));
+    if (!Screen) return false;
+    auto* First = Cast<UCommonButtonBase>(Screen->GetWidgetFromName(bPause ? TEXT("ResumeButton") : TEXT("NewGameButton")));
+    auto* Secondary = Cast<UCommonButtonBase>(Screen->GetWidgetFromName(bPause ? TEXT("MainMenuButton") : TEXT("ContinueButton")));
+    auto* Options = Cast<UCommonButtonBase>(Screen->GetWidgetFromName(TEXT("OptionsButton")));
+    auto* Quit = Cast<UCommonButtonBase>(Screen->GetWidgetFromName(TEXT("QuitButton")));
+    if (!First || !Secondary || !Options || !Quit) return false;
+
+    First->OnClicked().AddUObject(this, bPause ? &ThisClass::OnResume : &ThisClass::OnStart);
+    Secondary->OnClicked().AddUObject(this, bPause ? &ThisClass::OnTitle : &ThisClass::OnContinue);
+    Options->OnClicked().AddUObject(this, &ThisClass::OnOptions);
+    Quit->OnClicked().AddUObject(this, &ThisClass::OnQuit);
+
+    for (auto* Button : {First, Secondary, Options, Quit})
+    {
+        Button->OnFocusReceived().AddWeakLambda(this, [Button]
+        {
+            Button->SetColorAndOpacity(FLinearColor(1.f, .83f, .58f));
+            Button->SetRenderScale(FVector2D(1.025f));
+        });
+        Button->OnFocusLost().AddWeakLambda(this, [Button]
+        {
+            Button->SetColorAndOpacity(FLinearColor::White);
+            Button->SetRenderScale(FVector2D(1.f));
+        });
+    }
+
+    if (auto* Column = Cast<UVerticalBox>(First->GetParent()))
+    {
+        if (bPause)
+        {
+            auto* Heading = Text(*WidgetTree, LOCTEXT("PauseHeading", "Paused"), 39.f, Gold, true);
+            auto* HeadingSlot = Cast<UVerticalBoxSlot>(Column->InsertChildAt(0, Heading));
+            HeadingSlot->SetHorizontalAlignment(HAlign_Center);
+            HeadingSlot->SetPadding(FMargin(0, 0, 0, 16));
+        }
+        else if (!PC->HasCheckpoint())
+        {
+            Secondary->SetIsEnabled(false);
+            auto* Reason = Text(*WidgetTree, PC->ContinueReason(), 17.f, Muted);
+            AddLine(*Column, *Reason, 10, HAlign_Center);
+        }
+        if (!PC->FeedbackText().IsEmpty())
+        {
+            auto* Notice = Text(*WidgetTree, PC->FeedbackText(), 18.f, Gold);
+            Notice->SetAutoWrapText(true);
+            AddLine(*Column, *Fit(*WidgetTree, *Notice, 360, 0), 12, HAlign_Center);
+        }
+    }
+
+    Initial = First;
+    OptionsButton = Options;
+    PrimaryMenu = Screen;
+    FillCanvas(*CastChecked<UCanvasPanel>(WidgetTree->RootWidget), *Screen, 1);
+    return true;
+}
+
+void UAelorOpeningMenu::RestoreAudioPreference(UWorld& World)
+{
+    if (FAudioDeviceHandle Audio = World.GetAudioDevice(); Audio.IsValid())
+        Audio->SetTransientPrimaryVolume(SavedMasterVolume());
+}
+
+void UAelorOpeningMenu::BuildOptions()
+{
+    auto* Canvas = CastChecked<UCanvasPanel>(WidgetTree->RootWidget);
+    auto* Donor = CreateDonor(*GetOwningPlayer(), TEXT("UI_Options"));
+    auto* Bounds = Donor ? Cast<USizeBox>(Donor->GetWidgetFromName(TEXT("AelorOptionsBounds"))) : nullptr;
+    auto* Frame = WidgetTree->ConstructWidget<UOverlay>();
+    if (Bounds)
+    {
+        Bounds->ClearChildren();
+        Bounds->AddChild(Frame);
+        OptionsMenu = Donor;
+        FillCanvas(*Canvas, *Donor, 2);
+    }
+    else
+    {
+        OptionsMenu = Fit(*WidgetTree, *Frame, 650, 0);
+        At(*Canvas, *OptionsMenu, FVector2D(.5), FVector2D(.5), FVector2D::ZeroVector)->SetZOrder(2);
+    }
+    auto* Backplate = Image(*WidgetTree, TEXT("T_MenuFrame"), true, FVector2D(650, 420));
+    Backplate->SetOpacity(.9f);
+    auto* BackplateSlot = Frame->AddChildToOverlay(Backplate);
+    BackplateSlot->SetHorizontalAlignment(HAlign_Fill);
+    BackplateSlot->SetVerticalAlignment(VAlign_Fill);
+    auto* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+    auto* ColumnSlot = Frame->AddChildToOverlay(Column);
+    ColumnSlot->SetPadding(FMargin(46, 36));
+    ColumnSlot->SetHorizontalAlignment(HAlign_Fill);
+    ColumnSlot->SetVerticalAlignment(VAlign_Fill);
+    AddLine(*Column, *Text(*WidgetTree, LOCTEXT("OptionsHeading", "Settings"), 37.f, Ivory, true), 0);
+    AddLine(*Column, *Text(*WidgetTree, LOCTEXT("OptionsAudio", "Audio"), 21.f, Gold, true), 18);
+
+    auto AddSetting = [&](const FText& Label, UWidget& Field, UWidget* Value = nullptr)
+    {
+        auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+        auto* LabelSlot = Row->AddChildToHorizontalBox(Fit(*WidgetTree, *Text(*WidgetTree, Label, 22.f), 212, 0));
+        LabelSlot->SetVerticalAlignment(VAlign_Center);
+        auto* FieldSlot = Row->AddChildToHorizontalBox(Fit(*WidgetTree, Field, Value ? 224 : 338, 60));
+        FieldSlot->SetVerticalAlignment(VAlign_Center);
+        if (Value)
+        {
+            auto* ValueSlot = Row->AddChildToHorizontalBox(Value);
+            ValueSlot->SetPadding(FMargin(12, 0, 0, 0));
+            ValueSlot->SetVerticalAlignment(VAlign_Center);
+        }
+        AddLine(*Column, *Row, 6);
+    };
+
+    MasterVolume = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), TEXT("MasterVolume"));
+    MasterVolume->SetSliderBarColor(FLinearColor(.46f, .35f, .19f));
+    MasterVolume->SetSliderHandleColor(Gold);
+    MasterVolume->SetStepSize(.05f);
+    MasterVolume->OnValueChanged.AddDynamic(this, &ThisClass::OnVolumeChanged);
+    VolumeValue = Text(*WidgetTree, FText::GetEmpty(), 21.f);
+    AddSetting(LOCTEXT("MasterVolume", "Master volume"), *MasterVolume, VolumeValue);
+
+    AddLine(*Column, *Text(*WidgetTree, LOCTEXT("OptionsDisplay", "Display"), 21.f, Gold, true), 13);
+    auto MakeCombo = [&](FName Name)
+    {
+        auto* Combo = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass(), Name);
+        FComboBoxStyle Style = Combo->GetWidgetStyle();
+        FButtonStyle Button = Style.ComboButtonStyle.ButtonStyle;
+        Button.SetNormal(Art(TEXT("T_Button"), true));
+        Button.SetHovered(Art(TEXT("T_ButtonHover"), true));
+        Button.SetPressed(Art(TEXT("T_ButtonPressed"), true));
+        Style.ComboButtonStyle.SetButtonStyle(Button);
+        Combo->SetWidgetStyle(Style);
+        Combo->SetContentPadding(FMargin(18, 10));
+        Combo->SetMaxListHeight(220.f);
+        Combo->OnGenerateWidgetEvent.BindDynamic(this, &ThisClass::MakeOptionLabel);
+        return Combo;
+    };
+    DisplayMode = MakeCombo(TEXT("DisplayMode"));
+    DisplayMode->AddOption(LOCTEXT("Windowed", "Windowed").ToString());
+    DisplayMode->AddOption(LOCTEXT("Borderless", "Borderless Fullscreen").ToString());
+    DisplayMode->AddOption(LOCTEXT("Fullscreen", "Fullscreen").ToString());
+    DisplayMode->OnSelectionChanged.AddDynamic(this, &ThisClass::OnWindowModeChanged);
+    AddSetting(LOCTEXT("DisplayMode", "Display mode"), *DisplayMode);
+    Resolution = MakeCombo(TEXT("Resolution"));
+    AddSetting(LOCTEXT("Resolution", "Resolution"), *Resolution);
+
+    auto* Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
+    auto* Apply = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ApplyOptions"));
+    auto* Cancel = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CancelOptions"));
+    StyleMenuButton(*WidgetTree, *Apply, LOCTEXT("ApplyOptions", "Apply"));
+    StyleMenuButton(*WidgetTree, *Cancel, LOCTEXT("CancelOptions", "Cancel"));
+    Apply->OnClicked.AddDynamic(this, &ThisClass::OnOptionsApply);
+    Cancel->OnClicked.AddDynamic(this, &ThisClass::OnOptionsCancel);
+    Actions->AddChildToHorizontalBox(Fit(*WidgetTree, *Cancel, 152, 70))->SetPadding(FMargin(0, 0, 12, 0));
+    Actions->AddChildToHorizontalBox(Fit(*WidgetTree, *Apply, 152, 70));
+    AddLine(*Column, *Actions, 20, HAlign_Right);
+}
+
+UWidget* UAelorOpeningMenu::MakeOptionLabel(FString Option)
+{
+    return Text(*WidgetTree, FText::FromString(Option), 20.f);
+}
+
+void UAelorOpeningMenu::OnVolumeChanged(float Volume)
+{
+    VolumeValue->SetText(FText::AsPercent(FMath::RoundToFloat(Volume * 100.f) / 100.f));
+}
+
+void UAelorOpeningMenu::OnOptions()
+{
+    auto* Settings = UGameUserSettings::GetGameUserSettings();
+    if (!Settings || bOptionsOpen) return;
+    if (!OptionsMenu) BuildOptions();
+    MasterVolume->SetValue(SavedMasterVolume());
+    OnVolumeChanged(MasterVolume->GetValue());
+    DraftResolution = Settings->GetScreenResolution();
+    int32 Mode = 0;
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(WindowModes); ++Index)
+        if (WindowModes[Index] == Settings->GetFullscreenMode()) Mode = Index;
+    DisplayMode->SetSelectedIndex(Mode);
+    RefreshResolutions(DraftResolution);
+    PrimaryMenu->SetVisibility(ESlateVisibility::Collapsed);
+    OptionsMenu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    bOptionsOpen = true;
+    MasterVolume->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::OnWindowModeChanged(FString, ESelectInfo::Type)
+{
+    if (!bOptionsOpen) return;
+    const int32 Selected = Resolution->GetSelectedIndex();
+    if (Resolution->GetIsEnabled() && Resolutions.IsValidIndex(Selected)) DraftResolution = Resolutions[Selected];
+    RefreshResolutions(DraftResolution);
+}
+
+void UAelorOpeningMenu::RefreshResolutions(FIntPoint Preferred)
+{
+    Resolutions.Reset();
+    const bool bDesktop = DisplayMode->GetSelectedIndex() == 1;
+    const FIntPoint Desktop = UGameUserSettings::GetGameUserSettings()->GetDesktopResolution();
+    if (bDesktop)
+        Resolutions.Add(Desktop);
+    else if (DisplayMode->GetSelectedIndex() == 2)
+        UKismetSystemLibrary::GetSupportedFullscreenResolutions(Resolutions);
+    else
+    {
+        UKismetSystemLibrary::GetConvenientWindowedResolutions(Resolutions);
+        for (const FIntPoint Standard : {FIntPoint(1280, 720), FIntPoint(1920, 1080)})
+            if (Standard.X <= Desktop.X && Standard.Y <= Desktop.Y) Resolutions.AddUnique(Standard);
+        if (Preferred.X > 0 && Preferred.Y > 0 && Preferred.X <= Desktop.X && Preferred.Y <= Desktop.Y)
+            Resolutions.AddUnique(Preferred);
+    }
+    Resolutions.RemoveAll([](FIntPoint Size) { return Size.X < 960 || Size.Y < 540; });
+    if (Resolutions.IsEmpty())
+        Resolutions.Add(Desktop.X > 0 && Desktop.Y > 0 ? Desktop : FIntPoint(1280, 720));
+    Resolutions.Sort([](FIntPoint A, FIntPoint B) { return A.X == B.X ? A.Y < B.Y : A.X < B.X; });
+
+    Resolution->ClearOptions();
+    for (const FIntPoint Size : Resolutions)
+        Resolution->AddOption(FString::Printf(TEXT("%d × %d"), Size.X, Size.Y));
+    const int32 Exact = Resolutions.IndexOfByKey(Preferred);
+    Resolution->SetSelectedIndex(Exact != INDEX_NONE ? Exact : Resolutions.Num() - 1);
+    Resolution->SetIsEnabled(!bDesktop);
+}
+
+void UAelorOpeningMenu::OnOptionsCancel()
+{
+    if (!bOptionsOpen) return;
+    bOptionsOpen = false;
+    OptionsMenu->SetVisibility(ESlateVisibility::Collapsed);
+    PrimaryMenu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    OptionsButton->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::OnOptionsApply()
+{
+    if (!bOptionsOpen) return;
+    auto* Settings = UGameUserSettings::GetGameUserSettings();
+    const int32 Mode = DisplayMode->GetSelectedIndex();
+    const int32 Size = Resolution->GetSelectedIndex();
+    if (!Settings || Mode < 0 || Mode >= UE_ARRAY_COUNT(WindowModes) || !Resolutions.IsValidIndex(Size)) return;
+    GConfig->SetFloat(AudioSection, MasterVolumeKey, MasterVolume->GetValue(), GGameUserSettingsIni);
+    RestoreAudioPreference(*GetWorld());
+    Settings->SetFullscreenMode(WindowModes[Mode]);
+    Settings->SetScreenResolution(Resolutions[Size]);
+    Settings->ApplySettings(false);
+    Settings->ConfirmVideoMode();
+    Settings->SaveSettings();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: options applied volume=%.2f mode=%d resolution=%dx%d"),
+        MasterVolume->GetValue(), Settings->GetFullscreenMode(), Settings->GetScreenResolution().X,
+        Settings->GetScreenResolution().Y);
+    OnOptionsCancel();
+}
 
 TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
 {
@@ -341,9 +685,17 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         AddLine(*Left, *Weapon, 9);
         At(*Panel, *Left, FVector2D(0, 1), FVector2D(0, 1), FVector2D(37, -38));
 
-        auto* Skills = WidgetTree->ConstructWidget<UVerticalBox>();
-        Skills->SetVisibility(ESlateVisibility::Collapsed);
-        At(*Panel, *Skills, FVector2D(1, 1), FVector2D(1, 1), FVector2D(-37, -38));
+        auto* Growth = WidgetTree->ConstructWidget<UVerticalBox>();
+        ProgressionReward = Text(*WidgetTree, FText::GetEmpty(), 20.f, Gold);
+        AddLine(*Growth, *ProgressionReward, 0, HAlign_Right);
+        Progression = Text(*WidgetTree, FText::GetEmpty(), 17.f);
+        AddLine(*Growth, *Progression, 6, HAlign_Right);
+        auto* ExperienceMeter = WidgetTree->ConstructWidget<UOverlay>();
+        const FVector2D ExperienceSize(238, 13);
+        Experience = AddHealthFill(*WidgetTree, *ExperienceMeter, ExperienceSize, Gold);
+        ExperienceMeter->AddChildToOverlay(Image(*WidgetTree, TEXT("T_HealthFrame"), true, ExperienceSize));
+        AddLine(*Growth, *Fit(*WidgetTree, *ExperienceMeter, ExperienceSize.X, ExperienceSize.Y), 4, HAlign_Right);
+        At(*Panel, *Growth, FVector2D(1, 1), FVector2D(1, 1), FVector2D(-37, -38));
         auto* QuickUse = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HealingQuickSlot"));
         QuickUse->AddChildToOverlay(Image(*WidgetTree, TEXT("T_IconSlot"), true, FVector2D(64, 64)));
         QuickIcon = WidgetTree->ConstructWidget<UImage>();
@@ -378,12 +730,19 @@ void UAelorOpeningHUD::NativeConstruct()
 {
     Super::NativeConstruct();
     if (auto* PC = GetOwningPlayer<AAelorOpeningController>())
+    {
         StateSubscription = PC->OnStateChanged.AddUObject(this, &ThisClass::RefreshState);
+        ProgressionSubscription = PC->OnProgressionAward.AddUObject(this, &ThisClass::ShowProgressionAward);
+    }
     RefreshState();
 }
 void UAelorOpeningHUD::NativeDestruct()
 {
-    if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->OnStateChanged.Remove(StateSubscription);
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>())
+    {
+        PC->OnStateChanged.Remove(StateSubscription);
+        PC->OnProgressionAward.Remove(ProgressionSubscription);
+    }
     Super::NativeDestruct();
 }
 void UAelorOpeningHUD::RefreshState()
@@ -412,6 +771,22 @@ void UAelorOpeningHUD::RefreshState()
             MessageSlot->SetPosition(bRiverside ? FVector2D(-37, 192) : FVector2D(0, -116));
         }
     const auto& State = PC->GetOpeningState();
+    if (State.XP < DisplayedXP)
+    {
+        ProgressionRewardExpires = 0.;
+        ProgressionReward->SetText(FText::GetEmpty());
+    }
+    DisplayedXP = State.XP;
+    const bool bMaxLevel = State.Level == FOpeningState::MaxLevel;
+    const int32 FloorXP = FOpeningState::XPForLevel(State.Level);
+    const int32 NextXP = FOpeningState::XPForLevel(State.Level + 1);
+    Progression->SetText(bMaxLevel
+        ? FText::Format(LOCTEXT("MaxProgression", "Level {0}  ·  Max level  ·  {1} skill points"),
+            FText::AsNumber(State.Level), FText::AsNumber(State.SkillPoints))
+        : FText::Format(LOCTEXT("Progression", "Level {0}  ·  {1}/{2} XP  ·  {3} skill {3}|plural(one=point,other=points)"),
+            FText::AsNumber(State.Level), FText::AsNumber(State.XP - FloorXP),
+            FText::AsNumber(NextXP - FloorXP), FText::AsNumber(State.SkillPoints)));
+    Experience->SetPercent(bMaxLevel ? 1.f : float(State.XP - FloorXP) / (NextXP - FloorXP));
     const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
     const bool bBow = Hero && Hero->IsBowActive();
     Weapon->SetVisibility(bBow || State.Inventory.HasSwordEquipped() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -436,6 +811,22 @@ void UAelorOpeningHUD::RefreshState()
     ActualFraction = Fraction;
     Health->SetPercent(ActualFraction);
 }
+void UAelorOpeningHUD::ShowProgressionAward(int32 ExperienceGained, int32 Levels)
+{
+    const double Now = FPlatformTime::Seconds();
+    if (Now >= ProgressionRewardExpires)
+        RecentXP = RecentLevels = 0;
+    RecentXP += ExperienceGained;
+    RecentLevels += Levels;
+    ProgressionRewardExpires = Now + 5.;
+    const int32 Level = GetOwningPlayer<AAelorOpeningController>()->GetOpeningState().Level;
+    ProgressionReward->SetText(RecentLevels
+        ? FText::Format(LOCTEXT("LevelGain", "Level {0}  ·  +{1} XP  ·  +{2} skill {2}|plural(one=point,other=points)"),
+            FText::AsNumber(Level), FText::AsNumber(RecentXP), FText::AsNumber(RecentLevels))
+        : FText::Format(LOCTEXT("ExperienceGain", "+{0} XP"), FText::AsNumber(RecentXP)));
+    ProgressionReward->SetRenderOpacity(1.f);
+}
+
 void UAelorOpeningHUD::RefreshBoss(float Delta)
 {
     const auto* PC = GetOwningPlayer<AAelorOpeningController>();
@@ -537,6 +928,8 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !PC->IsPlaying() || !Marker || !PC->GetPawn()) return;
     RefreshBoss(Delta);
+    const double RewardRemaining = ProgressionRewardExpires - FPlatformTime::Seconds();
+    ProgressionReward->SetRenderOpacity(FMath::Clamp(RewardRemaining, 0., 1.));
     if (PC->IsRiverside() && Objective)
     {
         const FText CurrentObjective = PC->ObjectiveText();

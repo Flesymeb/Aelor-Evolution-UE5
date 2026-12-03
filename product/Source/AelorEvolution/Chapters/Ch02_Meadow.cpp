@@ -534,15 +534,14 @@ void AAelorOpeningController::OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated)
         return;
     }
     const int32 XP = Index == 0 ? Sites[0].DefeatXP / UE_ARRAY_COUNT(SlopeIds) : Sites[Index].DefeatXP;
-    State.XP += XP;
+    AwardExperience(XP);
     const bool bCleared = IsMeadowEncounterCleared(Index);
     if (bCleared)
     {
         SpawnMeadowReward(Index);
         bMeadowCheckpointWritten = WriteMeadowCheckpoint();
     }
-    SetFeedback(FText::Format(bCleared ? LOCTEXT("MeadowVictory", "+{0} XP. The beacon is open.")
-        : LOCTEXT("MeadowMemberDown", "+{0} XP"), FText::AsNumber(XP)), 4.f);
+    if (bCleared) SetFeedback(LOCTEXT("MeadowVictory", "The beacon is open."), 4.f);
 }
 
 void AAelorOpeningController::SpawnMeadowReward(int32 Index)
@@ -866,7 +865,7 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         if (bFirstLighting)
         {
             MeadowLit.Add(Site.Beacon);
-            State.XP += LampXP;
+            AwardExperience(LampXP);
             if (Index == 0) bSlopeRekindlePending = true;
             if (Index == 2 && MeadowLit.Num() == BeaconTotal) bFinalRekindlePending = true;
             Node.Lamp->SetLit(true, Index != 0);
