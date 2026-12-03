@@ -107,6 +107,7 @@ private:
     int32 DisplayedXP = 0;
     int32 RecentXP = 0;
     int32 RecentLevels = 0;
+    UPROPERTY() TObjectPtr<UVerticalBox> PlayerVitalsGroup;
     UPROPERTY() TObjectPtr<UProgressBar> Health;
     UPROPERTY() TObjectPtr<UProgressBar> DamageTrail;
     UPROPERTY() TObjectPtr<UHorizontalBox> Weapon;

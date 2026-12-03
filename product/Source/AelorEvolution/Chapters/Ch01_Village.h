@@ -153,11 +153,14 @@ class UAelorOpeningSpringArm : public USpringArmComponent
 {
     GENERATED_BODY()
 protected:
+    virtual void UpdateDesiredArmLocation(bool bDoTrace, bool bDoLocationLag, bool bDoRotationLag, float DeltaTime) override;
     virtual FVector BlendLocations(const FVector& Desired, const FVector& Hit, bool bBlocked, float DeltaTime) override;
 private:
     float ArmFraction = 1.f;
     float CloseOffset = 0.f;
     FVector CameraOffset = FVector::ZeroVector;
+    float ClosePitchOffset = 0.f;
+    float CloseYawOffset = 0.f;
 };
 
 UCLASS()

@@ -47,6 +47,27 @@ const FString CampaignSlots[] = { TEXT("Aelor_Campaign_Auto_A"), TEXT("Aelor_Cam
 const FName SwordSocket(TEXT("hand_r"));
 constexpr float Reach = 215.f;
 
+const UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
+{
+    TArray<uint8> Bytes;
+    if (!UGameplayStatics::LoadDataFromSlot(Bytes, Slot, 0)) return nullptr;
+
+    // Aelor's legacy gameplay versions also use Unreal's GVAS container.
+    // Other data would take the engine's untagged legacy deserialization path.
+    constexpr uint8 SaveGameTag[] = {'G', 'V', 'A', 'S'};
+    constexpr int32 VersionOffset = sizeof(SaveGameTag);
+    int32 FileVersion = 0;
+    if (Bytes.Num() >= VersionOffset + static_cast<int32>(sizeof(FileVersion)) &&
+        FMemory::Memcmp(Bytes.GetData(), SaveGameTag, VersionOffset) == 0)
+    {
+        FMemory::Memcpy(&FileVersion, Bytes.GetData() + VersionOffset, sizeof(FileVersion));
+        if (FileVersion >= 1 && FileVersion <= 3)
+            return Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromMemory(Bytes));
+    }
+    UE_LOG(LogTemp, Warning, TEXT("Aelor: rejected invalid save container slot=%s"), *Slot);
+    return nullptr;
+}
+
 }
 
 AAelorOpeningLandmark::AAelorOpeningLandmark()
@@ -512,7 +533,7 @@ const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(int32& Slo
     const UAelorOpeningSave* Latest = nullptr;
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(CampaignSlots); ++Index)
     {
-        const auto* Save = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(CampaignSlots[Index], 0));
+        const auto* Save = ReadOpeningSaveSlot(CampaignSlots[Index]);
         FOpeningState Decoded;
         if (!Save || Save->CampaignGeneration <= 0 ||
             (Latest && Save->CampaignGeneration <= Latest->CampaignGeneration) ||
@@ -543,9 +564,11 @@ bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter)
     if (const auto* Save = ReadCampaignJournal(Slot, Out))
     {
         Chapter = Save->ChapterId;
+        UE_LOG(LogTemp, Verbose, TEXT("Aelor: campaign checkpoint selected slot=%d generation=%lld chapter=%s"),
+            Slot, static_cast<long long>(Save->CampaignGeneration), *Chapter.ToString());
         return true;
     }
-    const auto* Legacy = Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(OpeningSlot, 0));
+    const auto* Legacy = ReadOpeningSaveSlot(OpeningSlot);
     Chapter = UChapterDirectorSubsystem::VillageId;
     return Legacy && DecodeCampaignCheckpoint(*Legacy, Out);
 }
@@ -568,15 +591,23 @@ FText AAelorOpeningController::ContinueReason() const
 
 void AAelorOpeningController::EnterVillage(bool bContinue)
 {
-    if (Mode != EMode::Title || Director()->IsPending()) return;
+    if (Mode != EMode::Title || Director()->IsPending())
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: frontend action gated mode=%d pending=%d"),
+            static_cast<int32>(Mode), Director()->IsPending());
+        return;
+    }
     FName Destination = UChapterDirectorSubsystem::VillageId;
     if (bContinue)
     {
         if (!ReadCheckpoint(ArrivalProgress, Destination))
         {
+            UE_LOG(LogTemp, Warning, TEXT("Aelor: Title Continue found no eligible checkpoint"));
             OpenMenu();
             return;
         }
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Title Continue destination=%s ending=%d level=%d xp=%d"),
+            *Destination.ToString(), static_cast<int32>(ArrivalProgress.Ending), ArrivalProgress.Level, ArrivalProgress.XP);
     }
     else ArrivalProgress = FOpeningState{};
     UE_LOG(LogTemp, Display, TEXT("Aelor: Village frontend action=%s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));

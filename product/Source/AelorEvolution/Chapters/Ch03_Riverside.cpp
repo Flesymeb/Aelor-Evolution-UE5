@@ -895,7 +895,8 @@ bool AAelorOpeningController::StartRiversideRescue()
     auto* Core = RiversideCore.Get();
     auto* Hero = GetPawn<AAelorOpeningPawn>();
     auto* Oren = RiversideOren.Get();
-    if (!Core || !Hero || !Oren) return false;
+    if (!Core || !Hero || !Oren || (RiversideRescueAssets && !RiversideRescueAssets->HasLoadCompleted()))
+        return false;
 
     const FVector CoreFocus = Core->GetActorLocation();
     const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 46);

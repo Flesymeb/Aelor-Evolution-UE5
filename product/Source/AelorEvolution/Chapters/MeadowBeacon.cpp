@@ -9,6 +9,7 @@
 #include "Engine/StreamableManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraComponent.h"
+#include "NiagaraEmitterHandle.h"
 #include "NiagaraSystem.h"
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
@@ -117,6 +118,12 @@ void AAelorMeadowBeacon::PrimePillar()
                 if (Effect->NeedsRequestCompile()) Effect->RequestCompile(false);
 #endif
                 PillarEffect->SetAsset(Effect);
+                // The additive shafts form the column. Keep the donor's sparks and
+                // suppress its planar wall and tunnel emitters on this component.
+                const FName Sparkle(TEXT("Sparkle"));
+                for (const FNiagaraEmitterHandle& Emitter : Effect->GetEmitterHandles())
+                    if (Emitter.GetName() != Sparkle)
+                        PillarEffect->SetEmitterEnable(Emitter.GetName(), false);
             }
             auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(PillarMeshPath);
             auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(PillarLightPath);

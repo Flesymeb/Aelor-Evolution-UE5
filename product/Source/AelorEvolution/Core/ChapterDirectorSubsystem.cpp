@@ -1,6 +1,10 @@
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Engine/AssetManager.h"
+#if WITH_EDITOR
+#include "Application/ThrottleManager.h"
+#include "AssetCompilingManager.h"
+#endif
 #include "Engine/StreamableManager.h"
 #include "Chapters/Ch01_Village.h"
 #include "Engine/Engine.h"
@@ -8,14 +12,16 @@
 #include "Engine/Level.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "Engine/World.h"
+#include "AI/NavigationSystemBase.h"
+#include "AI/NavigationSystemConfig.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "Kismet/GameplayStatics.h"
-#include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
 #include "TimerManager.h"
 
@@ -84,6 +90,7 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     RequestTime = PrepareDeadline = 0.;
     bReportedLoaded = false;
     LastFrameAt = LargestFrame = 0.;
+    LastObservedEngineFrame = 0;
     StreamWorld = World;
 }
 
@@ -137,8 +144,24 @@ ULevelStreamingDynamic* UChapterDirectorSubsystem::QueueHiddenLevel(UWorld& Worl
     return bQueued ? Stream : nullptr;
 }
 
+#if WITH_EDITOR
+void UChapterDirectorSubsystem::SetRiversidePrefetchTickExemption(bool bEnable)
+{
+    if (bEnable == bRiversidePrefetchTickExempt) return;
+
+    // UE's asset compiler requests Slate responsive mode while work is queued.
+    // In PIE that skips gameplay world ticks, even when the editor still renders.
+    FSlateThrottleManager::Get().DisableThrottle(bEnable);
+    bRiversidePrefetchTickExempt = bEnable;
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside PIE prefetch tick exemption=%d"), bEnable);
+}
+#endif
+
 void UChapterDirectorSubsystem::ClearPrefetch()
 {
+#if WITH_EDITOR
+    SetRiversidePrefetchTickExemption(false);
+#endif
     if (auto* Stream = PrefetchedStream.Get()) Stream->SetIsRequestingUnloadAndRemoval(true);
     PrefetchedStream.Reset();
     PrefetchedId = NAME_None;
@@ -151,6 +174,8 @@ void UChapterDirectorSubsystem::RecordTravelStage(const TCHAR* Stage, FName Chap
     uint64 TravelId, double Began) const
 {
     const double Now = FPlatformTime::Seconds();
+    TRACE_BOOKMARK(TEXT("AelorTravel %s %s %llu"), *ChapterId.ToString(), Stage,
+        static_cast<unsigned long long>(TravelId));
     const ULevelStreamingDynamic* Stream = TravelId == PrefetchTravelId && PrefetchedStream.IsValid()
         ? PrefetchedStream.Get() : TravelId == PendingTravelId && PendingStream.IsValid()
         ? PendingStream.Get() : TravelId == PendingTravelId && ChapterId == ActiveId ? ActiveStream.Get() : nullptr;
@@ -181,9 +206,31 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
     {
         const double Gap = Now - LastFrameAt;
         if (IsPending()) LargestFrame = FMath::Max(LargestFrame, Gap);
-        if (PrefetchedStream.IsValid()) PrefetchLargestFrame = FMath::Max(PrefetchLargestFrame, Gap);
+        if (const auto* Stream = PrefetchedStream.Get(); Stream &&
+            Now - FMath::Max(LastFrameAt, PrefetchStartedAt) > PrefetchLargestFrame)
+        {
+            PrefetchLargestFrame = Now - FMath::Max(LastFrameAt, PrefetchStartedAt);
+            if (PrefetchedId == RiversideId && PrefetchLargestFrame >= .10)
+            {
+#if WITH_EDITOR
+                const int32 Compiling = FAssetCompilingManager::Get().GetNumRemainingAssets();
+#else
+                const int32 Compiling = 0;
+#endif
+                const uint64 EngineFrameDelta = GFrameCounter - LastObservedEngineFrame;
+                TRACE_BOOKMARK(TEXT("Aelor Riverside prefetch gap %.1f ms, %llu engine frames"),
+                    PrefetchLargestFrame * 1000., static_cast<unsigned long long>(EngineFrameDelta));
+                UE_LOG(LogTemp, Display,
+                    TEXT("AelorTravel id=%llu stage=prefetch_peak now=%.6f gap_ms=%.1f level_loaded=%d cast_loaded=%d assets_compiling=%d engine_frames=%llu"),
+                    static_cast<unsigned long long>(PrefetchTravelId), Now, PrefetchLargestFrame * 1000.,
+                    Stream->GetLoadedLevel() != nullptr,
+                    !PrefetchedArrivalAssets || PrefetchedArrivalAssets->HasLoadCompleted(), Compiling,
+                    static_cast<unsigned long long>(EngineFrameDelta));
+            }
+        }
     }
     LastFrameAt = Now;
+    LastObservedEngineFrame = GFrameCounter;
     if (const auto* Stream = PrefetchedStream.Get();
         Stream && !bPrefetchReported && Stream->GetLoadedLevel())
     {
@@ -196,6 +243,12 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
         bPrefetchAssetsReported = true;
         RecordTravelStage(TEXT("prefetch_assets_done"), PrefetchedId, PrefetchTravelId, PrefetchStartedAt);
     }
+#if WITH_EDITOR
+    if (bRiversidePrefetchTickExempt && (!PrefetchedStream.IsValid() ||
+        (bPrefetchReported && (!PrefetchedArrivalAssets || bPrefetchAssetsReported) &&
+            FAssetCompilingManager::Get().GetNumRemainingAssets() == 0)))
+        SetRiversidePrefetchTickExemption(false);
+#endif
 }
 
 void UChapterDirectorSubsystem::PrefetchFrontend(UWorld* World, FName ChapterId)
@@ -246,6 +299,9 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     PrefetchedStream = QueueHiddenLevel(*World, RiversideId);
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = RiversideId;
+#if WITH_EDITOR
+    if (World->WorldType == EWorldType::PIE) SetRiversidePrefetchTickExemption(true);
+#endif
     RecordPrefetchQueued(RiversideId);
     PrefetchedStream->SetPriority(-5);
     TArray<FSoftObjectPath> Paths;
@@ -318,6 +374,9 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
         TravelStartedAt = PrefetchStartedAt;
         bPendingPrefetchIncomplete = !bPrefetchReported;
         PendingLookaheadAssets = MoveTemp(PrefetchedArrivalAssets);
+#if WITH_EDITOR
+        SetRiversidePrefetchTickExemption(false);
+#endif
         PrefetchedStream.Reset();
         PrefetchedId = NAME_None;
     }
@@ -435,6 +494,15 @@ void UChapterDirectorSubsystem::PollTransition()
         // presentation before starting registration, not merely before possession.
         if (bArrivalAssetsChecked && Stream->GetLoadedLevel() && !Stream->ShouldBeVisible())
         {
+            if (PendingId == VillageId)
+            {
+                const auto* Nav = World->GetNavigationSystem();
+                const auto* Settings = World->GetWorldSettings();
+                const auto* Config = Settings ? Settings->GetNavigationSystemConfig() : nullptr;
+                UE_LOG(LogTemp, Display, TEXT("Aelor: Village registration nav_live=%s nav_config=%s"),
+                    Nav ? *Nav->GetClass()->GetPathName() : TEXT("none"),
+                    Config ? *Config->NavigationSystemClass.ToString() : TEXT("none"));
+            }
             if (PendingId == RiversideId && ActiveId == MeadowId) RaiseRiversideRegistrationBudget();
             Stream->SetShouldBeVisible(true);
             RecordTravelStage(TEXT("registration_requested"), PendingId, PendingTravelId, TravelStartedAt);

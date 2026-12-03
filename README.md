@@ -31,7 +31,13 @@ Cycle 38 prioritizes fresh Title Continue from the earned ending, then repairs V
 
 ### Developer
 
-No summary has been published.
+# Cycle 38 summary
+
+The final Win64 Editor build loaded all five modules. Developer self-checks passed fresh mouse Continue, interrupted CG09 recovery, warm Outpost entry, exact-size waypoint clearance, CG05 rise samples and cold Riverside prefetch. The cold gap dropped from 3.07 s to 0.79 s in PIE.
+
+The slice remains partial. Keyboard Continue stayed on Title, close fence melee still showed character occlusion, and the warm navigation run encountered no expired registration candidate. Tester owns the five pending verification decisions. Shared saves were restored and PIE was stopped.
+
+Recorded status: `partial`.
 
 ### Tester
 

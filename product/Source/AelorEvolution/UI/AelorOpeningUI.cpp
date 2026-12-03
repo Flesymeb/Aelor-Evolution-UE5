@@ -342,7 +342,11 @@ FReply UAelorOpeningMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, cons
 }
 
 void UAelorOpeningMenu::OnStart() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->StartNewGame(); }
-void UAelorOpeningMenu::OnContinue() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ContinueGame(); }
+void UAelorOpeningMenu::OnContinue()
+{
+    UE_LOG(LogTemp, Display, TEXT("Aelor: title Continue dispatched"));
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ContinueGame();
+}
 void UAelorOpeningMenu::OnResume() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ResumeGame(); }
 void UAelorOpeningMenu::OnTitle() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ReturnToTitle(); }
 void UAelorOpeningMenu::OnEpilogue() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->ContinueEpilogue(); }
@@ -362,6 +366,7 @@ bool UAelorOpeningMenu::BindDonorScreen()
     auto* Options = Cast<UCommonButtonBase>(Screen->GetWidgetFromName(TEXT("OptionsButton")));
     auto* Quit = Cast<UCommonButtonBase>(Screen->GetWidgetFromName(TEXT("QuitButton")));
     if (!First || !Secondary || !Options || !Quit) return false;
+    const bool bCanContinue = !bPause && PC->HasCheckpoint();
 
     First->OnClicked().AddUObject(this, bPause ? &ThisClass::OnResume : &ThisClass::OnStart);
     Secondary->OnClicked().AddUObject(this, bPause ? &ThisClass::OnTitle : &ThisClass::OnContinue);
@@ -370,6 +375,7 @@ bool UAelorOpeningMenu::BindDonorScreen()
 
     for (auto* Button : {First, Secondary, Options, Quit})
     {
+        Button->SetIsFocusable(true);
         Button->OnFocusReceived().AddWeakLambda(this, [Button]
         {
             Button->SetColorAndOpacity(FLinearColor(1.f, .83f, .58f));
@@ -391,9 +397,8 @@ bool UAelorOpeningMenu::BindDonorScreen()
             HeadingSlot->SetHorizontalAlignment(HAlign_Center);
             HeadingSlot->SetPadding(FMargin(0, 0, 0, 16));
         }
-        else if (!PC->HasCheckpoint())
+        else if (!bCanContinue)
         {
-            Secondary->SetIsEnabled(false);
             auto* Reason = Text(*WidgetTree, PC->ContinueReason(), 17.f, Muted);
             AddLine(*Column, *Reason, 10, HAlign_Center);
         }
@@ -409,6 +414,16 @@ bool UAelorOpeningMenu::BindDonorScreen()
     OptionsButton = Options;
     PrimaryMenu = Screen;
     FillCanvas(*CastChecked<UCanvasPanel>(WidgetTree->RootWidget), *Screen, 1);
+    if (!bPause)
+    {
+        // Construct the donor before overriding its demo campaign interaction state.
+        Screen->TakeWidget();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: title Continue eligible=%d donor_interaction=%d donor_locked=%d"),
+            bCanContinue, Secondary->IsInteractionEnabled(), Secondary->GetLocked());
+        Secondary->SetIsLocked(false);
+        Secondary->SetIsEnabled(bCanContinue);
+        Secondary->SetIsInteractionEnabled(bCanContinue);
+    }
     return true;
 }
 
@@ -685,6 +700,7 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         BowSight->SetVisibility(ESlateVisibility::Collapsed);
         At(*Panel, *BowSight, FVector2D(.5, .5), FVector2D(.5, 0), FVector2D(0, -14));
         AddLine(*Left, *Weapon, 9);
+        PlayerVitalsGroup = Left;
         At(*Panel, *Left, FVector2D(0, 1), FVector2D(0, 1), FVector2D(37, -38));
 
         auto* Growth = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -1088,24 +1104,20 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         }
     Reserved.Emplace(BodyBounds.Min - MarkerPadding, BodyBounds.Max + MarkerPadding);
 
-    const auto ReserveText = [&](const UTextBlock* Label)
+    const auto ReserveWidget = [&](const UWidget& Widget)
     {
-        if (Label->GetText().IsEmpty() || Label->GetRenderOpacity() <= 0.f || !Label->IsVisible()) return;
-        const FGeometry& Layout = Label->GetCachedGeometry();
+        const FGeometry& Layout = Widget.GetCachedGeometry();
+        if (Layout.GetLocalSize().IsNearlyZero()) return;
         const FVector2D TopLeft = Geometry.AbsoluteToLocal(Layout.GetAbsolutePosition());
         const FVector2D BottomRight = Geometry.AbsoluteToLocal(Layout.LocalToAbsolute(Layout.GetLocalSize()));
         Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
     };
     for (const UTextBlock* Label : {Objective.Get(), Prompt.Get(), Message.Get(), ProgressionReward.Get(),
         Progression.Get(), SkillStatus.Get(), PierceTime.Get()})
-        ReserveText(Label);
-    if (PierceSlot->IsVisible())
-    {
-        const FGeometry& Layout = PierceSlot->GetCachedGeometry();
-        const FVector2D TopLeft = Geometry.AbsoluteToLocal(Layout.GetAbsolutePosition());
-        const FVector2D BottomRight = Geometry.AbsoluteToLocal(Layout.LocalToAbsolute(Layout.GetLocalSize()));
-        Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
-    }
+        if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())
+            ReserveWidget(*Label);
+    if (PierceSlot->IsVisible()) ReserveWidget(*PierceSlot);
+    if (PlayerVitalsGroup && PlayerVitalsGroup->IsVisible()) ReserveWidget(*PlayerVitalsGroup);
 
     if (const auto* Bar = Target->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible())
     {

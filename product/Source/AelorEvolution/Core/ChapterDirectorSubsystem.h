@@ -45,6 +45,10 @@ private:
     ULevelStreamingDynamic* QueueHiddenLevel(UWorld& World, FName ChapterId);
     void PrefetchMeadow();
     void ClearPrefetch();
+#if WITH_EDITOR
+    void SetRiversidePrefetchTickExemption(bool bEnable);
+    bool bRiversidePrefetchTickExempt = false;
+#endif
     void RecordTravelStage(const TCHAR* Stage, FName ChapterId, uint64 TravelId, double Began) const;
     void RecordPrefetchQueued(FName ChapterId);
     void QueueArrivalAssets(FName ChapterId, bool bNeedsSword, bool bNeedsReunion = false);
@@ -76,6 +80,7 @@ private:
     double AwaitingInputStartedAt = 0.;
     double PrefetchStartedAt = 0.;
     double TravelStartedAt = 0.;
+    uint64 LastObservedEngineFrame = 0;
     double LastFrameAt = 0.;
     double LargestFrame = 0.;
     double PrefetchLargestFrame = 0.;
