@@ -563,7 +563,8 @@ void AAelorOpeningController::SpawnMeadowReward(int32 Index)
 void AAelorOpeningController::TickMeadow()
 {
     const int32 Index = MeadowRouteIndex();
-    if (!MeadowLit.IsEmpty()) Director()->PrefetchRiverside();
+    // Give Continue a responsive movement frame before queuing the next map.
+    if (MeadowLit.Num() >= 2 && ArrivalRequestTime <= 0.) Director()->PrefetchRiverside();
     if (Index <= 0 || !GetPawn()) return;
     if (Index == 1 && NeedsBridgeWyvern())
     {

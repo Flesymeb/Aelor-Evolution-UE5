@@ -202,9 +202,19 @@ void AAelorOpeningController::PresentVillageEpilogue()
     FCollisionQueryParams Query(SCENE_QUERY_STAT(HomecomingCamera), false, Hero);
     Query.AddIgnoredActor(Host);
     if (Oren) Query.AddIgnoredActor(Oren);
+    // Shoot across the reunion from Isha's front quarter so her reach and Oren's response share a frame.
+    const FVector TowardOren = (OrenFocus - IshaFocus).GetSafeNormal2D();
+    const FVector FrontQuarter = (TowardOren * .65 - TowardHero).GetSafeNormal2D();
     const bool bFramed = Oren && (
+        FrameChapterSubject(Aim, FrontQuarter, 440., 48., Query, CastFocus) ||
         FrameChapterSubject(Aim, -TowardHero, 480., 54., Query, CastFocus) ||
         FrameChapterSubject(Aim, -TowardHero, 390., 70., Query, CastFocus));
+    if (bFramed)
+    {
+        const FVector TowardLens = (MeadowCameraStart - IshaFocus).GetSafeNormal2D();
+        const FVector SceneFacing = (TowardOren + TowardLens * .85).GetSafeNormal2D();
+        if (!SceneFacing.IsNearlyZero()) Host->SetActorRotation(SceneFacing.Rotation());
+    }
     bVillageReunionShot = bFramed &&
         BeginMeadowCinematic(*Host->GetLevel(), 55.f);
     if (bVillageReunionShot)
@@ -262,6 +272,8 @@ void AAelorOpeningController::TickVillageReunion(float PreviousElapsed)
 
 void AAelorOpeningController::RestoreVillageReunionPoses()
 {
+    if (auto* Host = Isha.Get(); Host && VillageOren.IsValid())
+        Host->SetActorRotation((VillageOren->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
     PlayReunionClip(Isha.Get(), AelorArrivalAssets::IshaIdle, true);
     PlayReunionClip(VillageOren.Get(), AelorArrivalAssets::OrenIdle, true);
 }

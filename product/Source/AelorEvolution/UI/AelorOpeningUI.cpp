@@ -537,6 +537,11 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !PC->IsPlaying() || !Marker || !PC->GetPawn()) return;
     RefreshBoss(Delta);
+    if (PC->IsRiverside() && Objective)
+    {
+        const FText CurrentObjective = PC->ObjectiveText();
+        if (!Objective->GetText().EqualTo(CurrentObjective)) Objective->SetText(CurrentObjective);
+    }
     const float Yaw = FRotator::ClampAxis(PC->GetControlRotation().Yaw);
     const TCHAR* Directions[] = {TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
     Compass->SetText(FText::FromString(Directions[FMath::RoundToInt(Yaw / 45.f) % 8]));

@@ -274,7 +274,6 @@ public:
     bool NeedsSwordForVillageArrival() const
         { return (bContinueRequested || bReturnToVillage) && ArrivalProgress.Inventory.HasSwordEquipped(); }
     bool NeedsVillageReunionAssets() const { return ArrivalProgress.Ending != EAelorEnding::None; }
-    bool ShouldPrefetchRiversideOnContinue() const;
     enum class EArrivalResult { Waiting, Rejected, Ready };
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);
     void ReloadMeadowCheckpoint();
@@ -539,6 +538,7 @@ private:
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideSupply;
     TWeakObjectPtr<AAelorRiversideRampage> RiversideBoss;
     TWeakObjectPtr<APlayerStart> RiversideArrival;
+    TWeakObjectPtr<AActor> RiversideArenaMarker;
     TWeakObjectPtr<AAelorMeadowNavBounds> RiversideNavBounds;
     TSharedPtr<FStreamableHandle> RiversideBossAssets;
     FOpeningState RiversideRecoveryState;

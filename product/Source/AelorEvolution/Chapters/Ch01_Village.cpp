@@ -340,8 +340,17 @@ void AAelorOpeningController::BeginPlay()
         UE_LOG(LogTemp, Display, TEXT("Aelor: title input mode ready build_ms=%.1f"),
             (FPlatformTime::Seconds() - TitleStart) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorTitleInputReady"));
-        Director()->PrefetchVillage(GetWorld());
-        if (GetWorld()->URL.HasOption(TEXT("AelorNewGame"))) EnterVillage(false);
+        if (GetWorld()->URL.HasOption(TEXT("AelorNewGame")))
+        {
+            EnterVillage(false);
+        }
+        else
+        {
+            FOpeningState Checkpoint;
+            FName CheckpointChapter = UChapterDirectorSubsystem::VillageId;
+            ReadCheckpoint(Checkpoint, CheckpointChapter);
+            Director()->PrefetchFrontend(GetWorld(), CheckpointChapter);
+        }
     }
 }
 
@@ -535,15 +544,6 @@ void AAelorOpeningController::StartNewGame()
     EnterVillage(false);
 }
 void AAelorOpeningController::ContinueGame() { EnterVillage(true); }
-
-bool AAelorOpeningController::ShouldPrefetchRiversideOnContinue() const
-{
-    if (!bContinueRequested) return false;
-    FOpeningState SavedProgress;
-    int32 Slot;
-    const auto* Save = ReadCampaignJournal(Slot, SavedProgress);
-    return Save && Save->ChapterId == UChapterDirectorSubsystem::MeadowId && Save->LitBeaconIds.Num() >= 2;
-}
 
 FText AAelorOpeningController::LoadingText() const
 {

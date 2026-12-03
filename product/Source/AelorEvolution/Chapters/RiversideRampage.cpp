@@ -1,5 +1,6 @@
 #include "Chapters/RiversideRampage.h"
 
+#include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
 #include "Components/AudioComponent.h"
@@ -30,6 +31,7 @@
 #include "Materials/MaterialInterface.h"
 #include "NavigationSystem.h"
 #include "Particles/ParticleSystem.h"
+#include "Rendering/SkeletalMeshRenderData.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISense_Hearing.h"
 #include "Perception/AISenseConfig_Hearing.h"
@@ -246,6 +248,9 @@ AAelorRiversideRampage::AAelorRiversideRampage()
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
     GetCapsuleComponent()->SetCanEverAffectNavigation(false);
+    // The imported mesh can read an unwritten GPU morph-motion buffer at the CG07 camera cut.
+    // This boss uses skeletal poses. Keep morph processing disabled on this component only.
+    GetMesh()->bDisableMorphTarget = true;
     GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GetMesh()->SetRelativeLocation(FVector(0, 0, -HalfHeight));
     GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
@@ -259,8 +264,27 @@ void AAelorRiversideRampage::BeginPlay()
 {
     Super::BeginPlay();
     Home = GetActorLocation();
-    GetMesh()->SetSkeletalMesh(AelorArrivalAssets::FindLoaded<USkeletalMesh>(RampageMesh));
+    auto* BossMesh = GetMesh();
+    auto* Asset = AelorArrivalAssets::FindLoaded<USkeletalMesh>(RampageMesh);
+    BossMesh->SetSkeletalMesh(Asset);
     PlayPose(Idle, 0.f, true);
+    if (!Asset) return;
+    TArray<UClothingAssetBase*> Clothing;
+    Asset->GetClothingAssetsInUse(Clothing);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Rampage staging asset=%s registered=%d render_state=%d anim=%s morph_targets=%d morph_disabled=%d clothing=%d deformer=%d"),
+        *Asset->GetPathName(), BossMesh->IsRegistered(), BossMesh->IsRenderStateCreated(), *GetNameSafe(BossMesh->GetAnimInstance()),
+        Asset->GetMorphTargets().Num(), BossMesh->bDisableMorphTarget, Clothing.Num(), BossMesh->HasMeshDeformer());
+    if (const FSkeletalMeshRenderData* RenderData = BossMesh->GetSkeletalMeshRenderData())
+    {
+        for (int32 Index = 0; Index < RenderData->LODRenderData.Num(); ++Index)
+        {
+            const auto& LOD = RenderData->LODRenderData[Index];
+            const auto* Weights = BossMesh->GetSkinWeightBuffer(Index);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Rampage LOD=%d sections=%d vertices=%u weight_vertices=%u max_influences=%u skin_cache_allowed=%d"),
+                Index, LOD.RenderSections.Num(), LOD.GetNumVertices(), Weights ? Weights->GetNumVertices() : 0u,
+                Weights ? Weights->GetMaxBoneInfluences() : 0u, BossMesh->IsSkinCacheAllowed(Index));
+        }
+    }
 }
 
 void AAelorRiversideRampage::EndPlay(EEndPlayReason::Type Reason)

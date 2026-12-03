@@ -189,20 +189,20 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
     }
 }
 
-void UChapterDirectorSubsystem::PrefetchVillage(UWorld* World)
+void UChapterDirectorSubsystem::PrefetchFrontend(UWorld* World, FName ChapterId)
 {
     if (!World || World->GetGameInstance() != GetGameInstance()) return;
     ResetForWorld(World);
     if (IsPending() || !ActiveId.IsNone() || PrefetchedStream.IsValid()) return;
-    PrefetchedStream = QueueHiddenLevel(*World, VillageId);
+    PrefetchedStream = QueueHiddenLevel(*World, ChapterId);
     if (!PrefetchedStream.IsValid()) return;
-    PrefetchedId = VillageId;
-    RecordPrefetchQueued(VillageId);
+    PrefetchedId = ChapterId;
+    RecordPrefetchQueued(ChapterId);
     TArray<FSoftObjectPath> HeroPaths;
     for (const TCHAR* Path : AelorArrivalAssets::Hero) HeroPaths.Emplace(Path);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(HeroPaths));
-    UE_LOG(LogTemp, Display, TEXT("Aelor: frontend Village prefetch queued (hidden)"));
-    CSV_EVENT_GLOBAL(TEXT("AelorVillagePrefetchQueued"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: frontend prefetch queued (hidden) id=%s"), *ChapterId.ToString());
+    CSV_EVENT_GLOBAL(TEXT("AelorFrontendPrefetchQueued %s"), *ChapterId.ToString());
 }
 
 void UChapterDirectorSubsystem::ScheduleMeadowPrefetch(UWorld* World)
@@ -233,8 +233,7 @@ void UChapterDirectorSubsystem::PrefetchMeadow()
 void UChapterDirectorSubsystem::PrefetchRiverside()
 {
     auto* World = StreamWorld.Get();
-    const bool bMeadowApproaching = PendingId == MeadowId || (!IsPending() && ActiveId == MeadowId);
-    if (!World || !bMeadowApproaching || bDirectActive || PrefetchedStream.IsValid()) return;
+    if (!World || IsPending() || ActiveId != MeadowId || bDirectActive || PrefetchedStream.IsValid()) return;
     PrefetchedStream = QueueHiddenLevel(*World, RiversideId);
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = RiversideId;
@@ -328,8 +327,6 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     UE_LOG(LogTemp, Display, TEXT("Aelor: chapter request id=%s"), *ChapterId.ToString());
     Controller->BeginArrival(ChapterId, RequestTime, bDiagnostic);
     QueueArrivalAssets(ChapterId, Controller->NeedsSwordForVillageArrival(), Controller->NeedsVillageReunionAssets());
-    if (ChapterId == MeadowId && !bDiagnostic && Controller->ShouldPrefetchRiversideOnContinue())
-        PrefetchRiverside();
     World->GetTimerManager().SetTimer(TransitionTimer, this,
         &UChapterDirectorSubsystem::PollTransition, .05f, true);
     return true;
@@ -499,7 +496,6 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     {
         if (auto* Failed = PendingStream.Get()) Failed->SetIsRequestingUnloadAndRemoval(true);
         if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
-        if (PendingId == MeadowId && PrefetchedId == RiversideId) ClearPrefetch();
     }
     RequiredArrivalPaths.Reset();
     PendingArrivalAssets.Reset();

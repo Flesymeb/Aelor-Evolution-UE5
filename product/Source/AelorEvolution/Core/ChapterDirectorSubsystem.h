@@ -31,7 +31,7 @@ public:
     virtual void Deinitialize() override;
     bool StreamToChapter(UObject* Context, FName ChapterId, bool bDiagnostic = false);
     bool BootDirect(AAelorOpeningController& Controller);
-    void PrefetchVillage(UWorld* World);
+    void PrefetchFrontend(UWorld* World, FName ChapterId);
     void ScheduleMeadowPrefetch(UWorld* World);
     void PrefetchRiverside();
     void NotePillarInteraction() const;

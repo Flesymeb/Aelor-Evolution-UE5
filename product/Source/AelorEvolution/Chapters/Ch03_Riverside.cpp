@@ -16,6 +16,7 @@
 #include "Engine/AssetManager.h"
 #include "Engine/Level.h"
 #include "Engine/StreamableManager.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "MaterialShaderPrecompileMode.h"
 #include "Materials/MaterialInterface.h"
@@ -32,6 +33,7 @@ namespace
 const FName LookoutTag(TEXT("Riverside_Lookout"));
 const FName SupplyTag(TEXT("Riverside_PreparationSupply"));
 const FName ArenaTag(TEXT("Riverside_RampageHome"));
+const FName ArenaMarkerTag(TEXT("Riverside_RuinsApproach"));
 constexpr int32 SupplyDraughts = 2;
 const FLinearColor CorruptionLight(1.f, .20f, .07f);
 const FLinearColor PurificationLight(1.f, .72f, .30f);
@@ -211,6 +213,16 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     bRiversideArenaReady = FindArenaFloor(*Level, Start, *Destination, RiversideArenaCenter);
     if (bRiversideArenaReady && !bDefeatedRampage)
     {
+        FActorSpawnParameters MarkerSpawn;
+        MarkerSpawn.OverrideLevel = Level;
+        auto* Marker = GetWorld()->SpawnActor<ATargetPoint>(
+            RiversideArenaCenter - FVector(0, 0, AAelorRiversideRampage::HalfHeight - 40.),
+            FRotator::ZeroRotator, MarkerSpawn);
+        if (Marker)
+        {
+            Marker->Tags.Add(ArenaMarkerTag);
+            RiversideArenaMarker = Marker;
+        }
         if (auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld()))
         {
             FActorSpawnParameters Spawn;
@@ -254,6 +266,8 @@ void AAelorOpeningController::LockOldRiverside()
     RiversideRescueAfter = 0.;
     bRiversideOrenRescued = false;
     RiversideLookout.Reset();
+    if (auto* Marker = RiversideArenaMarker.Get()) Marker->Destroy();
+    RiversideArenaMarker.Reset();
     bRiversideArenaReady = bRiversideRampageDefeated = bRiversidePackChanged = false;
     if (auto* Supply = RiversideSupply.Get()) Supply->Destroy();
     RiversideSupply.Reset();
@@ -367,8 +381,14 @@ AActor* AAelorOpeningController::RiversideObjective() const
         return RiversideLookout.Get();
     }
     if (!bLookoutInspected) return RiversideLookout.Get();
-    if (!bRiversideSupplyClaimed && RiversideSupply.IsValid()) return RiversideSupply.Get();
-    return ActiveRiversideBoss();
+    if (auto* Boss = ActiveRiversideBoss()) return Boss;
+    auto* Marker = RiversideArenaMarker.Get();
+    auto* Supply = RiversideSupply.Get();
+    const APawn* Hero = GetPawn();
+    if (!bRiversideBossRevealed && !bRiversideSupplyClaimed && Supply &&
+        (!Marker || (Hero && Supply->InRange(*Hero))))
+        return Supply;
+    return Marker;
 }
 
 FText AAelorOpeningController::RiversideObjectiveName() const
@@ -377,7 +397,8 @@ FText AAelorOpeningController::RiversideObjectiveName() const
     if (bRiversideRampageDefeated) return bRiversideOrenRescued ? LOCTEXT("Aftermath", "Riverside Refuge")
         : LOCTEXT("Core", "Corrupted Core");
     if (!bLookoutInspected) return LOCTEXT("LookoutName", "Riverside Lookout");
-    if (!bRiversideSupplyClaimed && RiversideSupply.IsValid()) return LOCTEXT("Preparation", "Riverside Supplies");
+    if (RiversideSupply.IsValid() && RiversideObjective() == RiversideSupply.Get())
+        return LOCTEXT("Preparation", "Riverside Supplies");
     if (const auto* Boss = ActiveRiversideBoss()) return Boss->EncounterName();
     return LOCTEXT("Ruins", "Riverside Ruins");
 }
@@ -390,7 +411,8 @@ FText AAelorOpeningController::RiversideObjectiveText() const
         : LOCTEXT("PurifyCore", "Purify the core with the Old Lamp");
     if (!bLookoutInspected) return LOCTEXT("ReachLookout", "Survey the riverside lookout");
     if (ActiveRiversideBoss()) return LOCTEXT("DefeatRampage", "Defeat the Rift Rampage");
-    if (!bRiversideSupplyClaimed && RiversideSupply.IsValid()) return LOCTEXT("CollectPreparation", "Prepare with the riverside supplies");
+    if (RiversideSupply.IsValid() && RiversideObjective() == RiversideSupply.Get())
+        return LOCTEXT("CollectPreparation", "Prepare with the riverside supplies");
     return bRiversideArenaReady ? LOCTEXT("ReachArena", "Approach the ruins beyond the lookout")
         : LOCTEXT("LookoutComplete", "Lookout surveyed");
 }
@@ -457,8 +479,9 @@ void AAelorOpeningController::TickRiverside()
             .GetSafeNormal2D().Rotation());
         StagedBoss->SetActorEnableCollision(true);
         StagedBoss->SetActorHiddenInGame(false);
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Rampage first reveal ready_slots=%d/%d pso_pending=%d timed_out=%d"),
-            ReadySlots, SlotCount, bPSOPending, !bRenderReady);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Rampage first reveal ready_slots=%d/%d pso_pending=%d timed_out=%d predicted_lod=%d registered=%d render_state=%d morph_curves=%d"),
+            ReadySlots, SlotCount, bPSOPending, !bRenderReady, Mesh->GetPredictedLODLevel(), Mesh->IsRegistered(),
+            Mesh->IsRenderStateCreated(), Mesh->GetMorphTargetCurves().Num());
         BeginRiversideBossScene(*StagedBoss, false);
         return;
     }
@@ -631,14 +654,39 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
         if (Actor->ActorHasTag(TEXT("CH03Oren"))) RiversideOren = Actor;
         if (Actor->ActorHasTag(TEXT("CH03OrenBindings"))) RiversideBindings = Actor;
     }
+    const auto* Lookout = RiversideLookout.Get();
+    const FVector TowardBank = Lookout ? (Lookout->GetActorLocation() - RiversideArenaCenter).GetSafeNormal2D()
+        : FVector::ForwardVector;
+    const FVector Side = FVector::CrossProduct(FVector::UpVector, TowardBank);
     if (!RiversideCore.IsValid() && bRiversideArenaReady)
     {
+        auto* SealMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCoreSeal);
+        const FBox SealBounds = SealMesh ? SealMesh->GetBounds().GetBox()
+            : FBox(FVector::ZeroVector, FVector::ZeroVector);
+        const double SealRadius = FMath::Max(SealBounds.Min.Size2D(), SealBounds.Max.Size2D());
+        const double Clearance = FMath::Max(630., SealRadius + 360.);
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideSealFloor), false, GetPawn());
+        FVector Point = FVector::ZeroVector;
+        bool bGrounded = false;
+        for (const FVector& Axis : {Side, -Side, (-TowardBank + Side).GetSafeNormal2D(),
+            (-TowardBank - Side).GetSafeNormal2D(), -TowardBank})
+        {
+            const FVector Site = RiversideArenaCenter + Axis * Clearance;
+            FHitResult Floor;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor, Site + FVector(0, 0, 160),
+                Site - FVector(0, 0, 320), ECC_Visibility, Query) || !Floor.GetActor() ||
+                Floor.GetActor()->GetLevel() != &Level || Floor.ImpactNormal.Z < .8f ||
+                FMath::Abs(Floor.ImpactPoint.Z - RiversideArenaCenter.Z + AAelorRiversideRampage::HalfHeight) > 125.)
+                continue;
+            Point = Floor.ImpactPoint + FVector(0, 0, 112.);
+            bGrounded = true;
+            break;
+        }
         FActorSpawnParameters Spawn;
         Spawn.OverrideLevel = &Level;
-        const FVector Point = RiversideArenaCenter + FVector(0, 0, 115);
-        const auto* Lookout = RiversideLookout.Get();
-        const FVector TowardBank = Lookout ? (Lookout->GetActorLocation() - Point).GetSafeNormal2D() : FVector::ForwardVector;
-        if (auto* Core = GetWorld()->SpawnActor<AActor>(Point, FRotator::ZeroRotator, Spawn))
+        if (!bGrounded)
+            UE_LOG(LogTemp, Warning, TEXT("Aelor: Riverside seal has no supported site clear of Rampage"));
+        if (auto* Core = bGrounded ? GetWorld()->SpawnActor<AActor>(Point, FRotator::ZeroRotator, Spawn) : nullptr)
         {
             auto* Anchor = NewObject<USceneComponent>(Core);
             Core->SetRootComponent(Anchor);
@@ -646,18 +694,20 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
             Core->SetActorLocationAndRotation(Point, TowardBank.Rotation());
             Core->Tags.Add(TEXT("CH03Core"));
             RiversideCore = Core;
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside seal point=%s boss_clearance_cm=%.1f radius_cm=%.1f"),
+                *Point.ToCompactString(), FVector::Dist2D(Point, RiversideArenaCenter), SealRadius);
             constexpr double SealHeight = -112.;
             double FlameBase = SealHeight;
-            if (auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCoreSeal))
+            if (SealMesh)
             {
                 auto* Seal = NewObject<UStaticMeshComponent>(Core);
                 Seal->SetupAttachment(Anchor);
-                Seal->SetStaticMesh(Mesh);
+                Seal->SetStaticMesh(SealMesh);
                 Seal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Seal->SetCanEverAffectNavigation(false);
-                Seal->SetRelativeLocation(FVector(0, 0, SealHeight));
+                Seal->SetRelativeLocation(FVector(0, 0, SealHeight - SealBounds.Min.Z));
                 Seal->RegisterComponent();
-                FlameBase += Mesh->GetBounds().GetBox().Max.Z;
+                FlameBase += SealBounds.Max.Z - SealBounds.Min.Z;
             }
             if (!bRiversideOrenRescued)
             {
@@ -701,11 +751,20 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
         if (Arrival)
         {
             const FVector Forward = (RiversideArenaCenter - Arrival->GetActorLocation()).GetSafeNormal2D();
-            const FVector Side(-Forward.Y, Forward.X, 0);
-            FHitResult Floor;
-            for (const FVector Offset : {Side * 300., -Side * 300., Forward * 320.})
+            const auto* Core = RiversideCore.Get();
+            TArray<FVector, TInlineAllocator<5>> Sites;
+            if (Core)
             {
-                const FVector Site = RiversideArenaCenter + Offset;
+                const FVector NearSeal = Core->GetActorLocation() + TowardBank * 380.;
+                Sites.Add(NearSeal + Side * 155.);
+                Sites.Add(NearSeal - Side * 155.);
+            }
+            Sites.Add(RiversideArenaCenter + Side * 300.);
+            Sites.Add(RiversideArenaCenter - Side * 300.);
+            Sites.Add(RiversideArenaCenter + Forward * 320.);
+            FHitResult Floor;
+            for (const FVector& Site : Sites)
+            {
                 FCollisionQueryParams Query(SCENE_QUERY_STAT(OrenStand), false, GetPawn());
                 if (!GetWorld()->LineTraceSingleByChannel(Floor, Site + FVector(0, 0, 130),
                     Site - FVector(0, 0, 400), ECC_Visibility, Query) || !Floor.GetActor() ||
