@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 35</summary>
+
+
+### Planner
+
+Cycle 35 follows up on the verified Village opening with clearer market shadows, a readable camera near walls, and an earned second sword with calibrated grip and cold-steel trails. The next mainline increment returns to the Meadow finale and Riverside handoff.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 34</summary>
 
 ### Planner
