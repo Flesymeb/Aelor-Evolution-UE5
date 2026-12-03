@@ -33,7 +33,12 @@ Cycle 28 targets a faster Pillar crossing, a readable two-phase Rampage fight, a
 
 ### Developer
 
-No summary has been published.
+# Cycle 28 summary
+
+Win64 build and PIE passed the scoped lookout, diagnostic save and Scout checks. An assisted two-phase Rampage kill led through rescue, credits skip and completed Village Continue. The cold crossing still missed the target at 18.67 s.
+
+
+[Full record](.hoh/receipts/loop-0028/developer-893505749596.json)
 
 ### Tester
 
@@ -41,7 +46,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/role_hoh_job.py`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/role_hoh_job.py`
   - A cycle 27 dependent shell chain continued after a bounded wait observed an active Editor iterate job, and its Player readiness call hit the workspace lock. The launcher already provides authenticated receipts and same-job recovery. An opt-in exit status lets those chains stop pending dependent commands while retaining the original job and receipt. Both roles also repeated the same UE Python trace API error and used the existing recovery route. Document the working trace and Slate input interfaces and the existing replay lifecycle constraints.
 
 </details>
