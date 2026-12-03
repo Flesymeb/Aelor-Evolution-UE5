@@ -40,7 +40,10 @@ Cycle 27 delivered the montage-driven Patrol Sword combo, frontal guard and time
 
 ### Tester
 
-No summary has been published.
+Cycle 27 QA independently verified six Patrol Sword repairs and the earned bow checkpoint. The slice is partial. Finishing blows skip timed impact feedback, wood plays masonry cues, and basic blade trails are missing. First Riverside entry still took 17.27 s on the copied-save route. Phase-two Rampage cues and listener audio remain unverified.
+
+
+[Full record](.hoh/receipts/loop-0027/tester-77b9d3b6b91b.json)
 
 ### Meta
 
