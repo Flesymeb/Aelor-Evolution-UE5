@@ -42,7 +42,12 @@ The bound Win64 Editor built and loaded the Meadow Pillar, Slope checkpoint mess
 
 ### Tester
 
-No summary has been published.
+# Cycle 32 Tester summary
+
+PIE verification was blocked by a second Editor using the project. The final Win64 build loaded all five modules, and save-isolated offscreen Meadow and Riverside starts reached collision-safe control. Two defect operations cover the missing Skills key hint after learning Pierce and an animation blueprint serialization error. Shared saves matched their pre-test hashes.
+
+
+[Full record](.hoh/receipts/loop-0032/tester-d54b836907ac.json)
 
 ### Meta
 
