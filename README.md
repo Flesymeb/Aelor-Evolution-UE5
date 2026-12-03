@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 26</summary>
+
+### Planner
+
+Cycle 26 pairs a working Title, Pause and Options upgrade with a visible first level-up earned at the Village outpost and preserved through Continue. The plan carries forward Riverside cold-entry and phase-two audio verification.
+
+
+[Full record](.hoh/receipts/loop-0026/planner-5513a1f35843.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 25</summary>
 
 ### Planner
