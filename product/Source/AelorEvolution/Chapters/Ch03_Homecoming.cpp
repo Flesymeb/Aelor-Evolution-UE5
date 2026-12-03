@@ -76,8 +76,12 @@ void AAelorOpeningController::PresentRiversideReturn()
 {
     const auto* Start = RiversideArrival.Get();
     const auto* Lookout = RiversideLookout.Get();
-    if (!bRiversideCampaign || !bRiversideOrenRescued || bRiversideSavePending ||
-        RiversideReturn.IsValid() || !Start || !Lookout) return;
+    if (!bRiversideOrenRescued || bRiversideSavePending || !Start || !Lookout) return;
+    if (!bRiversideCampaign || RiversideReturn.IsValid())
+    {
+        PresentRiversideVictoryLoot();
+        return;
+    }
     if (RiversideRescueAssets && !RiversideRescueAssets->HasLoadCompleted()) return;
 
     const FVector Path = (Lookout->GetActorLocation() - Start->GetActorLocation()).GetSafeNormal2D();
@@ -113,10 +117,12 @@ void AAelorOpeningController::PresentRiversideReturn()
             Effect->RegisterComponent();
         }
         RiversideReturn = Gate;
+        PresentRiversideVictoryLoot();
         OnStateChanged.Broadcast();
         UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward Gate ready at %s"), *Point.ToCompactString());
         return;
     }
+    PresentRiversideVictoryLoot();
     UE_LOG(LogTemp, Warning, TEXT("Aelor: Homeward Gate has no supported route near Riverside entry"));
 }
 
@@ -145,6 +151,7 @@ bool AAelorOpeningController::CommitVillageReturn(const FOpeningState& Progress)
     Save->bMeadowCampaignEligible = true;
     Save->bRiversideLookoutSurveyed = bLookoutInspected;
     Save->bRiversideSupplyClaimed = bRiversideSupplyClaimed;
+    Save->bRiversideVictoryLootClaimed = bRiversideVictoryLootClaimed;
     Save->bRiversideRampageDefeated = true;
     Save->bRiversideOrenRescued = true;
     return WriteCampaignJournal(*Save);

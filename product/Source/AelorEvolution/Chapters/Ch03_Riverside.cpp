@@ -32,9 +32,11 @@ namespace
 {
 const FName LookoutTag(TEXT("Riverside_Lookout"));
 const FName SupplyTag(TEXT("Riverside_PreparationSupply"));
+const FName VictoryLootTag(TEXT("Riverside_VictoryLoot"));
 const FName ArenaTag(TEXT("Riverside_RampageHome"));
 const FName ArenaMarkerTag(TEXT("Riverside_RuinsApproach"));
 constexpr int32 SupplyDraughts = 2;
+constexpr int32 VictoryDraughts = 3;
 const FLinearColor CorruptionLight(1.f, .20f, .07f);
 const FLinearColor PurificationLight(1.f, .72f, .30f);
 
@@ -76,17 +78,28 @@ bool FindArenaFloor(const ULevel& Level, const APlayerStart& Start,
     return false;
 }
 
-AAelorMeadowBeacon* SpawnPreparationSupply(ULevel& Level, const APlayerStart& Start,
-    const AAelorRiversideLookout& Lookout)
+AAelorMeadowBeacon* SpawnRiversidePickup(ULevel& Level, const APlayerStart& Start,
+    const AAelorOpeningLandmark& Lookout, FName Tag, const AActor* Gate = nullptr, const AActor* SupplyToAvoid = nullptr)
 {
     UWorld* World = Start.GetWorld();
     const FVector Anchor = Start.GetActorLocation();
-    const FVector Offsets[] = {FVector(285, 0, 0), FVector(290, 200, 0), FVector(290, -200, 0),
-        FVector(0, 320, 0), FVector(0, -320, 0)};
+    TArray<FVector, TInlineAllocator<9>> Offsets = {FVector(285, 0, 0), FVector(290, 200, 0),
+        FVector(290, -200, 0), FVector(0, 320, 0), FVector(0, -320, 0)};
+    if (Tag == VictoryLootTag)
+    {
+        Offsets.Emplace(-285, 0, 0);
+        Offsets.Emplace(-310, 160, 0);
+        Offsets.Emplace(-310, -160, 0);
+        Offsets.Emplace(-400, 0, 0);
+    }
+    // Two landmark interaction radii must fit between the spoils and the Gate.
+    constexpr double HomewardInteractionClearance = 450.;
     for (const FVector& Offset : Offsets)
     {
         const FVector Site = Anchor + Start.GetActorRotation().RotateVector(Offset);
-        if (FVector::DistSquared2D(Site, Lookout.GetActorLocation()) < FMath::Square(240.)) continue;
+        if (FVector::DistSquared2D(Site, Lookout.GetActorLocation()) < FMath::Square(240.) ||
+            (Gate && FVector::DistSquared2D(Site, Gate->GetActorLocation()) < FMath::Square(HomewardInteractionClearance)) ||
+            (SupplyToAvoid && FVector::DistSquared2D(Site, SupplyToAvoid->GetActorLocation()) < FMath::Square(235.))) continue;
         FHitResult Floor;
         FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideSupply), false, &Lookout);
         if (APawn* Hero = UGameplayStatics::GetPlayerPawn(World, 0)) Query.AddIgnoredActor(Hero);
@@ -107,10 +120,10 @@ AAelorMeadowBeacon* SpawnPreparationSupply(ULevel& Level, const APlayerStart& St
         Supply->ConfigureReward();
         Supply->Kind = EOpeningLandmark::RiversideSupply;
         Supply->Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Supply->Tags.Add(SupplyTag);
+        Supply->Tags.Add(Tag);
         return Supply;
     }
-    UE_LOG(LogTemp, Warning, TEXT("Aelor: no supported Riverside supply position beside arrival"));
+    UE_LOG(LogTemp, Warning, TEXT("Aelor: no supported position beside Riverside arrival for %s"), *Tag.ToString());
     return nullptr;
 }
 }
@@ -158,6 +171,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     const bool bEligiblePillar = bFromPillar && !bMeadowEntrySeeded && !bArrivalDiagnostic;
     bool bSurveyed = false;
     bool bClaimedSupply = false;
+    bool bClaimedVictoryLoot = false;
     bool bDefeatedRampage = false;
     bool bRescued = false;
     TSet<FName> Lit, Defeated, Claimed;
@@ -181,6 +195,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
         bClaimedSupply = Save->bRiversideSupplyClaimed;
         bDefeatedRampage = Save->bRiversideRampageDefeated;
         bRescued = bDefeatedRampage && Save->bRiversideOrenRescued;
+        bClaimedVictoryLoot = bRescued && Save->bRiversideVictoryLootClaimed;
     }
     if (!bFromContinue && !bFromPillar)
     {
@@ -227,6 +242,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     bRiversideCampaign = bEligiblePillar || bFromContinue;
     bLookoutInspected = bSurveyed;
     bRiversideSupplyClaimed = bClaimedSupply;
+    bRiversideVictoryLootClaimed = bClaimedVictoryLoot;
     bRiversideRampageDefeated = bDefeatedRampage;
     RiversideArrival = const_cast<APlayerStart*>(&Start);
     RiversideRecoveryState = Diagnostic;
@@ -255,7 +271,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
             if (auto* Bounds = RiversideNavBounds.Get()) Nav->OnNavigationBoundsUpdated(Bounds);
         }
     }
-    if (!bClaimedSupply) RiversideSupply = SpawnPreparationSupply(*Level, Start, *Destination);
+    if (!bClaimedSupply) RiversideSupply = SpawnRiversidePickup(*Level, Start, *Destination, SupplyTag);
     UpdateRiversideSupply();
     RiversideMeadowLit = MoveTemp(Lit);
     RiversideMeadowDefeated = MoveTemp(Defeated);
@@ -291,6 +307,9 @@ void AAelorOpeningController::LockOldRiverside()
     bRiversideArenaReady = bRiversideRampageDefeated = bRiversidePackChanged = false;
     if (auto* Supply = RiversideSupply.Get()) Supply->Destroy();
     RiversideSupply.Reset();
+    if (auto* Loot = RiversideVictoryLoot.Get()) Loot->Destroy();
+    RiversideVictoryLoot.Reset();
+    bRiversideVictoryLootClaimed = false;
     bLookoutInspected = bRiversideSupplyClaimed = false;
     bRiversideCampaign = bRiversideSavePending = false;
     RiversideMeadowLit.Reset();
@@ -348,6 +367,7 @@ bool AAelorOpeningController::SaveRiversideProgress()
     Save->MeadowRewardClaims = RiversideMeadowClaimed;
     Save->bRiversideLookoutSurveyed = bLookoutInspected;
     Save->bRiversideSupplyClaimed = bRiversideSupplyClaimed;
+    Save->bRiversideVictoryLootClaimed = bRiversideVictoryLootClaimed;
     Save->bRiversideRampageDefeated = bRiversideRampageDefeated;
     Save->bRiversideOrenRescued = bRiversideOrenRescued;
     return WriteCampaignJournal(*Save);
@@ -394,6 +414,43 @@ void AAelorOpeningController::ClaimRiversideSupply()
         ? LOCTEXT("SupplySaveRetry", "Two healing draughts taken. Checkpoint unavailable. Press E to retry.")
         : LOCTEXT("SupplyClaimed", "Two healing draughts added to your pack."),
         bRiversideSavePending ? 0.f : 5.f);
+}
+
+void AAelorOpeningController::PresentRiversideVictoryLoot()
+{
+    if (!bRiversideOrenRescued || bRiversideSavePending ||
+        bRiversideVictoryLootClaimed || RiversideVictoryLoot.IsValid()) return;
+    const auto* Start = RiversideArrival.Get();
+    const auto* Lookout = RiversideLookout.Get();
+    if (Start && Lookout)
+        RiversideVictoryLoot = SpawnRiversidePickup(*Start->GetLevel(), *Start, *Lookout, VictoryLootTag,
+            RiversideReturn.Get(), RiversideSupply.Get());
+}
+
+void AAelorOpeningController::ClaimRiversideVictoryLoot()
+{
+    auto* Loot = RiversideVictoryLoot.Get();
+    if (!bRiversideOrenRescued || bRiversideSavePending || bRiversideVictoryLootClaimed || !Loot) return;
+    FAelorInventory BeforeClaim = State.Inventory;
+    if (!State.Inventory.TryAdd(FAelorInventory::HealingDraught, VictoryDraughts))
+    {
+        SetFeedback(LOCTEXT("VictoryLootFull", "Your pack is full. The victory spoils will stay here."), 5.f);
+        return;
+    }
+    bRiversideVictoryLootClaimed = true;
+    if (bRiversideCampaign && !SaveRiversideProgress())
+    {
+        State.Inventory = MoveTemp(BeforeClaim);
+        bRiversideVictoryLootClaimed = false;
+        SetFeedback(LOCTEXT("VictoryLootRetry", "Checkpoint unavailable. The victory spoils will stay here."), 5.f);
+        return;
+    }
+    RiversideRecoveryState = State;
+    RiversideVictoryLoot.Reset();
+    Loot->Destroy();
+    UpdateFocus();
+    SetFeedback(LOCTEXT("VictoryLootClaimed", "Victory spoils: three healing draughts added to your pack."), 5.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside victory loot claimed campaign=%d"), bRiversideCampaign);
 }
 
 AActor* AAelorOpeningController::RiversideObjective() const
@@ -602,28 +659,39 @@ void AAelorOpeningController::ArmRiversideBoss()
     }
 }
 
-bool AAelorOpeningController::TakeRiversideHit(AAelorRiversideRampage& Boss, int32 Damage)
+bool AAelorOpeningController::TakeRiversideHit(AAelorRiversideRampage& Boss, int32 Damage, bool bBlockable)
 {
     const double Now = GetWorld()->GetTimeSeconds();
     if (!CanFightRiverside(Boss) || Damage <= 0 || Now < RiversideHitRecoveryUntil ||
         FVector::DistSquared2D(RiversideArenaCenter, GetPawn()->GetActorLocation()) >
             FMath::Square(AAelorRiversideRampage::Leash)) return false;
 
+    bool bGuarded = false;
     if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {
         if (Hero->IsDodgeInvulnerable()) return false;
-        Hero->CancelDodge();
-        Hero->CancelStrike();
-        Hero->CancelBow();
-        Hero->CancelDraught();
-        if (State.CurrentHealth > Damage) Hero->ReactToMeadowHit(Boss.GetActorLocation());
+        const int32 IncomingDamage = Damage;
+        bGuarded = Hero->DefendAgainst(Boss, Damage, bBlockable);
+        if (bGuarded)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage contact guarded damage=%d incoming=%d"),
+                Damage, IncomingDamage);
+        }
+        else
+        {
+            Hero->CancelDodge();
+            Hero->CancelStrike();
+            Hero->CancelBow();
+            Hero->CancelDraught();
+            if (State.CurrentHealth > Damage) Hero->ReactToMeadowHit(Boss.GetActorLocation());
+        }
     }
     RiversideHitRecoveryUntil = Now + .53;
     State.CurrentHealth = FMath::Max(0, State.CurrentHealth - Damage);
     OnStateChanged.Broadcast();
     if (State.CurrentHealth == 0)
         GetWorldTimerManager().SetTimerForNextTick(this, &AAelorOpeningController::RetryRiversideFight);
-    return true;
+    return !bGuarded; // Guard already emitted its own contact feedback.
 }
 
 void AAelorOpeningController::RetryRiversideFight()

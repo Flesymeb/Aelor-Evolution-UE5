@@ -225,13 +225,14 @@ void AAelorOpeningPawn::StopWeaponDefense()
     if (auto* Anim = GetMesh()->GetAnimInstance()) Anim->Montage_Stop(.09f, Previous);
 }
 
-bool AAelorOpeningPawn::DefendAgainst(AAelorMeadowGuard& Attacker, int32& Damage, bool bBlockable)
+bool AAelorOpeningPawn::DefendAgainst(AActor& Attacker, int32& Damage, bool bBlockable)
 {
     if (!GuardMontage || !CanUseSword() || !bBlockable) return false;
     const FVector Direction = (Attacker.GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
     if (FVector::DotProduct(GetActorForwardVector(), Direction) < .60f) return false;
-    const bool bParried = !bParrySpent && GetWorld()->GetTimeSeconds() - GuardPressedAt <= ParryWindow &&
-        Attacker.RecoilFromParry(*this);
+    auto* Guard = Cast<AAelorMeadowGuard>(&Attacker);
+    const bool bParried = Guard && !bParrySpent &&
+        GetWorld()->GetTimeSeconds() - GuardPressedAt <= ParryWindow && Guard->RecoilFromParry(*this);
     bParrySpent = true;
     const FVector Point = GetActorLocation() + Direction * 42. + FVector(0, 0, 22.);
     PlaySwordContact(bParried ? EAelorSwordContact::Parry : EAelorSwordContact::Block, &Attacker, Point, Direction);

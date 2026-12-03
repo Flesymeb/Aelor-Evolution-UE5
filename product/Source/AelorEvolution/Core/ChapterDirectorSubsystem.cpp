@@ -242,6 +242,8 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     TArray<FSoftObjectPath> Paths;
     for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) Paths.Emplace(Path);
     Paths.Emplace(AelorArrivalAssets::RiversideCore);
+    Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
+    Paths.Emplace(AelorArrivalAssets::DraughtPickup);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
         MoveTemp(Paths), FStreamableDelegate(), -5);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));

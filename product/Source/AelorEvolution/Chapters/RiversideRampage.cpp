@@ -480,8 +480,9 @@ bool AAelorRiversideRampage::TryBeginAttack(APawn& Target)
             AelorArrivalAssets::FindLoaded<UMaterialInterface>(Telegraph), FVector(185.f, Size, Size),
             At, FRotator(-90, 0, 0), 0.f);
     }
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage windup phase=%d attack=%d range=%.0f pose=%s cue=%s"),
-        Phase(), static_cast<int32>(Attack), Distance, *CurrentPose.ToString(), Tell);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage windup phase=%d attack=%d range=%.0f pose=%s cue=%s audio_playing=%d world_time=%.3f"),
+        Phase(), static_cast<int32>(Attack), Distance, *CurrentPose.ToString(), Tell,
+        AttackVoice && AttackVoice->IsPlaying(), GetWorld()->GetTimeSeconds());
     return true;
 }
 
@@ -539,7 +540,7 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
         if (bInArc && Offset.SizeSquared2D() <= FMath::Square(Reach) && FMath::Abs(Offset.Z) < ClawHeight &&
             HasClearLine(*this, Target))
         {
-            if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, bWave ? 18 : 22))
+            if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, bWave ? 18 : 22, !bWave))
                 Impact(Target.GetActorLocation());
         }
         if (++HitsResolved < MaxHits)

@@ -98,6 +98,7 @@ public:
     UPROPERTY() bool bMeadowCampaignEligible = false;
     UPROPERTY() bool bRiversideLookoutSurveyed = false;
     UPROPERTY() bool bRiversideSupplyClaimed = false;
+    UPROPERTY() bool bRiversideVictoryLootClaimed = false;
     UPROPERTY() bool bRiversideRampageDefeated = false;
     UPROPERTY() bool bRiversideOrenRescued = false;
 };
@@ -152,7 +153,7 @@ public:
     bool IsBusyForInventory() const;
     void CancelStrike();
     void OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCue Cue);
-    bool DefendAgainst(AAelorMeadowGuard& Attacker, int32& Damage, bool bBlockable);
+    bool DefendAgainst(AActor& Attacker, int32& Damage, bool bBlockable);
     void CancelDodge();
     bool IsDodgeInvulnerable() const;
     void RebuildGameplayMappings();
@@ -346,7 +347,7 @@ public:
     bool IsRiverside() const;
     AAelorRiversideRampage* ActiveRiversideBoss() const;
     bool CanFightRiverside(const AAelorRiversideRampage& Boss) const;
-    bool TakeRiversideHit(AAelorRiversideRampage& Boss, int32 Damage);
+    bool TakeRiversideHit(AAelorRiversideRampage& Boss, int32 Damage, bool bBlockable = false);
     void OnRiversideRampageDefeated(AAelorRiversideRampage& Boss);
     void BeginRiversideBossScene(AAelorRiversideRampage& Boss, bool bPhaseTwo);
     bool IsCombatEnabled() const { return IsPlaying() && State.CurrentHealth > 0 && State.Inventory.HasSwordEquipped(); }
@@ -396,6 +397,8 @@ private:
     void BuildRiversideRescueProps(ULevel& Level);
     void CommitRiversideState();
     void ClaimRiversideSupply();
+    void ClaimRiversideVictoryLoot();
+    void PresentRiversideVictoryLoot();
     void UpdateRiversideSupply();
     AActor* RiversideObjective() const;
     FText RiversideObjectiveName() const;
@@ -595,6 +598,7 @@ private:
     TWeakObjectPtr<APlayerStart> MeadowArrival;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideLookout;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideSupply;
+    TWeakObjectPtr<AAelorOpeningLandmark> RiversideVictoryLoot;
     TWeakObjectPtr<AAelorRiversideRampage> RiversideBoss;
     TWeakObjectPtr<APlayerStart> RiversideArrival;
     TWeakObjectPtr<AActor> RiversideArenaMarker;
@@ -627,6 +631,7 @@ private:
     bool bRiversideRampageDefeated = false;
     bool bLookoutInspected = false;
     bool bRiversideSupplyClaimed = false;
+    bool bRiversideVictoryLootClaimed = false;
     bool bRiversideCampaign = false;
     bool bRiversideSavePending = false;
     TSet<FName> RiversideMeadowDefeated;

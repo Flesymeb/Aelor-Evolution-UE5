@@ -1033,6 +1033,7 @@ FText AAelorOpeningController::FocusText() const
         return State.bVillagePortalRestored ? LOCTEXT("EnterGate", "E   Enter Meadow")
             : LOCTEXT("RestoreGate", "E   Restore with the Old Lamp");
     if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
+    if (Focus.Get() == RiversideVictoryLoot.Get()) return LOCTEXT("VictoryLootPrompt", "E   Take victory spoils");
     if (Focus.Get() == RiversideReturn.Get()) return LOCTEXT("HomePrompt", "E   Return to the village");
     if (IsRiverside()) return Focus.Get() == RiversideSupply.Get()
         ? LOCTEXT("RiversideSupplyPrompt", "E   Take 2 healing draughts")
@@ -1069,6 +1070,11 @@ void AAelorOpeningController::UpdateFocus()
         (State.Step == EOpeningStep::Checkpoint ? FindOutpostFocus() :
             Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
     AAelorOpeningLandmark* Next = Candidate && CanUse(*Candidate) ? Candidate : nullptr;
+    if (IsRiverside())
+        if (auto* Loot = RiversideVictoryLoot.Get(); Loot && CanUse(*Loot))
+            if (!Next || FVector::DistSquared2D(GetPawn()->GetActorLocation(), Loot->GetActorLocation()) <
+                FVector::DistSquared2D(GetPawn()->GetActorLocation(), Next->GetActorLocation()))
+                Next = Loot;
     if (Next != Focus.Get())
     {
         Focus = Next;
@@ -1156,6 +1162,7 @@ void AAelorOpeningController::UseFocusedTarget()
         if (Target == RiversideReturn.Get()) UseRiversideReturn();
         else if (Target == RiversideLookout.Get()) InspectRiversideLookout();
         else if (Target == RiversideSupply.Get()) ClaimRiversideSupply();
+        else if (Target == RiversideVictoryLoot.Get()) ClaimRiversideVictoryLoot();
         return;
     }
     if (IsMeadow()) { UseMeadowTarget(*Target); return; }
