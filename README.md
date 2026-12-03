@@ -33,7 +33,12 @@ Cycle 32 pairs the three-beacon Pillar reveal with a 5.5-second cold and repeat 
 
 ### Developer
 
-No summary has been published.
+# Cycle 32 summary
+
+The bound Win64 Editor built and loaded the Meadow Pillar, Slope checkpoint message, Pierce cooldown HUD, and scoped Riverside registration changes. The preceding diagnostic trial reached walking in 5.65 s first and 4.43 s on repeat. A second active Editor sharing the campaign saves blocked PIE checks on the final build.
+
+
+[Full record](.hoh/receipts/loop-0032/developer-e608019a2f90.json)
 
 ### Tester
 
@@ -41,7 +46,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/common.md`, `src/hoh/e2e/unreal_mcp.py`, `src/hoh/e2e/unreal_mcp_recovery.py`, `tests/contracts/test_unreal_mcp_recovery.py`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`, `src/hoh/e2e/unreal_mcp.py`, `src/hoh/e2e/unreal_mcp_recovery.py`, `tests/contracts/test_unreal_mcp_recovery.py`
   - Cycles 29 and 31 each recorded a read-only execute_python rejection as an unknown outcome and each collected the original invocation before using an authorized ordinary Python probe. The allowlist checks the full batch before opening the MCP transport. The recovery journal caught that explicit rejection in the same exception handler as potentially dispatched operations. Record this specific rejection as a terminal, unexecuted result and explain the tool mode in the shared role prompt.
 
 </details>
