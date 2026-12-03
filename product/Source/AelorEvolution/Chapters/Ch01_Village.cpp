@@ -1091,6 +1091,7 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
     TickRidge();
     if (IsMeadow()) TickMeadow();
     if (IsRiverside()) TickRiverside();
+    if (State.Ending == EAelorEnding::Complete) TickVillageWelcome();
     UpdateFocus();
     if (FeedbackExpires > 0 && FPlatformTime::Seconds() >= FeedbackExpires)
         SetFeedback(FText::GetEmpty(), 0);

@@ -80,7 +80,10 @@ private:
     void PlayDefeat();
     void PlayPose(const TCHAR* Path, float Duration, bool bLoop = false);
     void ResolveAttack(APawn& Target, float DeltaSeconds);
-    bool StepPounce(APawn& Target, float DeltaSeconds);
+    bool FindPounceStep(const FVector& From, const FVector& Direction, float Step,
+        const APawn& Target, FVector& Landing) const;
+    bool CanPounceAt(const APawn& Target, const FVector& Direction) const;
+    bool StepPounce(APawn& Target);
     void ResolveRock(APawn& Target, float DeltaSeconds);
     void Impact(const FVector& At);
     AAelorOpeningController* Opening() const;
@@ -100,6 +103,7 @@ private:
     double EngagedUntil = 0.;
     float Elapsed = 0.f;
     float Windup = 0.f;
+    float PounceDistance = 0.f;
     int32 Health = 510;
     int32 HitsResolved = 0;
     int32 AttackCount = 0;

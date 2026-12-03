@@ -56,6 +56,8 @@ constexpr auto RockMesh = RAMPAGE_PATH TEXT("FX/Meshes/Debris/SM_Rampage_Rock_Fr
 constexpr auto ContactFX = RAMPAGE_PATH TEXT("FX/Particles/Abilities/Primary/FX/P_Rampage_Melee_Impact.P_Rampage_Melee_Impact");
 #define RAMPAGE_DONOR TEXT("/Game/ParagonRampage/Characters/Heroes/Rampage/")
 constexpr auto PouncePose = RAMPAGE_DONOR TEXT("Animations/Jump_Start.Jump_Start");
+constexpr auto PounceFlight = RAMPAGE_DONOR TEXT("Animations/Jump_Mid.Jump_Mid");
+constexpr auto QuakeImpact = RAMPAGE_DONOR TEXT("Animations/Ability_GroundSmash_End.Ability_GroundSmash_End");
 constexpr auto QuakePose = RAMPAGE_DONOR TEXT("Animations/Ability_GroundSmash_Start.Ability_GroundSmash_Start");
 constexpr auto PounceTell = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_JumpHeavy_02.Rampage_Effort_JumpHeavy_02");
 constexpr auto QuakeTell = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort_Ability_RMB_01.Rampage_Effort_Ability_RMB_01");
@@ -67,6 +69,15 @@ constexpr auto DeathVoice = RAMPAGE_DONOR TEXT("Sounds/SoundWaves/Rampage_Effort
 #undef RAMPAGE_DONOR
 constexpr float ClawReach = 306.f;
 constexpr float ClawHeight = 205.f;
+constexpr float PounceSpeed = 850.f;
+constexpr float PounceSeconds = .54f;
+constexpr float PounceStep = 35.f;
+constexpr float PounceTravel = PounceSpeed * PounceSeconds;
+constexpr float QuakeFirstRadius = 270.f;
+constexpr float QuakeExpansion = 125.f;
+constexpr int32 QuakeWaves = 3;
+constexpr float QuakeReach = QuakeFirstRadius + (QuakeWaves - 1) * QuakeExpansion;
+constexpr float RockMinRange = 830.f;
 constexpr auto Telegraph = TEXT("/Game/Aelor/Chapters/CH03/M_RiverSlamWarning210.M_RiverSlamWarning210");
 #undef RAMPAGE_HERO
 #undef RAMPAGE_PATH
@@ -229,7 +240,8 @@ TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
         FSoftObjectPath(Telegraph), FSoftObjectPath(RockMesh), FSoftObjectPath(Enrage),
         FSoftObjectPath(EnrageRoar), FSoftObjectPath(Death), FSoftObjectPath(DeathVoice),
         FSoftObjectPath(PouncePose), FSoftObjectPath(QuakePose), FSoftObjectPath(PounceTell),
-        FSoftObjectPath(QuakeTell), FSoftObjectPath(TellAttenuation)};
+        FSoftObjectPath(QuakeTell), FSoftObjectPath(TellAttenuation),
+        FSoftObjectPath(PounceFlight), FSoftObjectPath(QuakeImpact)};
 }
 
 bool AAelorRiversideRampage::AssetsReady()
@@ -416,20 +428,31 @@ bool AAelorRiversideRampage::TryBeginAttack(APawn& Target)
     if (IsBusy() || !CanAct() || !HasClearLine(*this, Target)) return false;
     const FVector Offset = Target.GetActorLocation() - GetActorLocation();
     const double Distance = Offset.Size2D();
-    if (Distance > 1500. || (Distance < 340. &&
-        (Distance > ClawReach || FMath::Abs(Offset.Z) >= ClawHeight))) return false;
+    if (Distance > 1500. || FVector::DistSquared2D(Home, Target.GetActorLocation()) > FMath::Square(Leash))
+        return false;
+    const FVector Direction = Offset.GetSafeNormal2D();
+    const bool bAtContactHeight = FMath::Abs(Offset.Z) < ClawHeight;
+    if (bEnraged && bAtContactHeight && Distance <= QuakeReach && (AttackCount + 1) % 3 == 0)
+        Attack = EAttack::Quake;
+    else if (bAtContactHeight && Distance <= ClawReach)
+        Attack = bEnraged ? EAttack::Rake : EAttack::Claw;
+    else if (Distance >= RockMinRange)
+        Attack = EAttack::Rock;
+    else if (!Direction.IsNearlyZero() && CanPounceAt(Target, Direction))
+        Attack = EAttack::Pounce;
+    else
+        return false;
+
     ++AttackCount;
-    if (Distance <= ClawReach) Attack = bEnraged ? EAttack::Rake : EAttack::Claw;
-    else if (bEnraged && Distance < 580. && AttackCount % 3 == 0) Attack = EAttack::Quake;
-    else Attack = Distance < 830. ? EAttack::Pounce : EAttack::Rock;
     Aim = Target.GetActorLocation();
     AttackTarget = &Target;
-    AttackDirection = (Aim - GetActorLocation()).GetSafeNormal2D();
+    AttackDirection = Direction;
     SetActorRotation(AttackDirection.Rotation());
     GetCharacterMovement()->StopMovementImmediately();
     Elapsed = 0.f;
     HitsResolved = 0;
     bRockReleased = false;
+    PounceDistance = 0.f;
     Windup = Attack == EAttack::Rock || Attack == EAttack::Quake ? .95f : .62f;
     const TCHAR* Pose = Claw;
     const TCHAR* Tell = Snarl;
@@ -449,13 +472,13 @@ bool AAelorRiversideRampage::TryBeginAttack(APawn& Target)
     if (Attack == EAttack::Rock || Attack == EAttack::Quake)
     {
         const FVector At = Attack == EAttack::Rock ? Aim : GetActorLocation();
-        const float Size = Attack == EAttack::Rock ? 125.f : 270.f;
+        const float Size = Attack == EAttack::Rock ? 125.f : QuakeFirstRadius;
         Warning = UGameplayStatics::SpawnDecalAtLocation(this,
             AelorArrivalAssets::FindLoaded<UMaterialInterface>(Telegraph), FVector(185.f, Size, Size),
             At, FRotator(-90, 0, 0), 0.f);
     }
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage windup phase=%d attack=%d range=%.0f"),
-        Phase(), static_cast<int32>(Attack), Distance);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage windup phase=%d attack=%d range=%.0f pose=%s cue=%s"),
+        Phase(), static_cast<int32>(Attack), Distance, *CurrentPose.ToString(), Tell);
     return true;
 }
 
@@ -488,14 +511,16 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
     }
     if (Attack == EAttack::Pounce)
     {
-        if (StepPounce(Target, DeltaSeconds)) return;
+        if (PounceDistance == 0.f) PlayPose(PounceFlight, PounceSeconds);
+        if (StepPounce(Target)) return;
     }
     else
     {
-        const int32 MaxHits = Attack == EAttack::Claw ? 1 : Attack == EAttack::Rake ? 2 : 3;
+        const int32 MaxHits = Attack == EAttack::Claw ? 1 : Attack == EAttack::Rake ? 2 : QuakeWaves;
         if (Elapsed < Windup + HitsResolved * .58f) return;
         const bool bWave = Attack == EAttack::Quake;
-        const float Reach = bWave ? 270.f + 125.f * HitsResolved : ClawReach;
+        if (bWave && HitsResolved == 0) PlayPose(QuakeImpact, 1.16f);
+        const float Reach = bWave ? QuakeFirstRadius + QuakeExpansion * HitsResolved : ClawReach;
         const FVector Offset = Target.GetActorLocation() - GetActorLocation();
         const bool bInArc = bWave || FVector::DotProduct(Offset.GetSafeNormal2D(), AttackDirection) >= .30;
         if (bInArc && Offset.SizeSquared2D() <= FMath::Square(Reach) && FMath::Abs(Offset.Z) < ClawHeight &&
@@ -506,29 +531,82 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
         }
         if (++HitsResolved < MaxHits)
         {
-            if (bWave && Warning) Warning->DecalSize = FVector(185, Reach + 125, Reach + 125);
-            else PlayPose(Claw, .58f);
+            if (!bWave) PlayPose(Claw, .58f);
+            else if (Warning)
+                Warning->DecalSize = FVector(185, Reach + QuakeExpansion, Reach + QuakeExpansion);
             return;
         }
     }
     CancelAttack();
 }
 
-bool AAelorRiversideRampage::StepPounce(APawn& Target, float DeltaSeconds)
+bool AAelorRiversideRampage::FindPounceStep(const FVector& From, const FVector& Direction,
+    float Step, const APawn& Target, FVector& Landing) const
 {
-    if (Elapsed >= Windup + .54f) return false;
-    const FVector Next = GetActorLocation() + AttackDirection * 850.f * FMath::Min(.05f, DeltaSeconds);
-    const FCollisionQueryParams Query(SCENE_QUERY_STAT(RampagePounceFloor), false, this);
+    const FVector Next = From + Direction * Step;
+    if (FVector::DistSquared2D(Next, Home) > FMath::Square(Leash)) return false;
+
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(RampagePounceFloor), false, this);
+    Query.AddIgnoredActor(&Target);
     FHitResult Floor;
-    if (FVector::DistSquared2D(Next, Home) > FMath::Square(Leash) ||
-        !GetWorld()->LineTraceSingleByChannel(Floor, Next, Next - FVector(0, 0, HalfHeight + 43.f),
+    if (!GetWorld()->LineTraceSingleByChannel(Floor, Next, Next - FVector(0, 0, HalfHeight + 43.f),
         ECC_Visibility, Query) || !Floor.GetActor() || Floor.GetActor()->GetLevel() != GetLevel() ||
-        Floor.ImpactNormal.Z < .65 || Floor.GetActor() == &Target) return false;
-    FHitResult Contact;
-    SetActorLocation(FVector(Next.X, Next.Y, Floor.ImpactPoint.Z + HalfHeight + 2.f), true, &Contact);
-    if (Contact.GetActor() == &Target && HasClearLine(*this, Target))
-        if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, 27)) Impact(Contact.ImpactPoint);
-    return !Contact.bBlockingHit;
+        Floor.ImpactNormal.Z < .65) return false;
+
+    Landing = FVector(Next.X, Next.Y, Floor.ImpactPoint.Z + HalfHeight + 2.f);
+    return true;
+}
+
+bool AAelorRiversideRampage::CanPounceAt(const APawn& Target, const FVector& Direction) const
+{
+    const auto* Body = GetCapsuleComponent();
+    const auto* TargetBody = Cast<UPrimitiveComponent>(Target.GetRootComponent());
+    if (!TargetBody || FVector::Dist2D(GetActorLocation(), Target.GetActorLocation()) >
+        PounceTravel + Body->GetScaledCapsuleRadius() + TargetBody->Bounds.SphereRadius)
+        return false;
+
+    FVector From = GetActorLocation();
+    const FCollisionShape Shape = Body->GetCollisionShape();
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(RampagePouncePreview), false, this);
+    const FCollisionResponseParams Response(Body->GetCollisionResponseToChannels());
+    for (float Remaining = PounceTravel; Remaining > KINDA_SMALL_NUMBER;)
+    {
+        const float Step = FMath::Min(Remaining, PounceStep);
+        FVector Landing;
+        if (!FindPounceStep(From, Direction, Step, Target, Landing)) return false;
+        FHitResult Hit;
+        if (GetWorld()->SweepSingleByChannel(Hit, From, Landing, Body->GetComponentQuat(),
+            Body->GetCollisionObjectType(), Shape, Query, Response))
+            return !Hit.bStartPenetrating && Hit.GetActor() == &Target;
+        From = Landing;
+        Remaining -= Step;
+    }
+    return false;
+}
+
+bool AAelorRiversideRampage::StepPounce(APawn& Target)
+{
+    const float TravelNow = FMath::Min(PounceTravel, (Elapsed - Windup) * PounceSpeed);
+    while (TravelNow - PounceDistance > KINDA_SMALL_NUMBER)
+    {
+        const float Step = FMath::Min(PounceStep, TravelNow - PounceDistance);
+        FVector Landing;
+        if (!FindPounceStep(GetActorLocation(), AttackDirection, Step, Target, Landing)) return false;
+        FHitResult Contact;
+        SetActorLocation(Landing, true, &Contact);
+        if (Contact.bBlockingHit)
+        {
+            const bool bReachedTarget = Contact.GetActor() == &Target && HasClearLine(*this, Target);
+            auto* PC = Opening();
+            const bool bDamaged = bReachedTarget && PC && PC->TakeRiversideHit(*this, 27);
+            if (bDamaged) Impact(Contact.ImpactPoint);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage pounce blocked target_contact=%d damaged=%d"),
+                bReachedTarget, bDamaged);
+            return false;
+        }
+        PounceDistance += Step;
+    }
+    return TravelNow < PounceTravel;
 }
 
 void AAelorRiversideRampage::ResolveRock(APawn& Target, float DeltaSeconds)
@@ -596,12 +674,14 @@ void AAelorRiversideRampage::Impact(const FVector& At)
 
 void AAelorRiversideRampage::CancelAttack()
 {
-    const bool bWasAttacking = Attack != EAttack::None;
+    const EAttack PreviousAttack = Attack;
     Attack = EAttack::None;
     AttackTarget.Reset();
     if (Warning) { Warning->DestroyComponent(); Warning = nullptr; }
     if (RockVisual) { RockVisual->DestroyComponent(); RockVisual = nullptr; }
-    if (bWasAttacking) RecoverUntil = GetWorld()->GetTimeSeconds() + (bEnraged ? .72 : 1.10);
+    if (PreviousAttack != EAttack::None)
+        RecoverUntil = GetWorld()->GetTimeSeconds() + (PreviousAttack == EAttack::Pounce ? 1.28
+            : bEnraged ? .72 : 1.10);
 }
 
 #undef LOCTEXT_NAMESPACE

@@ -186,6 +186,7 @@ private:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Sword;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> CinematicLamp;
+    UPROPERTY() TObjectPtr<USceneComponent> CinematicLampGrip;
     float LampLiftDuration = 0.f;
     UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
     UPROPERTY() TObjectPtr<UInputAction> MoveAction;
@@ -365,6 +366,9 @@ private:
     bool CommitVillageReturn(const FOpeningState& Progress);
     void PresentVillageEpilogue();
     void TickVillageReunion(float PreviousElapsed);
+    void TickVillageWelcome();
+    void StageVillageWelcome(AAelorOpeningLandmark& Host, const APawn& Hero, AActor* Oren);
+    void GreetVillageResident(int32 Index, const AActor& Visitor);
     void RestoreVillageReunionPoses();
     void FinishVillageEpilogue();
     void PresentVillageCredits();
@@ -376,6 +380,8 @@ private:
     bool bVillageCreditsShown = false;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideReturn;
     TWeakObjectPtr<AAelorOpeningLandmark> VillageOren;
+    TArray<TWeakObjectPtr<AAelorOpeningLandmark>> VillageResidents;
+    TSet<int32> VillageGreetingsHeard;
     static bool HasRiversideBeaconHistory(const TSet<FName>& Lit);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit = [] { return true; });
@@ -391,6 +397,8 @@ private:
     void TickMeadow();
     bool StartMeadowBossReveal(AAelorStoneBridgeCaptain& Boss);
     bool StartFinalRekindle();
+    bool FrameRekindle(AAelorMeadowBeacon& Beacon);
+    TOptional<FTransform> FinalLampGripView;
     void StartPillarCrossing(AAelorOpeningLandmark& Target);
     void ShowFinalLightStage(int32 Stage);
     void TickRuinsApproach();

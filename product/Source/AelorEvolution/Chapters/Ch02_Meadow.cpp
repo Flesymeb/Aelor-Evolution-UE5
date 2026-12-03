@@ -67,7 +67,6 @@ const FName PillarId(TEXT("Meadow_RiversidePillar"));
 const FName WyvernId(TEXT("Meadow_StoneBridgeWyvern"));
 const FName WindGapTag(TEXT("Meadow_StoneBridgeWindGap"));
 constexpr TCHAR GuardianDebrisPath[] = TEXT("/Game/Effects/FallingPebbles/Niagara/NS_Pebbles.NS_Pebbles");
-constexpr TCHAR LampLiftSource[] = TEXT("/Game/Evolution/Animation/A_AelorDrinkDraught.A_AelorDrinkDraught");
 
 FOpeningState MeadowSeed()
 {
@@ -1005,91 +1004,6 @@ void AAelorOpeningController::ResetBridgeEncounter(bool bResetSeen)
     if (bResetSeen) bBridgeRevealSeen = false;
 }
 
-bool AAelorOpeningPawn::BeginLampLift()
-{
-    const FName Hand(TEXT("hand_l"));
-    auto* HeroMesh = GetMesh();
-    const auto* Rig = HeroMesh->GetSkeletalMeshAsset();
-    auto* Lantern = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::BeaconLantern);
-    auto* Lift = LoadObject<UAnimSequence>(nullptr, LampLiftSource);
-    if (!Lantern || !Lift || !Rig || Lift->GetSkeleton() != Rig->GetSkeleton() || !HeroMesh->DoesSocketExist(Hand))
-        return false;
-
-    CinematicLamp = NewObject<UStaticMeshComponent>(this);
-    CinematicLamp->SetStaticMesh(Lantern);
-    CinematicLamp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    CinematicLamp->SetCanEverAffectNavigation(false);
-    CinematicLamp->SetupAttachment(HeroMesh, Hand);
-    CinematicLamp->RegisterComponent();
-    // Reuse the off-hand raise from the Greystone draught clip and omit the drinking beat.
-    LampLiftDuration = Lift->GetPlayLength() * .40f;
-    HeroMesh->PlayAnimation(Lift, false);
-    HeroMesh->SetPlayRate(0.f);
-    if (bBowActive) Bow->SetVisibility(false);
-    TickLampLift(0.f);
-    return true;
-}
-
-void AAelorOpeningPawn::TickLampLift(float Elapsed)
-{
-    if (!CinematicLamp) return;
-    const float Lift = FMath::SmoothStep(.28f, 1.55f, Elapsed);
-    const float Lower = FMath::SmoothStep(2.45f, 3.80f, Elapsed);
-    GetMesh()->SetPosition((Lift - Lower) * LampLiftDuration, false);
-    const FTransform Palm = GetMesh()->GetSocketTransform(TEXT("hand_l"), RTS_World);
-    const FBox Bounds = CinematicLamp->GetStaticMesh()->GetBoundingBox();
-    const double Scale = 36. / FMath::Max(1., Bounds.GetSize().Z);
-    const FVector Handle(Bounds.GetCenter().X, Bounds.GetCenter().Y, Bounds.Max.Z);
-    const FQuat Upright = FRotationMatrix::MakeFromXZ(GetActorForwardVector(), FVector::UpVector).ToQuat();
-    const FVector Grip = Palm.TransformPosition(FVector(5, 0, 0));
-    CinematicLamp->SetWorldTransform(FTransform(Upright, Grip - Upright.RotateVector(Handle * Scale), FVector(Scale)));
-}
-
-void AAelorOpeningPawn::EndLampLift()
-{
-    if (!CinematicLamp) return;
-    CinematicLamp->DestroyComponent();
-    CinematicLamp = nullptr;
-    if (bBowActive) SetBowActive(true);
-    if (auto* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim))
-        GetMesh()->SetAnimInstanceClass(Anim);
-}
-
-bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
-{
-    auto* Hero = GetPawn<AAelorOpeningPawn>();
-    if (!Hero || bMeadowCinematic) return false;
-    const FVector Flame = Beacon.GetActorLocation() + FVector(0, 0, 65);
-    const FVector HeroUpper = Hero->GetActorLocation() + FVector(0, 0, 45);
-    const FVector Axis = (Flame - HeroUpper).GetSafeNormal2D();
-    const FVector Side = FVector::CrossProduct(FVector::UpVector, Axis);
-    MeadowCameraAim = FMath::Lerp(HeroUpper, Flame, .54);
-    MeadowCameraEndAim = FMath::Lerp(HeroUpper, Flame, .74);
-    FCollisionQueryParams Params(SCENE_QUERY_STAT(SlopeRekindleCamera), false, Hero);
-    Params.AddIgnoredActor(&Beacon);
-    const auto CameraBlocked = [&](const FVector& Start, const FVector& End)
-    {
-        return GetWorld()->SweepTestByChannel(Start, End, FQuat::Identity,
-            ECC_Camera, FCollisionShape::MakeSphere(14.f), Params);
-    };
-    bool bFrameClear = false;
-    for (const double Direction : {1., -1.})
-    {
-        MeadowCameraStart = MeadowCameraAim + Side * (Direction * 310.) - Axis * 65. + FVector(0, 0, 52);
-        MeadowCameraEnd = MeadowCameraEndAim + Side * (Direction * 225.) - Axis * 28. + FVector(0, 0, 35);
-        bFrameClear = !CameraBlocked(MeadowCameraAim, MeadowCameraStart) &&
-            !CameraBlocked(MeadowCameraEndAim, MeadowCameraEnd) && !CameraBlocked(MeadowCameraStart, MeadowCameraEnd);
-        if (bFrameClear) break;
-    }
-    if (!bFrameClear) return false;
-
-    bSlopeLampShot = BeginMeadowCinematic(*Beacon.GetLevel(), 49.f);
-    if (!bSlopeLampShot) return false;
-    if (!Hero->BeginLampLift()) UE_LOG(LogTemp, Warning, TEXT("Aelor: CG05 lamp lift assets or socket unavailable"));
-    UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle started"));
-    return true;
-}
-
 bool AAelorOpeningController::StartMeadowBossReveal(AAelorStoneBridgeCaptain& Boss)
 {
     const APawn* Hero = GetPawn();
@@ -1122,9 +1036,12 @@ bool AAelorOpeningController::StartFinalRekindle()
 {
     auto* Pillar = MeadowPillar.Get();
     if (!Pillar || !GetPawn()) return false;
-    FRotator CurrentView;
-    GetPlayerViewPoint(MeadowCameraStart, CurrentView);
-    const FVector RuinsLight = MeadowEncounters.Last().Lamp->GetActorLocation();
+    auto* LastLamp = MeadowEncounters.Last().Lamp.Get();
+    if (!LastLamp) return false;
+    FinalLampGripView.Reset();
+    if (FrameRekindle(*LastLamp))
+        FinalLampGripView.Emplace((MeadowCameraAim - MeadowCameraStart).Rotation(), MeadowCameraStart);
+    const FVector RuinsLight = LastLamp->GetActorLocation();
     const FVector Toward = (Pillar->GetActorLocation() - RuinsLight).GetSafeNormal2D();
     const FVector Cross = FVector::CrossProduct(FVector::UpVector, Toward);
     CascadeViews.Reset();
@@ -1155,6 +1072,13 @@ bool AAelorOpeningController::StartFinalRekindle()
     bFinalLampShot = BeginMeadowCinematic(*Pillar->GetLevel(), 61.f);
     if (bFinalLampShot)
     {
+        if (FinalLampGripView.IsSet())
+        {
+            if (auto* Hero = GetPawn<AAelorOpeningPawn>(); Hero && Hero->BeginLampLift())
+                MeadowCamera->SetActorTransform(FinalLampGripView.GetValue());
+            else
+                FinalLampGripView.Reset();
+        }
         FinalLightStage = 0;
         ShowFinalLightStage(1);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 final light network started"));
@@ -1173,7 +1097,9 @@ void AAelorOpeningController::ShowFinalLightStage(int32 Stage)
 
 void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
-    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f : MeadowBossRevealSubject.IsValid() ? 5.f
+    constexpr float FinalGripDuration = 2.8f;
+    const float GripTime = FinalLampGripView.IsSet() ? FinalGripDuration : 0.f;
+    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f + GripTime : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : 3.6f;
     auto* Camera = MeadowCamera.Get();
     const float PreviousElapsed = MeadowShotElapsed;
@@ -1203,7 +1129,11 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
     FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, T);
     FVector Aim = FMath::Lerp(MeadowCameraAim, MeadowCameraEndAim, T);
     if (bVillageReunionShot && !bVillageCreditsShown)
+    {
         TickVillageReunion(PreviousElapsed);
+        Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, T);
+        Aim = FMath::Lerp(MeadowCameraAim, MeadowCameraEndAim, T);
+    }
     if (bRiversideRescueScene)
     {
         if (bRiversideRescueLamp)
@@ -1232,7 +1162,19 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
     }
     else if (bFinalLampShot)
     {
-        const int32 Stage = FMath::Min(1 + FMath::FloorToInt(MeadowShotElapsed / 1.5f), BeaconTotal + 1);
+        if (MeadowShotElapsed < GripTime)
+        {
+            if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->TickLampLift(MeadowShotElapsed);
+            Camera->SetActorTransform(FinalLampGripView.GetValue());
+            return;
+        }
+        if (GripTime > 0.f && PreviousElapsed < GripTime)
+        {
+            if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->EndLampLift();
+            if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+        }
+        const float CascadeTime = MeadowShotElapsed - GripTime;
+        const int32 Stage = FMath::Min(1 + FMath::FloorToInt(CascadeTime / 1.5f), BeaconTotal + 1);
         for (int32 Next = FinalLightStage + 1; Next <= Stage; ++Next) ShowFinalLightStage(Next);
         if (CascadeViews.IsValidIndex(Stage - 1))
         {
@@ -1240,7 +1182,7 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
             Camera->SetActorLocationAndRotation(View.GetLocation(), View.GetRotation());
             return;
         }
-        Position = MeadowCameraEnd + FVector(0, 0, 90.f * FMath::SmoothStep(4.5f, ShotDuration, MeadowShotElapsed));
+        Position = MeadowCameraEnd + FVector(0, 0, 90.f * FMath::SmoothStep(4.5f, 8.f, CascadeTime));
         Aim = MeadowCameraEndAim;
     }
     else if (const auto* Wyvern = MeadowRevealSubject.Get())
@@ -1291,10 +1233,11 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     if (bFinal)
     {
         CascadeViews.Reset();
+        FinalLampGripView.Reset();
         UpdateMeadowPillar();
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 final light handback elapsed=%.2f"), MeadowShotElapsed);
     }
-    if (bSlope)
+    if (bSlope || bFinal)
         if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->EndLampLift();
     if (bRestoreControl)
         if (auto* Wyvern = MeadowRevealSubject.Get()) Wyvern->ArmAfterReveal();

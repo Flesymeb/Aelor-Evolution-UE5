@@ -318,7 +318,7 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     PendingId = ChapterId;
     PendingStream = Stream;
     Stream->SetPriority(20);
-    if (ChapterId == MeadowId || ChapterId == VillageId) RaiseLoadingPriority(*World);
+    RaiseLoadingPriority(*World);
     RequestTime = QueuedAt;
     RecordTravelStage(TEXT("player_trigger"), ChapterId, PendingTravelId, TravelStartedAt);
     Deadline = RequestTime + 300.;
@@ -406,8 +406,6 @@ void UChapterDirectorSubsystem::PollTransition()
         // presentation before starting registration, not merely before possession.
         if (bArrivalAssetsChecked && Stream->GetLoadedLevel() && !Stream->ShouldBeVisible())
         {
-            // Prioritize Riverside registration after its package and arrival assets are resident.
-            if (PendingId == RiversideId) RaiseLoadingPriority(*World);
             Stream->SetShouldBeVisible(true);
             RecordTravelStage(TEXT("registration_requested"), PendingId, PendingTravelId, TravelStartedAt);
             UE_LOG(LogTemp, Display, TEXT("Aelor: chapter registration requested id=%s ms=%.1f"),

@@ -9,6 +9,7 @@ inline constexpr TCHAR Greystone[] = TEXT("/Game/ParagonGreystone/Characters/Her
 inline constexpr TCHAR TravelAnim[] = TEXT("/Game/Aelor/Animation/Unarmed/ABP_AelorUnarmedTravel.ABP_AelorUnarmedTravel_C");
 inline constexpr TCHAR PatrolSword[] = TEXT("/Game/MS/3D/Sword_uitlbiaga/SM_Sword_uitlbiaga_00_N1.SM_Sword_uitlbiaga_00_N1");
 inline constexpr TCHAR BeaconLantern[] = TEXT("/Game/CustomAssets/Lantern_00/SM_Lantern_00_N1.SM_Lantern_00_N1");
+inline constexpr TCHAR LampRekindle[] = TEXT("/Game/Evolution/Animation/A_AelorLampRekindle.A_AelorLampRekindle");
 inline constexpr TCHAR BeaconCore[] = TEXT("/Engine/BasicShapes/Sphere.Sphere");
 inline constexpr TCHAR BeaconGlow[] = TEXT("/Game/Aelor/Chapters/CH02/Portal/M_LampNetwork46.M_LampNetwork46");
 inline constexpr TCHAR BeaconChime[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/handleCoins.handleCoins");
@@ -66,14 +67,20 @@ inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/CustomAssets/BrassPlate
 inline constexpr TCHAR RiversideReturn[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 
 inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, OrenIdle, OrenChains};
-inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn};
-inline constexpr const TCHAR* VillageReunion[] = {OrenMesh, OrenIdle, OrenReunion, IshaIdle, IshaReach, IshaLowerHand, BeaconLantern};
+inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn, BeaconLantern, LampRekindle};
+inline constexpr TCHAR QuartermasterMesh[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Meshes/Gideon.Gideon");
+inline constexpr TCHAR QuartermasterIdle[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Animations/Idle_Relaxed.Idle_Relaxed");
+inline constexpr TCHAR QuartermasterGreeting[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Animations/Emote_Bravo_Intro.Emote_Bravo_Intro");
+inline constexpr TCHAR ScoutGreeting[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/idle_relaxed.idle_relaxed");
+inline constexpr const TCHAR* VillageReunion[] = {OrenMesh, OrenIdle, OrenReunion, IshaIdle,
+    IshaReach, IshaLowerHand, BeaconLantern, QuartermasterMesh, QuartermasterIdle,
+    QuartermasterGreeting, SparrowMesh, SparrowIdle, ScoutGreeting};
 
 inline constexpr TCHAR HeroRoll[] = TEXT("/Game/Aelor/Animation/Unarmed/Clips/A_Als_Roll.A_Als_Roll");
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim, HeroRoll};
 
 inline constexpr const TCHAR* Meadow[] = {
-    Greystone, TravelAnim, HeroRoll, PatrolSword, BeaconLantern, BeaconCore, BeaconGlow, BeaconChime,
+    Greystone, TravelAnim, HeroRoll, PatrolSword, BeaconLantern, LampRekindle, BeaconCore, BeaconGlow, BeaconChime,
     GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardDeath, GuardTell,
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,

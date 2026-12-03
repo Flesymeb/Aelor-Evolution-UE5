@@ -1,6 +1,8 @@
 #include "Chapters/Ch01_Village.h"
 
 #include "Animation/AnimSequence.h"
+#include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -14,6 +16,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
 
 #define LOCTEXT_NAMESPACE "AelorHomecoming"
@@ -21,6 +24,24 @@
 namespace
 {
 const FName HomecomingCheckpoint(TEXT("Ch01_Homecoming"));
+
+struct FWelcomeRole
+{
+    const TCHAR* Tag;
+    const TCHAR* Mesh;
+    const TCHAR* Idle;
+    const TCHAR* Greeting;
+    FText Line;
+};
+
+const FWelcomeRole WelcomeRoles[] = {
+    {TEXT("Village_Homecoming_Quartermaster"), AelorArrivalAssets::QuartermasterMesh,
+        AelorArrivalAssets::QuartermasterIdle, AelorArrivalAssets::QuartermasterGreeting,
+        LOCTEXT("QuartermasterWelcome", "Quartermaster: Welcome home, Oren. I'll keep the forge lit tonight.")},
+    {TEXT("Village_Homecoming_Scout"), AelorArrivalAssets::SparrowMesh,
+        AelorArrivalAssets::SparrowIdle, AelorArrivalAssets::ScoutGreeting,
+        LOCTEXT("ScoutWelcome", "Scout: The meadow road is clear. You brought the lights back, Aelor.")}
+};
 
 bool PlayReunionClip(AAelorOpeningLandmark* CastMember, const TCHAR* Path, bool bLoop)
 {
@@ -173,6 +194,7 @@ void AAelorOpeningController::PresentVillageEpilogue()
         }
     }
     VillageOren = Oren;
+    StageVillageWelcome(*Host, *Hero, Oren);
     if (auto* Lantern = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::BeaconLantern))
     {
         for (AAelorOpeningLandmark* Resident : {Host, Oren})
@@ -237,6 +259,95 @@ void AAelorOpeningController::PresentVillageEpilogue()
     }
 }
 
+void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, const APawn& Hero, AActor* Oren)
+{
+    VillageResidents.SetNum(UE_ARRAY_COUNT(WelcomeRoles));
+    VillageGreetingsHeard.Reset();
+    const FVector Anchor = Host.GetActorLocation();
+    const FVector Forward = (Hero.GetActorLocation() - Anchor).GetSafeNormal2D();
+    const FVector Side(-Forward.Y, Forward.X, 0);
+    for (int32 Index = 0; Index < VillageResidents.Num(); ++Index)
+    {
+        const FWelcomeRole& ResidentRole = WelcomeRoles[Index];
+        auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(ResidentRole.Mesh);
+        if (!Mesh) continue;
+        const double Sign = Index == 0 ? 1. : -1.;
+        for (const FVector& Offset : {Side * Sign * 280. - Forward * 225.,
+            Side * Sign * 290. + Forward * 120., Side * Sign * 360. - Forward * 55.,
+            Side * Sign * 230. + Forward * 255.})
+        {
+            const FVector Site = Anchor + Offset;
+            if (FVector::Dist2D(Site, Hero.GetActorLocation()) < 205. ||
+                (Oren && FVector::Dist2D(Site, Oren->GetActorLocation()) < 205.)) continue;
+            FVector Point;
+            if (!FindStandingPoint(Host, Site, &Hero, Oren, Point)) continue;
+
+            FActorSpawnParameters Spawn;
+            Spawn.OverrideLevel = Host.GetLevel();
+            Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
+            auto* Resident = GetWorld()->SpawnActor<AAelorOpeningLandmark>(Point,
+                (Anchor - Point).GetSafeNormal2D().Rotation(), Spawn);
+            if (!Resident) continue;
+            Resident->Tags.Add(ResidentRole.Tag);
+            Resident->Person->SetSkeletalMesh(Mesh);
+            if (ResidentRole.Mesh == AelorArrivalAssets::QuartermasterMesh)
+            {
+                // The donor's combat portal is part of the mesh. Hide its two
+                // material slots on this civilian instance only.
+                for (FName SlotName : {FName(TEXT("M04_Rings_skin04")), FName(TEXT("M05_Portal_skin05"))})
+                {
+                    const int32 Material = Resident->Person->GetMaterialIndex(SlotName);
+                    for (int32 LOD = 0; Material != INDEX_NONE && LOD < Mesh->GetLODNum(); ++LOD)
+                        Resident->Person->ShowMaterialSection(Material, INDEX_NONE, false, LOD);
+                }
+            }
+            Resident->Person->SetRelativeLocation(FVector(0, 0, -90));
+            PlayReunionClip(Resident, ResidentRole.Idle, true);
+            VillageResidents[Index] = Resident;
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Village welcome role=%s at %s"), ResidentRole.Tag, *Point.ToCompactString());
+            break;
+        }
+    }
+}
+
+void AAelorOpeningController::GreetVillageResident(int32 Index, const AActor& Visitor)
+{
+    if (!VillageResidents.IsValidIndex(Index)) return;
+    auto* Resident = VillageResidents[Index].Get();
+    if (!Resident) return;
+    const FVector Site = Resident->GetActorLocation();
+    FVector Facing = (Visitor.GetActorLocation() - Site).GetSafeNormal2D();
+    if (bVillageReunionShot && MeadowCamera.IsValid())
+        Facing += (MeadowCamera->GetActorLocation() - Site).GetSafeNormal2D() * .8;
+    Resident->SetActorRotation(Facing.GetSafeNormal2D().Rotation());
+    const FWelcomeRole& ResidentRole = WelcomeRoles[Index];
+    if (!PlayReunionClip(Resident, ResidentRole.Greeting, false)) return;
+    const auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(ResidentRole.Greeting);
+    const TWeakObjectPtr<AAelorOpeningLandmark> Actor = Resident;
+    FTimerHandle Timer;
+    GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(Resident, [Actor, Index]
+    {
+        PlayReunionClip(Actor.Get(), WelcomeRoles[Index].Idle, true);
+    }), Clip->GetPlayLength(), false);
+}
+
+void AAelorOpeningController::TickVillageWelcome()
+{
+    const APawn* Hero = GetPawn();
+    if (!Hero || !Feedback.IsEmpty()) return;
+    for (int32 Index = 0; Index < VillageResidents.Num(); ++Index)
+    {
+        const auto* Resident = VillageResidents[Index].Get();
+        if (!Resident || VillageGreetingsHeard.Contains(Index) ||
+            FVector::DistSquared(Hero->GetActorLocation(), Resident->GetActorLocation()) > FMath::Square(360.))
+            continue;
+        VillageGreetingsHeard.Add(Index);
+        GreetVillageResident(Index, *Hero);
+        SetFeedback(WelcomeRoles[Index].Line, 4.f);
+        return;
+    }
+}
+
 void AAelorOpeningController::PresentVillageCredits()
 {
     RestoreVillageReunionPoses();
@@ -266,6 +377,44 @@ void AAelorOpeningController::TickVillageReunion(float PreviousElapsed)
         if (MeadowCinematicOverlay)
             MeadowCinematicOverlay->SetCaption(LOCTEXT("OrenReunion", "Oren: I saw it, Isha. It brought me home."));
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG10 Oren responds played=%d"), bPlayed);
+    }
+    if (PreviousElapsed < 4.8f && MeadowShotElapsed >= 4.8f)
+    {
+        const auto* Host = Isha.Get();
+        const auto* Quartermaster = VillageResidents.IsValidIndex(0) ? VillageResidents[0].Get() : nullptr;
+        const auto* Scout = VillageResidents.IsValidIndex(1) ? VillageResidents[1].Get() : nullptr;
+        if (Host && Quartermaster && Scout)
+        {
+            const FVector Lift(0, 0, 45);
+            TArray<FVector> Group = {Host->GetActorLocation() + Lift, Quartermaster->GetActorLocation() + Lift,
+                Scout->GetActorLocation() + Lift};
+            FVector Aim = Group[0] + Group[1] + Group[2];
+            FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageWelcomeCamera), false, GetPawn());
+            Query.AddIgnoredActor(Host);
+            Query.AddIgnoredActor(Quartermaster);
+            Query.AddIgnoredActor(Scout);
+            if (const auto* Oren = VillageOren.Get())
+            {
+                Query.AddIgnoredActor(Oren);
+                Group.Add(Oren->GetActorLocation() + Lift);
+                Aim += Group.Last();
+            }
+            Aim /= Group.Num();
+            if (FrameChapterSubject(Aim, MeadowCameraStart - Aim, 650., 100., Query, Group))
+            {
+                if (auto* Camera = MeadowCamera.Get())
+                    Camera->SetActorLocationAndRotation(MeadowCameraStart, (Aim - MeadowCameraStart).Rotation());
+                if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+            }
+            GreetVillageResident(0, *Host);
+            if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(WelcomeRoles[0].Line);
+        }
+    }
+    if (PreviousElapsed < 6.25f && MeadowShotElapsed >= 6.25f && MeadowCinematicOverlay &&
+        VillageResidents.IsValidIndex(1) && VillageResidents[1].IsValid())
+    {
+        if (const auto* Host = Isha.Get()) GreetVillageResident(1, *Host);
+        MeadowCinematicOverlay->SetCaption(WelcomeRoles[1].Line);
     }
     if (MeadowShotElapsed >= 8.f) PresentVillageCredits();
 }

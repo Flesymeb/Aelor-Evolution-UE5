@@ -810,7 +810,11 @@ bool AAelorOpeningController::StartRiversideRescue()
     if (!Core || !Hero || !Oren) return false;
 
     const FVector CoreFocus = Core->GetActorLocation();
-    const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 20);
+    const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 46);
+    const FVector OrenCoverage[] = {
+        Oren->GetActorLocation() + FVector(0, 0, 135),
+        Oren->GetActorLocation() - FVector(0, 0, 72)
+    };
     const auto* Lookout = RiversideLookout.Get();
     const FVector Bank = Lookout ? Lookout->GetActorLocation() : Hero->GetActorLocation();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideRescueCamera), false, Hero);
@@ -818,8 +822,10 @@ bool AAelorOpeningController::StartRiversideRescue()
     Query.AddIgnoredActor(Core);
     if (auto* Bindings = RiversideBindings.Get()) Query.AddIgnoredActor(Bindings);
 
-    if (!FrameChapterSubject(OrenFocus, Bank - OrenFocus, 360., 55., Query) &&
-        !FrameChapterSubject(OrenFocus, CoreFocus - OrenFocus, 245., 80., Query))
+    // Frame the standing silhouette before playing the release from its crouched pose.
+    if (!FrameChapterSubject(OrenFocus, Bank - OrenFocus, 470., 38., Query, OrenCoverage) &&
+        !FrameChapterSubject(OrenFocus, CoreFocus - OrenFocus, 445., 55., Query, OrenCoverage) &&
+        !FrameChapterSubject(OrenFocus, Bank - OrenFocus, 375., 55., Query, OrenCoverage))
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: CG09 no clear release angle, using the gameplay viewpoint"));
         FRotator UnusedRotation;
