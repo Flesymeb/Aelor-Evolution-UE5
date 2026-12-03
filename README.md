@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 43 | 103 | 146 |
+| 44 | 104 | 148 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -35,7 +35,14 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 37 QA is partial. The compiled candidate crossed from an earned Meadow save, supported a natural Rampage retry and victory, and ran rescue, reunion and skippable credits. Completed Village movement worked in the ending PIE session. Fresh PIE Continue stayed on Title with the earned completed journals. Riverside lighting passed. Cold prefetch, the CG05 seam, navigation repair activation and the fence camera remain open.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `src/hoh/e2e/unreal_cli.py`, `src/hoh/e2e/unreal_editor_build.py`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tests/contracts/test_unreal_build_source.py`
+  - Cycle 36 refresh and loaded-build failures lost information already available inside their existing checks. Retain the refresh status phase and original transport uncertainty. Report bounded differences from the already-compared build manifests while keeping the result blocked.
 
 </details>
 
