@@ -44,7 +44,10 @@ Focused runs covered Rampage pounce and roll, CG05 grip and skip, CG09 rescue pa
 
 ### Tester
 
-No summary has been published.
+Cycle 25 QA is partial. Verified Rampage pounce and roll, the CG05 grip, CG09 release framing, and the CG10 welcome with completed Title Continue. Cold 1080p Riverside input returned in 15.11 seconds with a 2.11-second peak tick gap. The continuous rescue victory and live phase-two audio remain unverified. Filed one new Scout animation defect.
+
+
+[Full record](.hoh/receipts/loop-0025/tester-2905f072a78f.json)
 
 ### Meta
 
