@@ -3,6 +3,7 @@
 #define LOCTEXT_NAMESPACE "AelorInventory"
 const FName FAelorInventory::OldLamp(TEXT("OldLamp"));
 const FName FAelorInventory::PatrolSword(TEXT("PatrolSword"));
+const FName FAelorInventory::RidgeSword(TEXT("RidgeSword"));
 const FName FAelorInventory::PatrolBow(TEXT("PatrolBow"));
 const FName FAelorInventory::FieldArrow(TEXT("FieldArrow"));
 const FName FAelorInventory::HealingDraught(TEXT("HealingDraught"));
@@ -16,6 +17,9 @@ const FAelorItemDefinition* FAelorInventory::Find(FName Id)
         {PatrolSword, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Melee, 1, true,
             LOCTEXT("Sword", "Patrol Sword"), LOCTEXT("SwordDesc", "A village patrol blade. Equip it in the melee slot to use it in battle."),
             TEXT("/Game/Evolution/UI/T_SwordIcon.T_SwordIcon")},
+        {RidgeSword, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Melee, 1, false,
+            LOCTEXT("RidgeSword", "Ridgewarden Sword"), LOCTEXT("RidgeSwordDesc", "A heavier blade recovered from the Watch Ridge guard."),
+            TEXT("/Game/UI/Texture/T_UI_Weapon_Sword_0.T_UI_Weapon_Sword_0"), 10, .84f},
         {PatrolBow, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Ranged, 1, true,
             LOCTEXT("Bow", "Patrol Bow"), LOCTEXT("BowDesc", "A short bow recovered from the outpost. Hold aim, then draw and release."),
             TEXT("/Game/Aelor/UI/Icons65/T_Bow.T_Bow")},

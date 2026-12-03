@@ -25,6 +25,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshSocket.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -90,7 +91,7 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0, 640, 0);
     bUseControllerRotationYaw = false;
-    Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+    Boom = CreateDefaultSubobject<UAelorOpeningSpringArm>(TEXT("CameraBoom"));
     Boom->SetupAttachment(GetCapsuleComponent());
     Boom->TargetArmLength = 355.f;
     Boom->TargetOffset.Z = 45.f;
@@ -318,16 +319,17 @@ bool AAelorOpeningPawn::IsBusyForInventory() const
 
 void AAelorOpeningPawn::SetSwordVisible(bool bVisible) { Sword->SetVisibility(bVisible); }
 
-bool AAelorOpeningPawn::EquipSwordVisual()
+bool AAelorOpeningPawn::EquipSwordVisual(FName Id)
 {
     if (!GetMesh()->DoesSocketExist(SwordSocket)) return false;
-    if (!Sword->GetStaticMesh())
-    {
-        auto* SwordMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::PatrolSword);
-        if (!SwordMesh) SwordMesh = LoadObject<UStaticMesh>(nullptr, AelorArrivalAssets::PatrolSword);
-        Sword->SetStaticMesh(SwordMesh);
-    }
-    if (!Sword->GetStaticMesh()) return false;
+    const bool bRidgeSword = Id == FAelorInventory::RidgeSword;
+    const TCHAR* Path = bRidgeSword ? AelorArrivalAssets::RidgeSword : AelorArrivalAssets::PatrolSword;
+    auto* SwordMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(Path);
+    if (!SwordMesh) SwordMesh = LoadObject<UStaticMesh>(nullptr, Path);
+    if (!SwordMesh) return false;
+    const auto* GripSocket = SwordMesh->FindSocket(TEXT("BladeGrip"));
+    if (bRidgeSword && (!GripSocket || !SwordMesh->FindSocket(UAelorPatrolBladeComponent::BladeHeel) ||
+        !SwordMesh->FindSocket(UAelorPatrolBladeComponent::BladeTip))) return false;
     // Hidden built-in blade bones have zero scale in the evaluated pose.
     // Read the equipped rig's reference transforms to recover their grip geometry.
     const USkeletalMesh* Rig = GetMesh()->GetSkeletalMeshAsset();
@@ -342,14 +344,16 @@ bool AAelorOpeningPawn::EquipSwordVisual()
         FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, HeelIndex).GetLocation());
     const FVector RigTip = Hand.InverseTransformPosition(
         FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, TipIndex).GetLocation());
+    Sword->SetStaticMesh(SwordMesh);
     const FVector Heel = Sword->GetSocketTransform(UAelorPatrolBladeComponent::BladeHeel, RTS_Component).GetLocation();
     const FVector Tip = Sword->GetSocketTransform(UAelorPatrolBladeComponent::BladeTip, RTS_Component).GetLocation();
     const FQuat GripRotation = FQuat::FindBetweenNormals((Tip - Heel).GetSafeNormal(), (RigTip - RigHeel).GetSafeNormal());
-    Sword->SetRelativeLocationAndRotation(RigHeel - GripRotation.RotateVector(Heel), GripRotation);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: sword grip rig=%s hand_heel=%s hand_tip=%s mesh_heel=%s mesh_tip=%s"),
+    const FVector Grip = GripSocket ? GripSocket->RelativeLocation : Heel;
+    Sword->SetRelativeLocationAndRotation(RigHeel - GripRotation.RotateVector(Grip), GripRotation);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword grip rig=%s hand_heel=%s hand_tip=%s mesh_heel=%s mesh_tip=%s id=%s grip=%s"),
         *Rig->GetName(), *RigHeel.ToCompactString(), *RigTip.ToCompactString(),
-        *Heel.ToCompactString(), *Tip.ToCompactString());
-    Sword->SetVisibility(true);
+        *Heel.ToCompactString(), *Tip.ToCompactString(), *Id.ToString(), *Grip.ToCompactString());
+    Sword->SetVisibility(!bBowActive);
     PrimeSwordAssets();
     return true;
 }
@@ -441,7 +445,9 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
         (LegacyVersion == 1 && !AAelorOpeningController::ValidateOutpostProgress(Decoded))) return false;
     Decoded.Medicine = 0;
     Decoded.bOldLamp = Decoded.bPatrolSword = Decoded.bSwordEquipped = false;
-    if (!Decoded.Inventory.IsValid()) return false;
+    if (!Decoded.Inventory.IsValid() ||
+        (Decoded.bRidgeSwordClaimed && !Decoded.bRidgeGuardDefeated) ||
+        Decoded.Inventory.Count(FAelorInventory::RidgeSword) > static_cast<int32>(Decoded.bRidgeSwordClaimed)) return false;
     Out = MoveTemp(Decoded);
     return true;
 }
@@ -771,7 +777,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
         return false;
     }
     // The new pawn initializes presentation on BeginPlay. Restore before transferring focus.
-    if (Progress.Inventory.HasSwordEquipped() && !OpeningPawn->EquipSwordVisual())
+    if (Progress.Inventory.HasSwordEquipped() && !OpeningPawn->EquipSwordVisual(Progress.Inventory.InSlot(EAelorEquipmentSlot::Melee)))
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: saved sword could not attach at chapter arrival"));
         OpeningPawn->Destroy();
@@ -1280,7 +1286,8 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         (ActiveChapter != UChapterDirectorSubsystem::VillageId && !(IsRiverside() && Mode == EMode::Inventory)) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return false;
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
-    const bool bMelee = Slot == EAelorEquipmentSlot::Melee && Id == FAelorInventory::PatrolSword;
+    const auto* Definition = FAelorInventory::Find(Id);
+    const bool bMelee = Slot == EAelorEquipmentSlot::Melee && Definition && Definition->Slot == Slot;
     const bool bRanged = Slot == EAelorEquipmentSlot::Ranged && Id == FAelorInventory::PatrolBow;
     if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || (!bMelee && !bRanged)) return false;
     if (bRanged && bEquip && !Hero->IsBowReady())
@@ -1291,13 +1298,24 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
     }
     FAelorInventory Proposed = State.Inventory;
     if (!Proposed.TrySetEquipment(Id, Slot, bEquip)) return false;
-    if (bMelee && bEquip && !Hero->IsBowActive() && !Hero->EquipSwordVisual())
+    if (bMelee && bEquip && !Hero->EquipSwordVisual(Id))
     {
-        SetFeedback(LOCTEXT("EquipFailed", "The patrol sword could not be equipped. Try again."), 4.f);
+        SetFeedback(LOCTEXT("EquipFailed", "The sword could not be equipped. Try again."), 4.f);
+        return false;
+    }
+    const FName PreviousSword = State.Inventory.InSlot(EAelorEquipmentSlot::Melee);
+    const bool bCommitRidgeEquip = !IsRiverside() && bMelee &&
+        (Id == FAelorInventory::RidgeSword || PreviousSword == FAelorInventory::RidgeSword);
+    Swap(State.Inventory, Proposed);
+    if (bCommitRidgeEquip && !SaveVillageProgress())
+    {
+        Swap(State.Inventory, Proposed);
+        if (PreviousSword.IsNone()) Hero->HideSwordVisual();
+        else Hero->EquipSwordVisual(PreviousSword);
+        SetFeedback(LOCTEXT("RidgeEquipmentSaveFailed", "Checkpoint unavailable. Equipment was restored."), 4.f);
         return false;
     }
     if (bMelee && !bEquip) Hero->HideSwordVisual();
-    State.Inventory = MoveTemp(Proposed);
     if (bRanged || (State.Inventory.HasBowEquipped() && !State.Inventory.HasSwordEquipped()))
         Hero->SetBowActive(State.Inventory.HasBowEquipped() &&
             (Hero->IsBowActive() || !State.Inventory.HasSwordEquipped()));
@@ -1310,6 +1328,11 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         CSV_EVENT_GLOBAL(TEXT("AelorOutpostSwordEquipped"));
     }
     if (IsRiverside()) bRiversidePackChanged = true;
+    else if (bCommitRidgeEquip)
+    {
+        bCheckpointWritten = true;
+        SetFeedback(LOCTEXT("RidgeEquipmentSaved", "Equipment saved."), 4.f);
+    }
     else
     {
         bCheckpointWritten = false;

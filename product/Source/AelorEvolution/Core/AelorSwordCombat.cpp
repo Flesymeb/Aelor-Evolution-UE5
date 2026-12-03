@@ -43,9 +43,9 @@ struct FLightAttack
 };
 
 constexpr FLightAttack Attacks[] = {
-    {TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Animations/Attack_A_Fast.Attack_A_Fast"), .77f, .23f, .39f, .63f, 34},
-    {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_B_Fast.Attack_B_Fast"), .71f, .21f, .37f, .58f, 34},
-    {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_C_Fast.Attack_C_Fast"), .86f, .29f, .46f, .70f, 40},
+    {TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Animations/Attack_A_Fast.Attack_A_Fast"), .77f, .23f, .39f, .63f, FAelorItemDefinition::LightStrikeDamage},
+    {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_B_Fast.Attack_B_Fast"), .71f, .21f, .37f, .58f, FAelorItemDefinition::LightStrikeDamage},
+    {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_C_Fast.Attack_C_Fast"), .86f, .29f, .46f, .70f, FAelorItemDefinition::FinisherDamage},
 };
 
 UAnimMontage* MakeActionMontage(USkeletalMeshComponent& Mesh, const TCHAR* ClipPath, float Duration)
@@ -84,6 +84,7 @@ FTransform UAelorPatrolBladeComponent::GetSocketTransform(FName SocketName, ERel
     if (!Mesh || (SocketName != BladeHeel && SocketName != BladeTip))
         return Super::GetSocketTransform(SocketName, Space);
 
+    if (Mesh->FindSocket(SocketName)) return Super::GetSocketTransform(SocketName, Space);
     const FBox BladeBounds = Mesh->GetBoundingBox();
     const FTransform Local(FVector(0, 0, SocketName == BladeHeel ? -30. : BladeBounds.Max.Z));
     if (Space == RTS_Component || Space == RTS_ParentBoneSpace) return Local;
@@ -123,7 +124,7 @@ void AAelorOpeningPawn::StartSwordTrail()
     if (auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(AelorSwordAssets::TrailMaterial))
         Emitter->SetMaterial(0, Material);
     Emitter->BeginTrails(UAelorPatrolBladeComponent::BladeHeel, UAelorPatrolBladeComponent::BladeTip,
-        ETrailWidthMode_FromCentre, 1.f);
+        ETrailWidthMode_FromSecond, .78f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword trail started segment=%d"), SwordSegment + 1);
 }
 
@@ -205,7 +206,11 @@ void AAelorOpeningPawn::Strike()
 void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
 {
     const FLightAttack& Attack = Attacks[Segment];
-    auto* Montage = MakeActionMontage(*GetMesh(), Attack.Clip, Attack.Duration);
+    const auto* PC = CastChecked<AAelorOpeningController>(Controller);
+    const auto* Weapon = PC->GetOpeningState().Inventory.EquippedSword();
+    if (!Weapon) return;
+    const float Duration = Attack.Duration / Weapon->SwordSwingRate;
+    auto* Montage = MakeActionMontage(*GetMesh(), Attack.Clip, Duration);
     auto* Anim = GetMesh()->GetAnimInstance();
     if (!Montage || !Anim) return;
     AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("SwordContactOpen"), Attack.ContactStart / Attack.Duration);
@@ -232,8 +237,8 @@ void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
     ConsumeMovementInputVector();
     SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     UAISense_Hearing::ReportNoiseEvent(this, GetActorLocation(), .9f, this, 850.f);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword started segment=%d clip=%s anim=%s"), Segment + 1,
-        Attack.Clip, *GetNameSafe(Anim->GetClass()));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword=%s started segment=%d duration=%.3f clip=%s anim=%s"),
+        *Weapon->Id.ToString(), Segment + 1, Duration, Attack.Clip, *GetNameSafe(Anim->GetClass()));
 }
 
 void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCue Cue)
@@ -391,7 +396,9 @@ void AAelorOpeningPawn::ResolveStrike()
     GetWorld()->OverlapMultiByObjectType(Potential, Center + Forward * 84.f, FQuat::Identity,
         FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(110.f), Query);
 
-    const int32 Damage = Attacks[SwordSegment].Damage;
+    const auto* Weapon = PC->GetOpeningState().Inventory.EquippedSword();
+    if (!Weapon) return;
+    const int32 Damage = Attacks[SwordSegment].Damage + Weapon->SwordDamageBonus;
     for (const FOverlapResult& Overlap : Potential)
     {
         AActor* Target = Overlap.GetActor();

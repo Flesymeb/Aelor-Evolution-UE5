@@ -143,8 +143,8 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     ScalePlace->SetOffsets(FMargin(26));
 
     auto* Surface = Tree.ConstructWidget<UOverlay>();
-    Scale->AddChild(Fit(Tree, *Surface, 1120, 650));
-    Surface->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(1120, 650)));
+    Scale->AddChild(Fit(Tree, *Surface, 1120, 704));
+    Surface->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(1120, 704)));
     auto* Body = Tree.ConstructWidget<UVerticalBox>();
     Surface->AddChildToOverlay(Body)->SetPadding(FMargin(46, 35, 46, 32));
 
@@ -343,7 +343,13 @@ void UAelorInventoryPanel::Refresh()
     }
     CapacityText->SetText(FText::Format(LOCTEXT("Capacity", "Pack space    {0} / {1}"),
         FText::AsNumber(Record.Bag.Num()), FText::AsNumber(FAelorInventory::Capacity)));
-    MeleeText->SetText(Record.HasSwordEquipped() ? LOCTEXT("MeleeWithSword", "Melee   Patrol Sword") : LOCTEXT("MeleeEmpty", "Melee   Empty"));
+    const auto* EquippedSword = Record.EquippedSword();
+    MeleeText->SetText(EquippedSword
+        ? (EquippedSword->Id == FAelorInventory::RidgeSword
+            ? LOCTEXT("MeleeRidgewarden", "Melee   Ridgewarden")
+            : FText::Format(LOCTEXT("MeleeWithSword", "Melee   {0}"), EquippedSword->Name))
+        : LOCTEXT("MeleeEmpty", "Melee   Empty"));
+    MeleeButton->SetToolTipText(EquippedSword ? EquippedSword->Name : FText::GetEmpty());
     MeleeButton->SetIsEnabled(Record.HasSwordEquipped());
     RangedText->SetText(Record.HasBowEquipped() ? LOCTEXT("RangedWithBow", "Ranged   Patrol Bow") : LOCTEXT("RangedEmpty", "Ranged   Empty"));
     RangedButton->SetIsEnabled(Record.HasBowEquipped());
@@ -360,13 +366,23 @@ void UAelorInventoryPanel::Refresh()
         Cells[Selection]->SetNavigationRuleExplicit(EUINavigation::Right, QuickAction);
     NameText->SetText(Item ? Item->Name : LOCTEXT("NoSelection", "No item selected"));
     DetailText->SetText(Item ? Item->Description : LOCTEXT("SelectHelp", "Choose an item to see what you are carrying."));
-    const bool bSword = Selected == FAelorInventory::PatrolSword;
+    const bool bSword = Item && Item->Slot == EAelorEquipmentSlot::Melee;
     const bool bBow = Selected == FAelorInventory::PatrolBow;
     const bool bEquipped = Item && (bSword || bBow) && Record.InSlot(Item->Slot) == Selected;
     FText Info;
     if (Item && Item->bProtected)
         Info = bEquipped ? LOCTEXT("EquippedProtected", "Equipped · Cannot be discarded") : LOCTEXT("Protected", "Cannot be discarded");
     else if (Item) Info = FText::Format(LOCTEXT("Quantity", "Quantity   {0}"), FText::AsNumber(Count));
+    if (bSword)
+    {
+        const int32 Rate = FMath::RoundToInt(Item->SwordSwingRate * 100.f);
+        Info = FText::Format(LOCTEXT("SwordStats", "Light strikes   {0} / {0} / {1}\nSwing speed   {2}%"),
+            Item->SwordDamageBonus + FAelorItemDefinition::LightStrikeDamage, Item->SwordDamageBonus + FAelorItemDefinition::FinisherDamage, Rate);
+        if (EquippedSword && !bEquipped)
+            Info = FText::Format(LOCTEXT("SwordComparison", "{0}\nEquipped   {1} / {1} / {2}   ·   {3}%"),
+                Info, EquippedSword->SwordDamageBonus + FAelorItemDefinition::LightStrikeDamage, EquippedSword->SwordDamageBonus + FAelorItemDefinition::FinisherDamage,
+                FMath::RoundToInt(EquippedSword->SwordSwingRate * 100.f));
+    }
     StateText->SetText(Info);
     SwordAction->SetVisibility(bSword || bBow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     SwordActionText->SetText(bBow
@@ -433,8 +449,8 @@ void UAelorInventoryPanel::ChangeEquipment()
     const auto& Record = PC->GetOpeningState().Inventory;
     if (!Record.Bag.IsValidIndex(Selection)) return;
     const FName Id = Record.Bag[Selection].Id;
-    if (Id != FAelorInventory::PatrolSword && Id != FAelorInventory::PatrolBow) return;
     const auto* Item = FAelorInventory::Find(Id);
+    if (!Item || (Item->Slot != EAelorEquipmentSlot::Melee && Item->Slot != EAelorEquipmentSlot::Ranged)) return;
     if (PC->SetInventoryEquipment(Id, Item->Slot, Record.InSlot(Item->Slot) != Id))
     {
         Refresh();

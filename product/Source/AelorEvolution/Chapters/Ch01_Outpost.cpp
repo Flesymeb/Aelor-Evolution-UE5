@@ -9,6 +9,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshSocket.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
@@ -124,7 +125,19 @@ void AAelorOutpostLandmark::PresentDrop(FName Id, UStaticMesh* Mesh)
     LatchLight->SetVisibility(false);
     Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Prop->SetStaticMesh(Mesh);
-    Prop->SetRelativeScale3D(FVector(.30));
+    if (Id == RidgeId && Mesh)
+    {
+        const auto* Heel = Mesh->FindSocket(UAelorPatrolBladeComponent::BladeHeel);
+        const auto* Tip = Mesh->FindSocket(UAelorPatrolBladeComponent::BladeTip);
+        if (Heel && Tip)
+        {
+            const FQuat Rotation = FQuat::FindBetweenNormals(
+                (Tip->RelativeLocation - Heel->RelativeLocation).GetSafeNormal(), FVector::ForwardVector);
+            const FBox Bounds = Mesh->GetBoundingBox().TransformBy(FTransform(Rotation));
+            Prop->SetRelativeLocationAndRotation(FVector(0, 0, 5. - Bounds.Min.Z), Rotation);
+        }
+    }
+    else Prop->SetRelativeScale3D(FVector(.30));
 }
 
 bool AAelorOpeningController::BindOutpost(ULevel& Level)
@@ -547,7 +560,9 @@ bool AAelorOpeningController::HasOutpostFocus() const
 
 FText AAelorOpeningController::OutpostPrompt(const AAelorOpeningLandmark& Target) const
 {
-    if (Target.Kind == EOpeningLandmark::OutpostDrop) return LOCTEXT("PickUp", "E   Collect three field arrows");
+    if (const auto* Drop = Cast<AAelorOutpostLandmark>(&Target); Drop && Target.Kind == EOpeningLandmark::OutpostDrop)
+        return Drop->DropId == RidgeId ? LOCTEXT("CollectSword", "E   Collect Ridgewarden Sword") :
+            LOCTEXT("PickUp", "E   Collect three field arrows");
     const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
     if (Remaining > 0) return FText::Format(LOCTEXT("Locked", "Bow chest locked  ·  {0} remaining"), Remaining);
     return State.bBowChestOpened ? LOCTEXT("Claim", "E   Take bow and arrows") : LOCTEXT("Open", "E   Open bow chest");
@@ -558,7 +573,32 @@ void AAelorOpeningController::UseOutpostTarget(AAelorOpeningLandmark& Target)
     if (Target.Kind == EOpeningLandmark::OutpostDrop)
     {
         auto* Drop = Cast<AAelorOutpostLandmark>(&Target);
-        if (!Drop || OutpostDrops.FindRef(Drop->DropId).Get() != Drop || State.OutpostCollected.Contains(Drop->DropId)) return;
+        if (!Drop || OutpostDrops.FindRef(Drop->DropId).Get() != Drop) return;
+        if (Drop->DropId == RidgeId)
+        {
+            if (!State.bRidgeGuardDefeated || State.bRidgeSwordClaimed || VillageCombatUncommitted()) return;
+            FAelorInventory Previous = State.Inventory;
+            if (!State.Inventory.TryAdd(FAelorInventory::RidgeSword, 1))
+            {
+                SetFeedback(LOCTEXT("FullRidgeSword", "Pack full. The sword stays here."), 4.f);
+                return;
+            }
+            State.bRidgeSwordClaimed = true;
+            if (!SaveVillageProgress())
+            {
+                State.Inventory = MoveTemp(Previous);
+                State.bRidgeSwordClaimed = false;
+                SetFeedback(LOCTEXT("SaveRidgeSwordFailed", "Checkpoint unavailable. The sword stays here."), 4.f);
+                return;
+            }
+            bCheckpointWritten = true;
+            OutpostDrops.Remove(RidgeId);
+            Drop->Destroy();
+            SetFeedback(LOCTEXT("RidgeSwordTaken", "Ridgewarden Sword collected."), 4.f);
+            UpdateFocus();
+            return;
+        }
+        if (State.OutpostCollected.Contains(Drop->DropId)) return;
         if (!State.Inventory.TryAdd(FAelorInventory::FieldArrow, DropArrows))
         {
             SetFeedback(LOCTEXT("FullDrop", "Pack full. The arrows stay here."), 4.f);
@@ -669,6 +709,11 @@ void AAelorOpeningController::ClearRidge(bool bClearSites)
 void AAelorOpeningController::TickRidge()
 {
     using namespace AelorArrivalAssets;
+    if (State.bRidgeGuardDefeated)
+    {
+        RestoreRidgeSwordDrop();
+        return;
+    }
     auto* Site = RidgeSite.Get();
     auto* End = RidgePatrol.Get();
     auto* PlayerPawn = GetPawn().Get();
@@ -705,6 +750,32 @@ void AAelorOpeningController::TickRidge()
         *Center.Location.ToCompactString(), *PatrolEnd.Location.ToCompactString());
 }
 
+void AAelorOpeningController::RestoreRidgeSwordDrop()
+{
+    if (!IsPlaying() || ActiveChapter != UChapterDirectorSubsystem::VillageId || State.Ending != EAelorEnding::None ||
+        State.bRidgeSwordClaimed || OutpostDrops.FindRef(RidgeId).IsValid() ||
+        !RidgeSite.IsValid() || !RidgePatrol.IsValid() || !RidgeMarker.IsValid()) return;
+
+    // Use the farther authored patrol anchor to keep pickup and gate prompts apart.
+    const FVector Gate = RidgeMarker->GetActorLocation();
+    const FVector Site = RidgeSite->GetActorLocation();
+    const FVector PatrolEnd = RidgePatrol->GetActorLocation();
+    const FVector Anchor = FVector::DistSquared2D(Gate, PatrolEnd) > FVector::DistSquared2D(Gate, Site) ? PatrolEnd : Site;
+    auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    FNavLocation Ground;
+    if (!Nav || !Nav->ProjectPointToNavigation(Anchor, Ground, FVector(100, 100, 250))) return;
+    auto* Mesh = LoadObject<UStaticMesh>(nullptr, AelorArrivalAssets::RidgeSword);
+    if (!Mesh) return;
+    FActorSpawnParameters Params;
+    Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    if (auto* Drop = GetWorld()->SpawnActor<AAelorOutpostLandmark>(Ground.Location, FRotator::ZeroRotator, Params))
+    {
+        Drop->PresentDrop(RidgeId, Mesh);
+        Drop->Tags.Add(TEXT("Village_RidgewardenSword"));
+        OutpostDrops.Add(RidgeId, Drop);
+    }
+}
+
 void AAelorOpeningController::FinishRidge(AAelorMeadowGuard& Candidate)
 {
     if (!IsActiveRidgeGuard(Candidate) || !Candidate.IsDefeated()) return;
@@ -712,7 +783,7 @@ void AAelorOpeningController::FinishRidge(AAelorMeadowGuard& Candidate)
     AwardExperience(RidgeXP);
     bRidgeEngaged = false;
     bCheckpointWritten = SaveVillageProgress();
-    SetFeedback(bCheckpointWritten ? LOCTEXT("RidgeDefeat", "Watch Ridge is secure.") :
+    SetFeedback(bCheckpointWritten ? LOCTEXT("RidgeDefeat", "Watch Ridge is secure. Collect the guard’s sword before leaving.") :
         LOCTEXT("RidgeDefeatUnsaved", "Ridge secure. Checkpoint not saved."), 5.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Watch Ridge secured xp=%d arrows=%d saved=%d"),
         State.XP, State.Inventory.Count(FAelorInventory::FieldArrow), bCheckpointWritten);

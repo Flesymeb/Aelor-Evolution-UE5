@@ -7,6 +7,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SaveGame.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Core/AelorInventory.h"
 #include "Ch01_Village.generated.h"
 
@@ -19,7 +20,6 @@ class UCapsuleComponent;
 class UInputAction;
 struct FInputActionValue;
 class UInputMappingContext;
-class USpringArmComponent;
 class UAelorOpeningMenu;
 class UAelorOpeningHUD;
 class UAelorSlopeRekindleOverlay;
@@ -76,6 +76,7 @@ struct FOpeningState
     UPROPERTY() bool bBowChestClaimed = false;
     UPROPERTY() int32 FieldArrowsSpent = 0;
     UPROPERTY() bool bRidgeGuardDefeated = false;
+    UPROPERTY() bool bRidgeSwordClaimed = false;
 
     UPROPERTY() bool bVillagePortalRestored = false;
     UPROPERTY() EAelorEnding Ending = EAelorEnding::None;
@@ -148,6 +149,17 @@ public:
 };
 
 UCLASS()
+class UAelorOpeningSpringArm : public USpringArmComponent
+{
+    GENERATED_BODY()
+protected:
+    virtual FVector BlendLocations(const FVector& Desired, const FVector& Hit, bool bBlocked, float DeltaTime) override;
+private:
+    float ArmFraction = 1.f;
+    float CloseOffset = 0.f;
+};
+
+UCLASS()
 class AAelorOpeningPawn : public ACharacter
 {
     GENERATED_BODY()
@@ -157,7 +169,7 @@ public:
     virtual void SetupPlayerInputComponent(UInputComponent* Component) override;
     virtual void PawnClientRestart() override;
     virtual void UnPossessed() override;
-    bool EquipSwordVisual();
+    bool EquipSwordVisual(FName Id);
     void PrimeBowAssets();
     bool IsBowReady() const;
     bool IsBowActive() const { return bBowActive; }
@@ -561,6 +573,7 @@ private:
     void PresentVillageGate();
     void BindRidge(ULevel& Level);
     void TickRidge();
+    void RestoreRidgeSwordDrop();
     void ClearRidge(bool bClearSites);
     bool IsActiveRidgeGuard(const AAelorMeadowGuard& Candidate) const;
     void FinishRidge(AAelorMeadowGuard& Candidate);

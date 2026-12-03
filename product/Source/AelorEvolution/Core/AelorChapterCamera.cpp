@@ -9,6 +9,31 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UI/AelorOpeningUI.h"
 
+FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVector& Hit, bool bBlocked, float DeltaTime)
+{
+    const FVector Origin = GetComponentLocation() + TargetOffset;
+    const double FullDistance = FVector::Distance(Origin, Desired);
+    if (FullDistance < UE_SMALL_NUMBER) return Desired;
+
+    const float SafeFraction = bBlocked
+        ? FMath::Clamp(static_cast<float>(FVector::Distance(Origin, Hit) / FullDistance), 0.f, 1.f) : 1.f;
+    // Retract immediately on obstruction. Let the camera recover into the newly clear space gradually.
+    ArmFraction = FMath::Min(SafeFraction, FMath::FInterpTo(ArmFraction, SafeFraction, DeltaTime, 9.f));
+    const FVector Base = FMath::Lerp(Origin, Desired, ArmFraction);
+    const float Close = 1.f - FMath::SmoothStep(55.f, 155.f, static_cast<float>(FullDistance * ArmFraction));
+    CloseOffset = FMath::FInterpTo(CloseOffset, Close, DeltaTime, 16.f);
+    if (CloseOffset < .01f) return Base;
+
+    // Keep an elevated shoulder view when a stall or wall leaves very little boom travel.
+    const FVector Side = FRotationMatrix(FRotator(0.f, GetTargetRotation().Yaw, 0.f)).GetUnitAxis(EAxis::Y);
+    const FVector Shoulder = Base + (FVector(0, 0, 44) + Side * 58.) * CloseOffset;
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorCloseCamera), false, GetOwner());
+    FHitResult Clearance;
+    if (GetWorld()->SweepSingleByChannel(Clearance, Base, Shoulder, FQuat::Identity, ProbeChannel,
+        FCollisionShape::MakeSphere(ProbeSize), Query)) return Clearance.bStartPenetrating ? Base : FVector(Clearance.Location);
+    return Shoulder;
+}
+
 namespace
 {
 void ApplyMeadowCameraSettings(UCameraComponent& Camera)

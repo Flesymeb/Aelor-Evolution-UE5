@@ -112,6 +112,7 @@ private:
     UPROPERTY() TObjectPtr<UHorizontalBox> Weapon;
     UPROPERTY() TObjectPtr<UImage> WeaponIcon;
     UPROPERTY() TObjectPtr<UTexture2D> SwordIconArt;
+    UPROPERTY() TObjectPtr<UTexture2D> RidgeSwordIconArt;
     UPROPERTY() TObjectPtr<UTexture2D> BowIconArt;
     UPROPERTY() TObjectPtr<UTextBlock> WeaponKey;
     UPROPERTY() TObjectPtr<UHorizontalBox> Ammo;

@@ -19,6 +19,10 @@ struct FAelorItemDefinition
     FText Name;
     FText Description;
     const TCHAR* IconPath;
+    static constexpr int32 LightStrikeDamage = 34;
+    static constexpr int32 FinisherDamage = 40;
+    int32 SwordDamageBonus = 0;
+    float SwordSwingRate = 1.f;
 };
 
 USTRUCT()
@@ -36,6 +40,7 @@ struct FAelorInventory
     static constexpr int32 Capacity = 24;
     static const FName OldLamp;
     static const FName PatrolSword;
+    static const FName RidgeSword;
     static const FName PatrolBow;
     static const FName FieldArrow;
     static constexpr int32 BowChestArrows = 12;
@@ -49,7 +54,8 @@ struct FAelorInventory
     static const FAelorItemDefinition* Find(FName Id);
     int32 Count(FName Id) const;
     FName InSlot(EAelorEquipmentSlot Slot) const;
-    bool HasSwordEquipped() const { return InSlot(EAelorEquipmentSlot::Melee) == PatrolSword; }
+    const FAelorItemDefinition* EquippedSword() const { return Find(InSlot(EAelorEquipmentSlot::Melee)); }
+    bool HasSwordEquipped() const { return EquippedSword() != nullptr; }
     bool TryAdd(FName Id, int32 Quantity);
     bool TryClaimOpeningChest();
     bool TryClaimBowChest();

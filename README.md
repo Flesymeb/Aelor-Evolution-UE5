@@ -31,7 +31,9 @@ Cycle 35 follows up on the verified Village opening with clearer market shadows,
 
 ### Developer
 
-No summary has been published.
+Cycle 35 improved Village shadow detail and close-camera recovery, retuned sword trails and added the optional Ridgewarden Sword. The Win64 Editor build loaded on the bound NVMe workspace. PIE reached the first-draw handback, then verified Ridge pickup, equipment and Continue from isolated saves. The Ridge victory used assisted positioning with ordinary attacks. The shared campaign files were preserved.
+
+Recorded status: `partial`.
 
 ### Tester
 

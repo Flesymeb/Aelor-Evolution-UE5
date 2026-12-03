@@ -258,7 +258,8 @@ void AAelorOpeningPawn::SetBowActive(bool bActive)
             Bow->SetRelativeLocationAndRotation(FVector(-14.f, 0.f, 0.f), FRotator(15.f, 0.f, 120.f));
         }
         Bow->SetVisibility(bStow);
-        if (PC && PC->GetOpeningState().Inventory.HasSwordEquipped()) EquipSwordVisual();
+        if (PC && PC->GetOpeningState().Inventory.HasSwordEquipped())
+            EquipSwordVisual(PC->GetOpeningState().Inventory.InSlot(EAelorEquipmentSlot::Melee));
     }
 }
 

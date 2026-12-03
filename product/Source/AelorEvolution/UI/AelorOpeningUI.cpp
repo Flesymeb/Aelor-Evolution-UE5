@@ -846,7 +846,12 @@ void UAelorOpeningHUD::RefreshState()
     if (bBow && !BowIconArt)
         if (const auto* Item = FAelorInventory::Find(FAelorInventory::PatrolBow))
             BowIconArt = LoadObject<UTexture2D>(nullptr, Item->IconPath);
-    WeaponIcon->SetBrushFromTexture(bBow ? BowIconArt.Get() : SwordIconArt.Get());
+    const auto* EquippedSword = State.Inventory.EquippedSword();
+    const bool bRidgeSword = EquippedSword && EquippedSword->Id == FAelorInventory::RidgeSword;
+    if (bRidgeSword && !RidgeSwordIconArt)
+        RidgeSwordIconArt = LoadObject<UTexture2D>(nullptr, EquippedSword->IconPath);
+    UTexture2D* MeleeArt = bRidgeSword && RidgeSwordIconArt ? RidgeSwordIconArt.Get() : SwordIconArt.Get();
+    WeaponIcon->SetBrushFromTexture(bBow ? BowIconArt.Get() : MeleeArt);
     WeaponKey->SetText(Hero && State.Inventory.HasBowEquipped() ? Hero->WeaponSwapGlyph() : FText::GetEmpty());
     Ammo->SetVisibility(bBow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     AmmoCount->SetText(FText::AsNumber(State.Inventory.Count(FAelorInventory::FieldArrow)));
