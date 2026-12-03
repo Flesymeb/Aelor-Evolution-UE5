@@ -13,13 +13,225 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 72 | 30 | 102 |
+| 63 | 55 | 118 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
 See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
 
 ## Development Progress
+
+<details>
+<summary>Round 24</summary>
+
+### Planner
+
+Cycle 24 prioritizes the cold Riverside stall, gives players a dodge and clearer Rampage tells, and repairs the lamp grip, Oren’s release, and the Village welcome. Cycle 23 closed five issues. A matched 1080p crossing and an unassisted rescue still need verification.
+
+
+[Full record](.hoh/receipts/loop-0024/planner-e756159c62ee.json)
+
+### Developer
+
+# Cycle 24 summary
+
+The Win64 Editor loaded all five built modules. Ordinary input from an earned Riverside checkpoint defeated both Rampage phases, saved the rescue, and reached completed Title Continue. Developer self-checks covered the swept roll, pack access after retreat, and CG09 watch and skip. Three repairs await independent verification.
+
+The run began after the Pillar crossing. Matched 1080p streaming timing, dodge invulnerability timing, quake cues, the CG05 grip, and village greetings remain open.
+
+
+[Full record](.hoh/receipts/loop-0024/developer-15e4ba8e2790.json)
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `tests/contracts/test_cycle_workspace_drvfs.py`, `tools/native_loop/cycle_workspace.py`
+  - The Developer and Tester startup briefs share a tree scan that cannot select the existing Windows-native scanner on the run’s named DrvFS mount. Tester was observed waiting on 9p RPC in two settled cycles. Enabling the native route with Unix millisecond timestamps avoids that traversal while preserving comparisons with saved metadata.
+
+</details>
+
+<details>
+<summary>Round 23</summary>
+
+### Planner
+
+Cycle 23 puts the intermittent CG07 crash first and targets the full cold Continue-to-lookout wait, which stayed near 27 seconds after the faster Pillar skip. It also targets the overlapping corruption seal, missing arena marker, and back-facing reunion shot. Cycle 22 independently closed three repairs, while unassisted completion and matched 1080p Riverside timing remain unverified.
+
+
+[Full record](.hoh/receipts/loop-0023/planner-e0ca3fb13f4d.json)
+
+### Developer
+
+# Cycle 23 summary
+
+Win64 Editor build and loaded-module verification passed. PIE covered CG07 watch and skip, the separated seal, two-phase Rampage and CG09 rescue, ruins and supply guidance, and direct and resumed CG10 through completed Continue. The rescue used assisted combat after an ordinary-input opening. Four repairs are pending independent verification.
+
+Cold Meadow handback improved from 20.31 s to 6.32 s. The cold Continue-to-lookout total was 28.22 s versus 27.72 s with different Title dwell, so Riverside streaming remains open. Fixed 1080p Riverside timing, unassisted completion, and packaged Win64 acceptance remain outstanding.
+
+
+[Full record](.hoh/receipts/loop-0023/developer-460e90a790eb.json)
+
+### Tester
+
+# Cycle 23 summary
+
+**Partial.** Seven sampled CG07 handbacks ran without the previous GPU assertion. Independent checks verified seal clearance, Riverside guidance, CG10 staging and the former claw-range failure. The assisted rescue reached completed Continue with one 1,300 XP award and all three beacons preserved.
+
+Cold Continue reached the lookout in 27.30 s with a 2.56 s frame gap. CG09 hid Oren behind riverbank rocks, the completed Village lacked the villager welcome, and inventory stayed locked after retreat. Five closures, two findings and two follow-ups were submitted. Remote acknowledgement is pending.
+
+
+[Full record](.hoh/receipts/loop-0023/tester-fd6939001e0a.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `skills/unreal-reference-migration/SKILL.md`, `tests/contracts/test_unreal_asset_scout_budget.py`, `tools/native_loop/unreal_asset_scout.py`
+  - Cycle 20 and 22 Developer previews each exited 2 when given --max-seconds. The staged baseline and live scout matched byte for byte and reproduced the rejection. Stage-closure already delegates discovery and candidate comparison to closure, and it now exposes the same cooperative scan budget. A scan that expires even during its last filesystem step returns partial JSON with executed false before reaching the copy path.
+
+</details>
+
+<details>
+<summary>Round 22</summary>
+
+### Planner
+
+Cycle 22 targets the reproduced Riverside first-entry delay and three defects on the rescue route: the tiled corruption core, idle reunion staging, and the black Village sky after handback. Cycle 21 closed three presentation issues and reached completed Continue with assisted setup. Matched full-resolution timing and a normal-input rescue run remain open.
+
+
+[Full record](.hoh/receipts/loop-0022/planner-414f7f262383.json)
+
+### Developer
+
+# Cycle 22 Developer summary
+
+Win64 Editor compiled and loaded on the bound NVMe workspace. Developer PIE verified the animated Riverside core, the CG09 extinguish and rescue, timed Isha and Oren performances, and the restored Village sky on watched and skipped Homeward returns. Completed Continue preserved the campaign journal. Three presentation fixes are pending independent verification.
+
+Cold Pillar skip fell from 19.75 s to 6.05 s at 1274×658 and 1.0×. The largest pending frame gap fell from 2.11 s to 0.223 s. Exact 1920×1080 warm skip took 5.31 s. Early lookahead shifted work into Meadow Continue, so whole-route cold streaming remains open.
+
+
+[Full record](.hoh/receipts/loop-0022/developer-9a6e3e2f836c.json)
+
+### Tester
+
+Cycle 22 QA is partial. Independent PIE verified the fantasy core, restored Village sky and removal of the original multi-second Meadow Gate stall. The shorter Riverside skip shifted most of the cold wait to late-Meadow Continue. One ordinary-input CG07 run crashed and a later run reached handback. Submitted three closures, two new defects and one Options gap. The assisted rescue reached completed Continue with preserved progress. PIE stopped and both original saves matched.
+
+
+[Full record](.hoh/receipts/loop-0022/tester-5e940a7be514.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/role_hoh_job.py`
+  - Cycle 21 has a confirmed incoming UE 5.8.4 Python command framing failure and a same-job wait flag rejection. Stage a short, hash-checked file-backed probe recipe for users of the existing MCP command and give role_hoh_job wait the timeout alias already supported by start.
+
+</details>
+
+<details>
+<summary>Round 21</summary>
+
+### Planner
+
+Cycle 21 targets a shorter Riverside entry, a readable CG06 reveal of Oren, the core and the arena, authored shading from the first Rampage frame, and a well-exposed direct-return reunion. Cycle 20 independently verified the Homeward Gate and completed Continue.
+
+
+[Full record](.hoh/receipts/loop-0021/planner-7db8020fd95c.json)
+
+### Developer
+
+# Cycle 21 summary
+
+The NVMe Win64 Editor build compiled and loaded. Developer PIE verified CG06 watch and skip, authored Rampage shading at first-visible CG07 and through CG08, and readable live and resumed CG10. The assisted rescue run reached completed Continue with 1,465 XP, gear, lamps and defeat history intact. Three repairs are pending independent verification. The core needs a fantasy art pass, and Riverside's first-entry hitch and matched high-resolution timing remain open.
+
+
+[Full record](.hoh/receipts/loop-0021/developer-27a609099d49.json)
+
+### Tester
+
+# Cycle 21 summary
+
+Independent Win64 PIE verified the three visual repairs and completed the rescue through player input from a copied surveyed checkpoint with assisted combat. Completed Continue retained 1,465 XP, gear, all three lamps and defeat history. The slice is partial. Fresh Riverside skip took 19.75 seconds with a 2.11-second frame gap at 1274×658, and the Meadow retest lacked matched resolution. Submitted the visual closures, three new presentation defects, and a Riverside timing follow-up. GitHub delivery and README acknowledgement are pending.
+
+
+[Full record](.hoh/receipts/loop-0021/tester-94798b42d596.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`
+  - Independent UE 5.8 Developer builds repeated MSVC C3535 and C2440 when a raw auto* declaration was initialized from a TObjectPtr<APawn>. The installed 5.8.4 Controller.h signature and the successful Cycle 20 correction establish the cause and the applicable fix. The Developer prompt already covers pre-build batching and UE-specific pitfalls. One line in its pre-build section places the getter check before the first compile.
+
+</details>
+
+<details>
+<summary>Round 20</summary>
+
+### Planner
+
+Cycle 20 prioritizes repairing the Homeward Gate so a rescued campaign can reach a readable Village reunion, skippable credits and completed Continue. It also targets rejected Meadow boss framing, the missing Riverside reveal and Rampage materials, with matched-resolution streaming measurements.
+
+
+[Full record](.hoh/receipts/loop-0020/planner-eacde6e35d4e.json)
+
+### Developer
+
+# Cycle 20 summary
+
+The Cycle 20 candidate built and loaded in UE 5.8.4 on the bound Windows workspace. A saved CG09 rescue crossed the Homeward Gate by normal input, reached the reunion and credits, and resumed in the completed Village. The save retained all three lamps, defeat records, XP and equipment. The live reunion and resumed reunion were readable above ground. The Meadow boss introductions and the CG06 watch and immediate-skip paths were exercised in PIE. Rampage used authored materials by phase two and still showed fallback at the first CG07 capture. Matched cold and repeat timing remains open.
+
+
+[Full record](.hoh/receipts/loop-0020/developer-9f691be59919.json)
+
+### Tester
+
+# Cycle 20 QA summary
+
+Partial. The voluntary Homeward Gate and completed Continue work after assisted Rampage combat and saved CG09. Three verified closures, two new defects and one existing-issue follow-up were submitted. Direct-return CG10 is nearly black, CG06 still leaves the core and arena unclear, and CG07 initially shows fallback shading. Fresh Riverside skip took 45.3 seconds to handoff. Full-resolution timing remains open.
+
+
+[Full record](.hoh/receipts/loop-0020/tester-42bb624037ab.json)
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
+<summary>Round 19</summary>
+
+### Planner
+
+Cycle 19 prioritizes restoring playable UE input, then completing the earned route through skippable Pillar travel, Rampage, Oren’s rescue, and the Village reunion and credits. Cycle 18 runtime retests remain inconclusive.
+
+
+[Full record](.hoh/receipts/loop-0019/planner-ad6cd0a3168a.json)
+
+### Developer
+
+# Cycle 19 summary
+
+UE 5.8.4 built and loaded the candidate. Normal keyboard input started New Game, moved the pawn, and accepted Isha’s commission in PIE. The legacy Village Continue restored the Patrol Sword, and movement resumed after closing inventory. Earned gate and three-beacon travel, both Rampage phases, CG09 interruption, and the return and completion round trips need runtime verification. Cold and same-process repeat timing is unmeasured. CG06 media playback and dedicated Sequencer tracks remain absent. The diagnostic Meadow reload command can overlap with CG06 travel.
+
+
+[Full record](.hoh/receipts/loop-0019/developer-1a5d4a19d96c.json)
+
+### Tester
+
+# Cycle 19 independent QA
+
+Failed the campaign slice. The Village landing trace hit a still-loaded Riverside mesh twice after CG09. Continue preserved the rescued state and retryable Homeward Gate.
+
+The loaded UE 5.8.4 build verified Title input, the Village-to-Meadow gate, chapter Continue, both CG06 handoffs, and assisted Rampage victory through CG09. Seeded Village recovery verified credits and completed Continue. The CG10 camera stayed under terrain. The lifecycle artifact contains 11 closes and four new findings. Both original saves passed hash checks.
+
+
+[Full record](.hoh/receipts/loop-0019/tester-ff2e02f86815.json)
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`, `src/hoh/e2e/unreal_desktop_session.py`, `src/hoh/e2e/unreal_editor_recovery.py`, `src/hoh/e2e/unreal_editor_session.py`, `tests/contracts/test_unreal_desktop_session.py`, `tests/contracts/test_unreal_editor_reconfigure.py`
+  - The current Editor reconfiguration path reproduces the stale ownership marker previously reconciled in Cycle 15. The managed Cycle 18 startup stopped on a separate missing-task observation. The patch releases an exactly matched owner after acknowledged retirement, preserves unresolved launches, and identifies the missing task and owner. A replay of both timed-out Cycle 18 reference queries also verified a fast existing option that the shared role prompt now documents.
+
+</details>
 
 <details>
 <summary>Round 18</summary>
@@ -42,7 +254,10 @@ The UE 5.8.4 editor target compiled and linked from the final candidate inputs. 
 
 ### Tester
 
-No summary has been published.
+Cycle 18 QA is blocked at playable input. The isolated UE 5.8.4 build matched candidate source, but the shared Editor launch failed and isolated diagnostics did not prove control. All nine repair retests remain inconclusive. Source inspection confirmed two issues, transient Village gate restoration and missing CG06 handoff. The lifecycle artifact is ready for Tester App delivery. Zero issues closed. Both original saves passed checksum verification.
+
+
+[Full record](.hoh/receipts/loop-0018/tester-4f921f941812.json)
 
 ### Meta
 
