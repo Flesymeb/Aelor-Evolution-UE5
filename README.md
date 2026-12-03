@@ -33,7 +33,14 @@ Cycle 25 targets reachable Rampage counterplay and fixed-1080p Riverside timing,
 
 ### Developer
 
-No summary has been published.
+# Cycle 25 summary
+
+Win64 Editor build and focused PIE checks passed for the repaired slice. Cold Riverside request-to-input improved from 20.87 to 17.63 seconds at 1080p. Peak player-tick gap fell from 6.46 to 5.71 seconds.
+
+Focused runs covered Rampage pounce and roll, CG05 grip and skip, CG09 rescue parity, and CG10 greetings and completed Continue. Six repairs await independent verification. The continuous rescue route remains incomplete after the final fight attempts ended in death recovery.
+
+
+[Full record](.hoh/receipts/loop-0025/developer-45c2e4d076b8.json)
 
 ### Tester
 
