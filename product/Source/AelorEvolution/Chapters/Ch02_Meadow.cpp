@@ -534,8 +534,6 @@ void AAelorOpeningController::SpawnMeadowReward(int32 Index)
 void AAelorOpeningController::TickMeadow()
 {
     const int32 Index = MeadowRouteIndex();
-    // Give Continue a responsive movement frame before queuing the next map.
-    if (MeadowLit.Num() >= 2 && ArrivalRequestTime <= 0.) Director()->PrefetchRiverside();
     if (Index <= 0 || !GetPawn()) return;
     if (Index == 1 && NeedsBridgeWyvern())
     {
@@ -843,6 +841,7 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
                 *Site.Beacon.ToString(), MeadowLit.Num(), State.XP);
         }
         bMeadowCheckpointWritten = WriteMeadowCheckpoint();
+        if (bMeadowCheckpointWritten && MeadowLit.Num() >= 2) Director()->PrefetchRiverside();
         if (Index == 2 && bMeadowCheckpointWritten && bFinalRekindlePending)
         {
             bFinalRekindlePending = false;

@@ -72,10 +72,9 @@ inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, Riv
 inline constexpr TCHAR QuartermasterMesh[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Meshes/Gideon.Gideon");
 inline constexpr TCHAR QuartermasterIdle[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Animations/Idle_Relaxed.Idle_Relaxed");
 inline constexpr TCHAR QuartermasterGreeting[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Animations/Emote_Bravo_Intro.Emote_Bravo_Intro");
-inline constexpr TCHAR ScoutGreeting[] = TEXT("/Game/ParagonSparrow/Characters/Heroes/Sparrow/Animations/idle_relaxed.idle_relaxed");
 inline constexpr const TCHAR* VillageReunion[] = {OrenMesh, OrenIdle, OrenReunion, IshaIdle,
     IshaReach, IshaLowerHand, BeaconLantern, QuartermasterMesh, QuartermasterIdle,
-    QuartermasterGreeting, SparrowMesh, SparrowIdle, ScoutGreeting};
+    QuartermasterGreeting, SparrowMesh, SparrowIdle};
 
 inline constexpr TCHAR HeroRoll[] = TEXT("/Game/Aelor/Animation/Unarmed/Clips/A_Als_Roll.A_Als_Roll");
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim, HeroRoll};

@@ -187,9 +187,30 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
         Diagnostic.bBowChestOpened = Diagnostic.bBowChestClaimed = Diagnostic.Inventory.TryClaimBowChest();
         Diagnostic.Inventory.TrySetEquipment(FAelorInventory::PatrolBow, EAelorEquipmentSlot::Ranged, true);
     }
+    FVector ArenaCenter = FVector::ZeroVector;
+    const bool bArenaSupported = FindArenaFloor(*Level, Start, *Destination, ArenaCenter);
+    if (!bArenaSupported && !bDefeatedRampage)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: Riverside arena has no supported Rampage home"));
+        return EArrivalResult::Rejected;
+    }
+
     auto CommitEntry = [&]
     {
         if (!bEligiblePillar) return true;
+
+        // Campaign promotion requires the committed source checkpoint as well as
+        // the live crossing. A failed landing leaves that checkpoint available.
+        int32 SourceSlot;
+        FOpeningState SourceProgress;
+        const auto* Source = ReadCampaignJournal(SourceSlot, SourceProgress);
+        if (!Source || Source->ChapterId != UChapterDirectorSubsystem::MeadowId ||
+            !Source->bMeadowCampaignEligible || !HasRiversideBeaconHistory(Source->LitBeaconIds))
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Aelor: campaign crossing requires a saved three-lamp Meadow checkpoint"));
+            return false;
+        }
+
         auto* Save = NewObject<UAelorOpeningSave>();
         Save->Version = UAelorOpeningSave::CurrentVersion;
         Save->ChapterId = Save->CheckpointId = UChapterDirectorSubsystem::RiversideId;
@@ -210,7 +231,8 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     RiversideArrival = const_cast<APlayerStart*>(&Start);
     RiversideRecoveryState = Diagnostic;
     bRiversideOrenRescued = bRescued;
-    bRiversideArenaReady = FindArenaFloor(*Level, Start, *Destination, RiversideArenaCenter);
+    RiversideArenaCenter = ArenaCenter;
+    bRiversideArenaReady = bArenaSupported;
     if (bRiversideArenaReady && !bDefeatedRampage)
     {
         FActorSpawnParameters MarkerSpawn;
@@ -233,8 +255,6 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
             if (auto* Bounds = RiversideNavBounds.Get()) Nav->OnNavigationBoundsUpdated(Bounds);
         }
     }
-    else if (!bDefeatedRampage)
-        UE_LOG(LogTemp, Warning, TEXT("Aelor: Riverside arena has no supported Rampage home"));
     if (!bClaimedSupply) RiversideSupply = SpawnPreparationSupply(*Level, Start, *Destination);
     UpdateRiversideSupply();
     RiversideMeadowLit = MoveTemp(Lit);

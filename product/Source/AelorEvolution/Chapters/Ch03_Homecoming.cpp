@@ -39,7 +39,7 @@ const FWelcomeRole WelcomeRoles[] = {
         AelorArrivalAssets::QuartermasterIdle, AelorArrivalAssets::QuartermasterGreeting,
         LOCTEXT("QuartermasterWelcome", "Quartermaster: Welcome home, Oren. I'll keep the forge lit tonight.")},
     {TEXT("Village_Homecoming_Scout"), AelorArrivalAssets::SparrowMesh,
-        AelorArrivalAssets::SparrowIdle, AelorArrivalAssets::ScoutGreeting,
+        AelorArrivalAssets::SparrowIdle, nullptr,
         LOCTEXT("ScoutWelcome", "Scout: The meadow road is clear. You brought the lights back, Aelor.")}
 };
 
@@ -321,7 +321,7 @@ void AAelorOpeningController::GreetVillageResident(int32 Index, const AActor& Vi
         Facing += (MeadowCamera->GetActorLocation() - Site).GetSafeNormal2D() * .8;
     Resident->SetActorRotation(Facing.GetSafeNormal2D().Rotation());
     const FWelcomeRole& ResidentRole = WelcomeRoles[Index];
-    if (!PlayReunionClip(Resident, ResidentRole.Greeting, false)) return;
+    if (!ResidentRole.Greeting || !PlayReunionClip(Resident, ResidentRole.Greeting, false)) return;
     const auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(ResidentRole.Greeting);
     const TWeakObjectPtr<AAelorOpeningLandmark> Actor = Resident;
     FTimerHandle Timer;

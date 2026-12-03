@@ -35,6 +35,7 @@ public:
     void ScheduleMeadowPrefetch(UWorld* World);
     void PrefetchRiverside();
     void NotePillarInteraction() const;
+    void NoteTravelMovement() const;
     void ObserveTravelFrame(bool bGameplayInputAvailable = false);
     FName GetActiveChapterId() const { return ActiveId; }
     bool IsPending() const { return !PendingId.IsNone(); }

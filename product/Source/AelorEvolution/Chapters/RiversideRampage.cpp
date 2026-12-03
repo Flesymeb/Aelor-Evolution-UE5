@@ -78,6 +78,8 @@ constexpr float QuakeExpansion = 125.f;
 constexpr int32 QuakeWaves = 3;
 constexpr float QuakeReach = QuakeFirstRadius + (QuakeWaves - 1) * QuakeExpansion;
 constexpr float RockMinRange = 830.f;
+constexpr float QuakeRecovery = 1.38f;
+constexpr auto QuakeGroundImpact = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/CombatFeedback/SC_StrongImpact.SC_StrongImpact");
 constexpr auto Telegraph = TEXT("/Game/Aelor/Chapters/CH03/M_RiverSlamWarning210.M_RiverSlamWarning210");
 #undef RAMPAGE_HERO
 #undef RAMPAGE_PATH
@@ -241,7 +243,7 @@ TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
         FSoftObjectPath(EnrageRoar), FSoftObjectPath(Death), FSoftObjectPath(DeathVoice),
         FSoftObjectPath(PouncePose), FSoftObjectPath(QuakePose), FSoftObjectPath(PounceTell),
         FSoftObjectPath(QuakeTell), FSoftObjectPath(TellAttenuation),
-        FSoftObjectPath(PounceFlight), FSoftObjectPath(QuakeImpact)};
+        FSoftObjectPath(PounceFlight), FSoftObjectPath(QuakeImpact), FSoftObjectPath(QuakeGroundImpact)};
 }
 
 bool AAelorRiversideRampage::AssetsReady()
@@ -466,7 +468,8 @@ bool AAelorRiversideRampage::TryBeginAttack(APawn& Target)
     }
     PlayPose(Pose, PoseDuration);
     if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(Tell))
-        UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), GetActorRotation(),
+        AttackVoice = UGameplayStatics::SpawnSoundAttached(Sound, GetRootComponent(), NAME_None,
+            FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true,
             .85f, 1.f, 0.f, AelorArrivalAssets::FindLoaded<USoundAttenuation>(TellAttenuation));
 
     if (Attack == EAttack::Rock || Attack == EAttack::Quake)
@@ -519,8 +522,18 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
         const int32 MaxHits = Attack == EAttack::Claw ? 1 : Attack == EAttack::Rake ? 2 : QuakeWaves;
         if (Elapsed < Windup + HitsResolved * .58f) return;
         const bool bWave = Attack == EAttack::Quake;
-        if (bWave && HitsResolved == 0) PlayPose(QuakeImpact, 1.16f);
         const float Reach = bWave ? QuakeFirstRadius + QuakeExpansion * HitsResolved : ClawReach;
+        if (bWave)
+        {
+            if (HitsResolved == 0) PlayPose(QuakeImpact, 1.16f);
+            const FVector Ground = GetActorLocation() - FVector(0, 0, HalfHeight - 15.f);
+            if (auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(QuakeGroundImpact))
+                UGameplayStatics::PlaySoundAtLocation(this, Sound, Ground, GetActorRotation(),
+                    .78f, 1.f - .08f * HitsResolved, 0.f,
+                    AelorArrivalAssets::FindLoaded<USoundAttenuation>(TellAttenuation));
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage quake wave=%d radius_cm=%.0f"),
+                HitsResolved + 1, Reach);
+        }
         const FVector Offset = Target.GetActorLocation() - GetActorLocation();
         const bool bInArc = bWave || FVector::DotProduct(Offset.GetSafeNormal2D(), AttackDirection) >= .30;
         if (bInArc && Offset.SizeSquared2D() <= FMath::Square(Reach) && FMath::Abs(Offset.Z) < ClawHeight &&
@@ -677,11 +690,16 @@ void AAelorRiversideRampage::CancelAttack()
     const EAttack PreviousAttack = Attack;
     Attack = EAttack::None;
     AttackTarget.Reset();
+    if (IsValid(AttackVoice)) AttackVoice->Stop();
+    AttackVoice = nullptr;
     if (Warning) { Warning->DestroyComponent(); Warning = nullptr; }
     if (RockVisual) { RockVisual->DestroyComponent(); RockVisual = nullptr; }
     if (PreviousAttack != EAttack::None)
-        RecoverUntil = GetWorld()->GetTimeSeconds() + (PreviousAttack == EAttack::Pounce ? 1.28
-            : bEnraged ? .72 : 1.10);
+    {
+        const double Recovery = PreviousAttack == EAttack::Quake ? QuakeRecovery :
+            PreviousAttack == EAttack::Pounce ? 1.28 : bEnraged ? .72 : 1.10;
+        RecoverUntil = GetWorld()->GetTimeSeconds() + Recovery;
+    }
 }
 
 #undef LOCTEXT_NAMESPACE

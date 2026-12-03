@@ -254,6 +254,11 @@ void UChapterDirectorSubsystem::NotePillarInteraction() const
         RecordTravelStage(TEXT("pillar_interact"), RiversideId, PrefetchTravelId, PrefetchStartedAt);
 }
 
+void UChapterDirectorSubsystem::NoteTravelMovement() const
+{
+    RecordTravelStage(TEXT("first_movement"), ActiveId, PendingTravelId, TravelStartedAt);
+}
+
 bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterId, bool bDiagnostic)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(AelorChapterQueueRequest);

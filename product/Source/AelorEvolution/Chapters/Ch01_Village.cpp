@@ -817,6 +817,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->SetMeadowCameraTreatment(true);
         ClearOutpostRuntime(true);
         ClearRidge(true);
+        if (MeadowLit.Num() >= 2) Director()->PrefetchRiverside();
         if (MeadowLit.IsEmpty())
             SetFeedback(LOCTEXT("MeadowArrival", "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."), 10.f);
         UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=%d direct=%d defeated=%d beacons=%d/3 xp=%d"),
@@ -1098,6 +1099,7 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
         UE_LOG(LogTemp, Display, TEXT("Aelor: first movement response id=%s ms=%.1f"),
             *ActiveChapter.ToString(), (FPlatformTime::Seconds() - ArrivalRequestTime) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorChapterMoveResponse %s"), *ActiveChapter.ToString());
+        Director()->NoteTravelMovement();
         if (ActiveChapter == UChapterDirectorSubsystem::VillageId && State.Ending == EAelorEnding::None)
             Director()->ScheduleMeadowPrefetch(GetWorld());
         ArrivalRequestTime = 0.;

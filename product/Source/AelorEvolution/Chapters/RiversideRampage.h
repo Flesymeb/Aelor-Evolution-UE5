@@ -89,6 +89,7 @@ private:
     AAelorOpeningController* Opening() const;
 
     UPROPERTY() TObjectPtr<UDecalComponent> Warning;
+    UPROPERTY() TObjectPtr<UAudioComponent> AttackVoice;
     UPROPERTY() TObjectPtr<UAudioComponent> SceneVoice;
     UPROPERTY() TObjectPtr<UPointLightComponent> EnrageLight;
     UPROPERTY() TObjectPtr<UPrimitiveComponent> RockVisual;

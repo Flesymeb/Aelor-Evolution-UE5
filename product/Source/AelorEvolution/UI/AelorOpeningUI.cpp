@@ -756,8 +756,11 @@ void UAelorOpeningHUD::RefreshState()
     Prompt->SetText(PC->FocusText());
     if (auto* PromptSlot = Cast<UCanvasPanelSlot>(Prompt->Slot))
     {
+        const bool bRiverside = PC->IsRiverside();
         const float Row = PC->HasOutpostFocus() ? .84f : .76f;
-        PromptSlot->SetAnchors(FAnchors(.5f, Row));
+        PromptSlot->SetAnchors(bRiverside ? FAnchors(1.f, 0.f) : FAnchors(.5f, Row));
+        PromptSlot->SetAlignment(bRiverside ? FVector2D(1, 0) : FVector2D(.5, .5));
+        PromptSlot->SetPosition(bRiverside ? FVector2D(-37, 133) : FVector2D::ZeroVector);
     }
     Message->SetText(PC->FeedbackText());
     if (auto* MessageFrame = Cast<USizeBox>(Message->GetParent()))
@@ -1023,16 +1026,27 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
             Screen = Best;
         }
     }
-    if (!PC->FeedbackText().IsEmpty())
+    const FVector2D MarkerPadding = Marker->GetDesiredSize() * .5 + FVector2D(12, 10);
+    if (PC->IsRiverside())
     {
-        // The feedback is centered above the quick slot in this same canvas space.
+        // Use the rendered bounds of the right-hand text, including wrapped clues.
+        for (const UTextBlock* TextBlock : {Objective.Get(), Prompt.Get(), Message.Get()})
+        {
+            if (TextBlock->GetText().IsEmpty()) continue;
+            const FGeometry& TextGeometry = TextBlock->GetCachedGeometry();
+            const FVector2D TopLeft = Geometry.AbsoluteToLocal(TextGeometry.GetAbsolutePosition());
+            const FVector2D BottomRight = Geometry.AbsoluteToLocal(
+                TextGeometry.LocalToAbsolute(TextGeometry.GetLocalSize()));
+            const FBox2D Reserved(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
+            if (Reserved.IsInside(Screen)) Screen.Y = FMath::Min(Reserved.Max.Y, Center.Y + Half.Y);
+        }
+    }
+    else if (!PC->FeedbackText().IsEmpty())
+    {
         const FVector2D FeedbackSize = Message->GetDesiredSize();
-        const FVector2D MarkerHalf = Marker->GetDesiredSize() * .5;
-        const FBox2D FeedbackArea(
-            FVector2D(Center.X - FeedbackSize.X * .5, Size.Y - 116 - FeedbackSize.Y),
-            FVector2D(Center.X + FeedbackSize.X * .5, Size.Y - 116));
-        const FVector2D FeedbackPadding = MarkerHalf + FVector2D(12, 10);
-        const FBox2D Reserved(FeedbackArea.Min - FeedbackPadding, FeedbackArea.Max + FeedbackPadding);
+        const FBox2D Reserved(
+            FVector2D(Center.X - FeedbackSize.X * .5, Size.Y - 116 - FeedbackSize.Y) - MarkerPadding,
+            FVector2D(Center.X + FeedbackSize.X * .5, Size.Y - 116) + MarkerPadding);
         if (Reserved.IsInside(Screen)) Screen.Y = Reserved.Min.Y;
     }
     MarkerSlot->SetPosition(Screen);
