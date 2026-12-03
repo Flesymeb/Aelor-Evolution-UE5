@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/tester.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_parallel_qa.py`
+  - The standalone smoke tool always requested a windowed swap chain. Cycle 32's settled windowed run failed before the map loaded, and Tester recovered map startup evidence from two manually launched save-isolated offscreen slots. The same DXGI error appears in an older isolated Editor run. Expose Unreal's offscreen option in the existing launcher and surface the diagnostics omitted by its log scan.
 
 </details>
 
