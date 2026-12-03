@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 37</summary>
+
+
+### Planner
+
+Cycle 37 advances the earned Pillar-to-reunion route through the two-phase Rampage fight, rescue and durable credits. It prioritizes the Outpost Continue crash, carries forward the failed camera retest, and assigns the pretravel hitch, CG05 seam and Riverside lighting repairs.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 36</summary>
 
 
