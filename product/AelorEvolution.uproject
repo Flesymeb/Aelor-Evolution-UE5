@@ -41,6 +41,10 @@
       "Enabled": true
     },
     {
+      "Name": "MovieSceneAnimMixer",
+      "Enabled": true
+    },
+    {
       "Name": "ControlRig",
       "Enabled": true
     },

@@ -19,6 +19,7 @@ class AAelorOutpostLandmark : public AAelorOpeningLandmark
     GENERATED_BODY()
 public:
     AAelorOutpostLandmark();
+    bool CopyChestPresentation(const AAelorOutpostLandmark& Source);
     void PresentChest(bool bLocked, bool bOpen, bool bClaimed, bool bPlayCue);
     void PresentDrop(FName Id, UStaticMesh* Mesh);
     FName DropId;

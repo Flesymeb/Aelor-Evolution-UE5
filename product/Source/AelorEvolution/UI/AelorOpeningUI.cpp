@@ -805,11 +805,10 @@ void UAelorOpeningHUD::RefreshState()
     Prompt->SetText(PC->FocusText());
     if (auto* PromptSlot = Cast<UCanvasPanelSlot>(Prompt->Slot))
     {
-        const bool bRiverside = PC->IsRiverside();
-        const float Row = PC->HasOutpostFocus() ? .84f : .76f;
-        PromptSlot->SetAnchors(bRiverside ? FAnchors(1.f, 0.f) : FAnchors(.5f, Row));
-        PromptSlot->SetAlignment(bRiverside ? FVector2D(1, 0) : FVector2D(.5, .5));
-        PromptSlot->SetPosition(bRiverside ? FVector2D(-37, 133) : FVector2D::ZeroVector);
+        const bool bMeadow = PC->IsMeadow();
+        PromptSlot->SetAnchors(bMeadow ? FAnchors(.5f, .76f) : FAnchors(1.f, 0.f));
+        PromptSlot->SetAlignment(bMeadow ? FVector2D(.5, .5) : FVector2D(1, 0));
+        PromptSlot->SetPosition(bMeadow ? FVector2D::ZeroVector : FVector2D(-37, 133));
     }
     Message->SetText(PC->FeedbackText());
     if (auto* MessageFrame = Cast<USizeBox>(Message->GetParent()))

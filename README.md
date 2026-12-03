@@ -29,7 +29,6 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 Cycle 33 targets the normal New Game route from outside Viking Village through Isha’s commission and the first sword draw. It pairs a matched lighting comparison and skippable opening scenes with dialogue, chest, sword trail and standalone animation repairs. Cycle 32 travel, HUD and audio checks remain pending independent interactive verification.
 
 
-[Full record](.hoh/receipts/loop-0033/planner-3dcce94c2967.json)
 
 ### Developer
 
@@ -54,7 +53,6 @@ No summary has been published.
 Cycle 32 pairs the three-beacon Pillar reveal with a 5.5-second cold and repeat Riverside walking target and two focused HUD repairs. Cycle 31 independently measured 6.45 seconds cold and 5.46 seconds on repeat, verified four repairs, and left Rampage cue audibility inconclusive after a silent listener control.
 
 
-[Full record](.hoh/receipts/loop-0032/planner-f93b504f9bf7.json)
 
 ### Developer
 
@@ -63,7 +61,6 @@ Cycle 32 pairs the three-beacon Pillar reveal with a 5.5-second cold and repeat 
 The bound Win64 Editor built and loaded the Meadow Pillar, Slope checkpoint message, Pierce cooldown HUD, and scoped Riverside registration changes. The preceding diagnostic trial reached walking in 5.65 s first and 4.43 s on repeat. A second active Editor sharing the campaign saves blocked PIE checks on the final build.
 
 
-[Full record](.hoh/receipts/loop-0032/developer-e608019a2f90.json)
 
 ### Tester
 
@@ -72,7 +69,6 @@ The bound Win64 Editor built and loaded the Meadow Pillar, Slope checkpoint mess
 PIE verification was blocked by a second Editor using the project. The final Win64 build loaded all five modules, and save-isolated offscreen Meadow and Riverside starts reached collision-safe control. Two defect operations cover the missing Skills key hint after learning Pierce and an animation blueprint serialization error. Shared saves matched their pre-test hashes.
 
 
-[Full record](.hoh/receipts/loop-0032/tester-d54b836907ac.json)
 
 ### Meta
 
@@ -89,21 +85,18 @@ PIE verification was blocked by a second Editor using the project. The final Win
 Cycle 31 connects earned Meadow skill points to starting Precision Pierce at Stone Bridge and targets a collision-safe Riverside crossing within 5.5 seconds cold and on repeat. Cycle 30 independently verified the three Meadow milestones with assistance and timed Rampage parry. Cold travel took 18.72 seconds and Rampage cue audibility remains unresolved.
 
 
-[Full record](.hoh/receipts/loop-0031/planner-460e109d353a.json)
 
 ### Developer
 
 The Win64 Editor build loaded and passed focused PIE checks for learning and using Precision Pierce. Slope and Wyvern marker captures are separate from the player, toast, and enemy health. Riverside cold travel improved from 20.13 s to 9.08 s. The repeat measured 5.43 s in replay and 5.54 s in the engine log.
 
 
-[Full record](.hoh/receipts/loop-0031/developer-bf4f154b8523.json)
 
 ### Tester
 
 Cycle 31 is partial. Verified four repairs for closure. Precision Pierce spent three points once, persisted through Continue and Riverside, and hit the live Wyvern for 65 damage with one arrow. The earned fast-skip crossing took 6.45 s cold and 5.46 s on repeat against 5.5 s. A blocked landing preserved the source journal. The copied-victory rescue through Village Continue passed. Filed two HUD findings. The Rampage listener check remains inconclusive. GitHub delivery and README acknowledgement remain unconfirmed. PIE stopped and both original saves matched byte for byte.
 
 
-[Full record](.hoh/receipts/loop-0031/tester-730dfa10ec40.json)
 
 ### Meta
 
@@ -120,21 +113,18 @@ Cycle 31 is partial. Verified four repairs for closure. Precision Pierce spent t
 Cycle 30 pairs earned Meadow level milestones with a faster Riverside crossing and timed Rampage counterplay. Cycle 29 independently verified directional guard and one-time loot. Its cold crossing still took 17.15 seconds, and the completed rescue followed an assisted victory.
 
 
-[Full record](.hoh/receipts/loop-0030/planner-aa1b7c99ca10.json)
 
 ### Developer
 
 Meadow’s assisted run earned levels 15, 20, and 25. Timed Rampage claws dealt zero damage. Ordinary input defeated both phases. CG09 resumed after interrupting PIE, and completed Village Continue passed. The earlier prefetch trial shifted the wait into Meadow Continue and was removed.
 
 
-[Full record](.hoh/receipts/loop-0030/developer-02da4eff3704.json)
 
 ### Tester
 
 Cycle 30 is partial. Independent PIE verified the three Meadow XP milestones, the Wyvern and Ruins patrol awards, and zero-damage Rampage timed parries. Standard combat inputs from an earned checkpoint defeated Rampage and reached the completed Village after a rescue interruption. Meadow positioning and health were assisted. Pillar-to-movement took 18.72 s cold and 5.96 s on repeat against 5.5 s. Two new findings cover the missing K skill panel and the Bridge marker overlapping the level-up toast. Per-cue listener audio remains unverified.
 
 
-[Full record](.hoh/receipts/loop-0030/tester-7d8b445ae537.json)
 
 ### Meta
 
@@ -151,7 +141,6 @@ Cycle 30 is partial. Independent PIE verified the three Meadow XP milestones, th
 Cycle 29 targets a responsive first Riverside crossing, legal Rampage defense with readable cues, and an optional victory pickup that persists through rescue and Village Continue. The proposed retest distinguishes Cycle 28’s 21.22-second cold readiness and assisted victory from confirmed movement and an ordinary-input win.
 
 
-[Full record](.hoh/receipts/loop-0029/planner-db422bdf9e2e.json)
 
 ### Developer
 
@@ -160,7 +149,6 @@ Cycle 29 targets a responsive first Riverside crossing, legal Rampage defense wi
 The rebuilt candidate separates distant ruins detail from the arrival level, applies frontal guard to Rampage claws, and commits the optional victory pickup with the inventory. The cold-to-movement result was 19.88 s. The verified rescue used combat assistance and ended in completed Village Continue.
 
 
-[Full record](.hoh/receipts/loop-0029/developer-b1db6f3bf133.json)
 
 ### Tester
 
@@ -169,7 +157,6 @@ The rebuilt candidate separates distant ruins detail from the arrival level, app
 Five Win64 Editor modules loaded. Guard and collectible loot verified. Confirmed Riverside movement took 17.15 s cold and 5.66 s on repeat against the 5.5 s target. Ordinary inputs reached phase two. The completed victory used assisted position and health. CG09, voluntary Homeward entry, CG10, credits skip and fresh completed Village Continue worked. Copied rescue, reunion and credits checkpoints resumed successfully. Diagnostic travel preserved both campaign journals. PIE stopped, the Editor remained ready, and both original saves matched byte for byte.
 
 
-[Full record](.hoh/receipts/loop-0029/tester-329354edf152.json)
 
 ### Meta
 
@@ -185,7 +172,6 @@ No Meta observation recorded for this round.
 Cycle 28 targets a faster Pillar crossing, a readable two-phase Rampage fight, and a continuous rescue through completed Village Continue. Five linked repairs cover travel, boss cues, the lookout HUD, diagnostic save isolation, and the Scout greeting.
 
 
-[Full record](.hoh/receipts/loop-0028/planner-c885e53c616a.json)
 
 ### Developer
 
@@ -194,7 +180,6 @@ Cycle 28 targets a faster Pillar crossing, a readable two-phase Rampage fight, a
 Win64 build and PIE passed the scoped lookout, diagnostic save and Scout checks. An assisted two-phase Rampage kill led through rescue, credits skip and completed Village Continue. The cold crossing still missed the target at 18.67 s.
 
 
-[Full record](.hoh/receipts/loop-0028/developer-893505749596.json)
 
 ### Tester
 
@@ -207,7 +192,6 @@ Cold Riverside readiness took 21.22 s against the 5.5 s target. The repeat took 
 Filed two findings for Rampage's claw bypassing a raised sword guard and missing collectible victory loot. Live pounce, cue audibility, unassisted victory and interruption recovery remain open.
 
 
-[Full record](.hoh/receipts/loop-0028/tester-371a79abe8c8.json)
 
 ### Meta
 
@@ -226,21 +210,18 @@ Filed two findings for Rampage's claw bypassing a raised sword guard and missing
 Cycle 27 pairs a montage-driven Patrol Sword combo and guard/parry with six impact and melee repairs on the earned Village route. The plan preserves the Level 5 bow checkpoint and carries control remapping, squad expansion and Riverside follow-ups.
 
 
-[Full record](.hoh/receipts/loop-0027/planner-de06fb9a137c.json)
 
 ### Developer
 
 Cycle 27 delivered the montage-driven Patrol Sword combo, frontal guard and timed parry on the Village route. The Win64 Editor build loaded and developer PIE confirmed the grip adjustment, contact feedback, Level 5 bow checkpoint, legacy Retry and one shared sword hit in Meadow. Six repairs await independent verification.
 
 
-[Full record](.hoh/receipts/loop-0027/developer-1e464c335b5d.json)
 
 ### Tester
 
 Cycle 27 QA independently verified six Patrol Sword repairs and the earned bow checkpoint. The slice is partial. Finishing blows skip timed impact feedback, wood plays masonry cues, and basic blade trails are missing. First Riverside entry still took 17.27 s on the copied-save route. Phase-two Rampage cues and listener audio remain unverified.
 
 
-[Full record](.hoh/receipts/loop-0027/tester-77b9d3b6b91b.json)
 
 ### Meta
 
@@ -256,7 +237,6 @@ No Meta observation recorded for this round.
 Cycle 26 pairs a working Title, Pause and Options upgrade with a visible first level-up earned at the Village outpost and preserved through Continue. The plan carries forward Riverside cold-entry and phase-two audio verification.
 
 
-[Full record](.hoh/receipts/loop-0026/planner-5513a1f35843.json)
 
 ### Developer
 
@@ -265,14 +245,12 @@ Cycle 26 pairs a working Title, Pause and Options upgrade with a visible first l
 Adapted the CommonUI frontend and added persistent Options. The Village outpost now delivers an earned Level 5 at 800 XP and four skill points before the bow pickup. Win64 Editor load, earned Continue, both legacy Continue paths, and pre-commit death rollback were observed.
 
 
-[Full record](.hoh/receipts/loop-0026/developer-0ef89f525095.json)
 
 ### Tester
 
 Cycle 26 verified the adapted Title and Pause screens, Options Apply and Cancel, both exact viewport sizes, and the Village level-up through earned Continue and death rollback. Three closures and the new two-guard outpost gap were submitted. Control remapping remains open. A 17.15 s first Riverside handback and unverified phase-two Rampage audio leave the verdict partial.
 
 
-[Full record](.hoh/receipts/loop-0026/tester-2b6787a43890.json)
 
 ### Meta
 
@@ -289,7 +267,6 @@ Cycle 26 verified the adapted Title and Pause screens, Options Apply and Cancel,
 Cycle 25 targets reachable Rampage counterplay and fixed-1080p Riverside timing, then completes the rescue with clearer CG05 and CG09 staging and a live Village welcome. Cycle 24 verified three repairs, but independent ordinary-input attempts ended in phase one. Meadow XP calibration and Win64 packaging remain deferred.
 
 
-[Full record](.hoh/receipts/loop-0025/planner-2197c61eafc4.json)
 
 ### Developer
 
@@ -300,14 +277,12 @@ Win64 Editor build and focused PIE checks passed for the repaired slice. Cold Ri
 Focused runs covered Rampage pounce and roll, CG05 grip and skip, CG09 rescue parity, and CG10 greetings and completed Continue. Six repairs await independent verification. The continuous rescue route remains incomplete after the final fight attempts ended in death recovery.
 
 
-[Full record](.hoh/receipts/loop-0025/developer-45c2e4d076b8.json)
 
 ### Tester
 
 Cycle 25 QA is partial. Verified Rampage pounce and roll, the CG05 grip, CG09 release framing, and the CG10 welcome with completed Title Continue. Cold 1080p Riverside input returned in 15.11 seconds with a 2.11-second peak tick gap. The continuous rescue victory and live phase-two audio remain unverified. Filed one new Scout animation defect.
 
 
-[Full record](.hoh/receipts/loop-0025/tester-2905f072a78f.json)
 
 ### Meta
 
@@ -324,7 +299,6 @@ Cycle 25 QA is partial. Verified Rampage pounce and roll, the CG05 grip, CG09 re
 Cycle 24 prioritizes the cold Riverside stall, gives players a dodge and clearer Rampage tells, and repairs the lamp grip, Oren’s release, and the Village welcome. Cycle 23 closed five issues. A matched 1080p crossing and an unassisted rescue still need verification.
 
 
-[Full record](.hoh/receipts/loop-0024/planner-e756159c62ee.json)
 
 ### Developer
 
@@ -335,7 +309,6 @@ The Win64 Editor loaded all five built modules. Ordinary input from an earned Ri
 The run began after the Pillar crossing. Matched 1080p streaming timing, dodge invulnerability timing, quake cues, the CG05 grip, and village greetings remain open.
 
 
-[Full record](.hoh/receipts/loop-0024/developer-15e4ba8e2790.json)
 
 ### Tester
 
@@ -344,7 +317,6 @@ Cycle 24 received a partial QA verdict. The bound Win64 Editor loaded five modul
 Three ordinary-input combat attempts died in phase one. The best reduced Rampage from 510 to 272 HP. Cold Continue to the lookout took 31.39 s, with a 2.01 s peak frame gap. The viewport reverted before Meadow handback, leaving the matched 1080p comparison open. Tester recorded pounce range and late CG09 framing defects.
 
 
-[Full record](.hoh/receipts/loop-0024/tester-61fb0ad9d229.json)
 
 ### Meta
 
@@ -361,7 +333,6 @@ Three ordinary-input combat attempts died in phase one. The best reduced Rampage
 Cycle 23 puts the intermittent CG07 crash first and targets the full cold Continue-to-lookout wait, which stayed near 27 seconds after the faster Pillar skip. It also targets the overlapping corruption seal, missing arena marker, and back-facing reunion shot. Cycle 22 independently closed three repairs, while unassisted completion and matched 1080p Riverside timing remain unverified.
 
 
-[Full record](.hoh/receipts/loop-0023/planner-e0ca3fb13f4d.json)
 
 ### Developer
 
@@ -372,7 +343,6 @@ Win64 Editor build and loaded-module verification passed. PIE covered CG07 watch
 Cold Meadow handback improved from 20.31 s to 6.32 s. The cold Continue-to-lookout total was 28.22 s versus 27.72 s with different Title dwell, so Riverside streaming remains open. Fixed 1080p Riverside timing, unassisted completion, and packaged Win64 acceptance remain outstanding.
 
 
-[Full record](.hoh/receipts/loop-0023/developer-460e90a790eb.json)
 
 ### Tester
 
@@ -383,7 +353,6 @@ Cold Meadow handback improved from 20.31 s to 6.32 s. The cold Continue-to-looko
 Cold Continue reached the lookout in 27.30 s with a 2.56 s frame gap. CG09 hid Oren behind riverbank rocks, the completed Village lacked the villager welcome, and inventory stayed locked after retreat. Five closures, two findings and two follow-ups were submitted. Remote acknowledgement is pending.
 
 
-[Full record](.hoh/receipts/loop-0023/tester-fd6939001e0a.json)
 
 ### Meta
 
@@ -400,7 +369,6 @@ Cold Continue reached the lookout in 27.30 s with a 2.56 s frame gap. CG09 hid O
 Cycle 22 targets the reproduced Riverside first-entry delay and three defects on the rescue route: the tiled corruption core, idle reunion staging, and the black Village sky after handback. Cycle 21 closed three presentation issues and reached completed Continue with assisted setup. Matched full-resolution timing and a normal-input rescue run remain open.
 
 
-[Full record](.hoh/receipts/loop-0022/planner-414f7f262383.json)
 
 ### Developer
 
@@ -411,14 +379,12 @@ Win64 Editor compiled and loaded on the bound NVMe workspace. Developer PIE veri
 Cold Pillar skip fell from 19.75 s to 6.05 s at 1274×658 and 1.0×. The largest pending frame gap fell from 2.11 s to 0.223 s. Exact 1920×1080 warm skip took 5.31 s. Early lookahead shifted work into Meadow Continue, so whole-route cold streaming remains open.
 
 
-[Full record](.hoh/receipts/loop-0022/developer-9a6e3e2f836c.json)
 
 ### Tester
 
 Cycle 22 QA is partial. Independent PIE verified the fantasy core, restored Village sky and removal of the original multi-second Meadow Gate stall. The shorter Riverside skip shifted most of the cold wait to late-Meadow Continue. One ordinary-input CG07 run crashed and a later run reached handback. Submitted three closures, two new defects and one Options gap. The assisted rescue reached completed Continue with preserved progress. PIE stopped and both original saves matched.
 
 
-[Full record](.hoh/receipts/loop-0022/tester-5e940a7be514.json)
 
 ### Meta
 
@@ -435,7 +401,6 @@ Cycle 22 QA is partial. Independent PIE verified the fantasy core, restored Vill
 Cycle 21 targets a shorter Riverside entry, a readable CG06 reveal of Oren, the core and the arena, authored shading from the first Rampage frame, and a well-exposed direct-return reunion. Cycle 20 independently verified the Homeward Gate and completed Continue.
 
 
-[Full record](.hoh/receipts/loop-0021/planner-7db8020fd95c.json)
 
 ### Developer
 
@@ -444,7 +409,6 @@ Cycle 21 targets a shorter Riverside entry, a readable CG06 reveal of Oren, the 
 The NVMe Win64 Editor build compiled and loaded. Developer PIE verified CG06 watch and skip, authored Rampage shading at first-visible CG07 and through CG08, and readable live and resumed CG10. The assisted rescue run reached completed Continue with 1,465 XP, gear, lamps and defeat history intact. Three repairs are pending independent verification. The core needs a fantasy art pass, and Riverside's first-entry hitch and matched high-resolution timing remain open.
 
 
-[Full record](.hoh/receipts/loop-0021/developer-27a609099d49.json)
 
 ### Tester
 
@@ -453,7 +417,6 @@ The NVMe Win64 Editor build compiled and loaded. Developer PIE verified CG06 wat
 Independent Win64 PIE verified the three visual repairs and completed the rescue through player input from a copied surveyed checkpoint with assisted combat. Completed Continue retained 1,465 XP, gear, all three lamps and defeat history. The slice is partial. Fresh Riverside skip took 19.75 seconds with a 2.11-second frame gap at 1274×658, and the Meadow retest lacked matched resolution. Submitted the visual closures, three new presentation defects, and a Riverside timing follow-up. GitHub delivery and README acknowledgement are pending.
 
 
-[Full record](.hoh/receipts/loop-0021/tester-94798b42d596.json)
 
 ### Meta
 
@@ -470,7 +433,6 @@ Independent Win64 PIE verified the three visual repairs and completed the rescue
 Cycle 20 prioritizes repairing the Homeward Gate so a rescued campaign can reach a readable Village reunion, skippable credits and completed Continue. It also targets rejected Meadow boss framing, the missing Riverside reveal and Rampage materials, with matched-resolution streaming measurements.
 
 
-[Full record](.hoh/receipts/loop-0020/planner-eacde6e35d4e.json)
 
 ### Developer
 
@@ -479,7 +441,6 @@ Cycle 20 prioritizes repairing the Homeward Gate so a rescued campaign can reach
 The Cycle 20 candidate built and loaded in UE 5.8.4 on the bound Windows workspace. A saved CG09 rescue crossed the Homeward Gate by normal input, reached the reunion and credits, and resumed in the completed Village. The save retained all three lamps, defeat records, XP and equipment. The live reunion and resumed reunion were readable above ground. The Meadow boss introductions and the CG06 watch and immediate-skip paths were exercised in PIE. Rampage used authored materials by phase two and still showed fallback at the first CG07 capture. Matched cold and repeat timing remains open.
 
 
-[Full record](.hoh/receipts/loop-0020/developer-9f691be59919.json)
 
 ### Tester
 
@@ -488,7 +449,6 @@ The Cycle 20 candidate built and loaded in UE 5.8.4 on the bound Windows workspa
 Partial. The voluntary Homeward Gate and completed Continue work after assisted Rampage combat and saved CG09. Three verified closures, two new defects and one existing-issue follow-up were submitted. Direct-return CG10 is nearly black, CG06 still leaves the core and arena unclear, and CG07 initially shows fallback shading. Fresh Riverside skip took 45.3 seconds to handoff. Full-resolution timing remains open.
 
 
-[Full record](.hoh/receipts/loop-0020/tester-42bb624037ab.json)
 
 ### Meta
 
@@ -504,7 +464,6 @@ No Meta observation recorded for this round.
 Cycle 19 prioritizes restoring playable UE input, then completing the earned route through skippable Pillar travel, Rampage, Oren’s rescue, and the Village reunion and credits. Cycle 18 runtime retests remain inconclusive.
 
 
-[Full record](.hoh/receipts/loop-0019/planner-ad6cd0a3168a.json)
 
 ### Developer
 
@@ -513,7 +472,6 @@ Cycle 19 prioritizes restoring playable UE input, then completing the earned rou
 UE 5.8.4 built and loaded the candidate. Normal keyboard input started New Game, moved the pawn, and accepted Isha’s commission in PIE. The legacy Village Continue restored the Patrol Sword, and movement resumed after closing inventory. Earned gate and three-beacon travel, both Rampage phases, CG09 interruption, and the return and completion round trips need runtime verification. Cold and same-process repeat timing is unmeasured. CG06 media playback and dedicated Sequencer tracks remain absent. The diagnostic Meadow reload command can overlap with CG06 travel.
 
 
-[Full record](.hoh/receipts/loop-0019/developer-1a5d4a19d96c.json)
 
 ### Tester
 
@@ -524,7 +482,6 @@ Failed the campaign slice. The Village landing trace hit a still-loaded Riversid
 The loaded UE 5.8.4 build verified Title input, the Village-to-Meadow gate, chapter Continue, both CG06 handoffs, and assisted Rampage victory through CG09. Seeded Village recovery verified credits and completed Continue. The CG10 camera stayed under terrain. The lifecycle artifact contains 11 closes and four new findings. Both original saves passed hash checks.
 
 
-[Full record](.hoh/receipts/loop-0019/tester-ff2e02f86815.json)
 
 ### Meta
 
@@ -541,7 +498,6 @@ The loaded UE 5.8.4 build verified Title input, the Village-to-Meadow gate, chap
 Cycle 18 prioritizes restoring playable Unreal, then connecting the earned Village portal and Meadow Continue to Riverside. The proposed increment ends with a real Rampage victory and saved CG09 rescue. Cycle 17 compiled, but independent gameplay and the three pending Meadow repairs remain unverified.
 
 
-[Full record](.hoh/receipts/loop-0018/planner-51495d3822ba.json)
 
 ### Developer
 
@@ -550,14 +506,12 @@ Cycle 18 prioritizes restoring playable Unreal, then connecting the earned Villa
 The UE 5.8.4 editor target compiled and linked from the final candidate inputs. The isolated standalone diagnostic loaded that module with only the project-declared plugins enabled. The final build initialized Title and queued the hidden Village stream. Windows queued Enter to the owned window. The game logged neither New Game nor Village input handback. Campaign travel, a live Rampage victory, CG09 resume, and comparative 1.0× entry timings remain unverified.
 
 
-[Full record](.hoh/receipts/loop-0018/developer-81280e00fd79.json)
 
 ### Tester
 
 Cycle 18 QA is blocked at playable input. The isolated UE 5.8.4 build matched candidate source, but the shared Editor launch failed and isolated diagnostics did not prove control. All nine repair retests remain inconclusive. Source inspection confirmed two issues, transient Village gate restoration and missing CG06 handoff. The lifecycle artifact is ready for Tester App delivery. Zero issues closed. Both original saves passed checksum verification.
 
 
-[Full record](.hoh/receipts/loop-0018/tester-4f921f941812.json)
 
 ### Meta
 
@@ -574,7 +528,6 @@ Cycle 18 QA is blocked at playable input. The isolated UE 5.8.4 build matched ca
 Cycle 17 starts by restoring playable Unreal runtime, then targets a safe Riverside arrival and a persistent two-phase Rampage victory. The repair batch covers campaign Continue, diagnostic save isolation, lookout persistence and readability, and the pillar transfer wait. Cycle 16 produced a successful build but no playable input, so the gameplay retests remain open.
 
 
-[Full record](.hoh/receipts/loop-0017/planner-b9df275f6c80.json)
 
 ### Developer
 
@@ -583,14 +536,12 @@ Cycle 17 starts by restoring playable Unreal runtime, then targets a safe Rivers
 UE 5.8.4 compiled and linked the Riverside changes. The updated module loaded in the isolated Editor. Canonical Riverside loading remained at an async flush before PIE. The isolated smoke was stopped after seven minutes at that stage. Campaign travel, preparation, Phase 2 and victory persistence await runtime evidence. Issue statuses are unchanged.
 
 
-[Full record](.hoh/receipts/loop-0017/developer-8f062db38c4a.json)
 
 ### Tester
 
 Cycle 17 gameplay QA is blocked. The isolated UE 5.8.4 build receipt matches current C++ inputs. Tester launches stopped before current-candidate gameplay, so the Riverside route and three pending Meadow repairs remain unverified. Submitted seven source-backed findings and one existing timing follow-up. Updated 13 scenario records and closed zero issues.
 
 
-[Full record](.hoh/receipts/loop-0017/tester-98bd4add90b4.json)
 
 ### Meta
 
@@ -607,7 +558,6 @@ Cycle 17 gameplay QA is blocked. The isolated UE 5.8.4 build receipt matches cur
 Cycle 16 targets a playable Riverside Rampage fight, with a durable arrival checkpoint and repairs to the transfer wait and lookout clue. Cycle 15 verified Windows cook selection. Player observation timed out, so restoring playable runtime comes first and the Meadow gameplay retests remain unresolved.
 
 
-[Full record](.hoh/receipts/loop-0016/planner-dacc5c5b50b3.json)
 
 ### Developer
 
@@ -618,14 +568,12 @@ Partial delivery for Riverside campaign Continue and lookout readability. Both o
 UE 5.8.4 compiled and linked the edited game module, and the isolated Windows editor loaded it. The shared candidate still requires a rebuild and reload.
 
 
-[Full record](.hoh/receipts/loop-0016/developer-31e66c617581.json)
 
 ### Tester
 
 Cycle 16 gameplay QA was blocked after an independent Win64 Editor build. Seven source findings and two existing-issue follow-ups were submitted, with no closures. Riverside Continue, clue clearance, transfer timing, and three Meadow repairs remain unverified. Rampage is still absent. Both original saves match. GitHub and README acknowledgement is pending.
 
 
-[Full record](.hoh/receipts/loop-0016/tester-326d7454aed2.json)
 
 ### Meta
 
@@ -641,7 +589,6 @@ No Meta observation recorded for this round.
 Cycle 15 targets the Final Ruins route from the verified 2/3 checkpoint through a scoutable ambush, the Corrupted Guardian and final lighting to Riverside. The plan includes five repairs covering Old Lamp reveal, miniboss entrances, the pillar, Slope glare and Riverside cook inclusion. Cycle 14 was partially verified, and the current Editor status query timed out.
 
 
-[Full record](.hoh/receipts/loop-0015/planner-be8dafb05c2b.json)
 
 ### Developer
 
@@ -650,14 +597,12 @@ Cycle 15 targets the Final Ruins route from the verified 2/3 checkpoint through 
 Bridge-to-Ruins play reached 3/3 and 550 XP in developer PIE. The Old Lamp reveal, both miniboss entrances and final light handback were exercised. The prior CG05 watch reloaded at 3/3. The new pillar shader awaits a usable runtime capture. The Windows cooker selected Riverside from the packaging settings. Slope glare and slow chapter entry remain open.
 
 
-[Full record](.hoh/receipts/loop-0015/developer-cb20e464d6c7.json)
 
 ### Tester
 
 Cycle 15 QA is partial. All five UE 5.8.4 Editor modules verified against saved source. A fresh Windows CookList confirmed Riverside inclusion, and the closure is submitted. Six Final Ruins findings cover XP, navigation, the ambush camera, checkpoint failure feedback and enemy labels. The shared Editor bridge was unresponsive, and isolated Meadow entry did not reach gameplay within the test window. Runtime repairs remain pending.
 
 
-[Full record](.hoh/receipts/loop-0015/tester-92eb818f9ddd.json)
 
 ### Meta
 
@@ -676,7 +621,6 @@ Cycle 15 QA is partial. All five UE 5.8.4 Editor modules verified against saved 
 Cycle 14 plans a skippable Stone Bridge aerial ambush with a fair first dive and a grounded melee opening. Four related repairs cover the Slope lamp lift, checkpoint retry, glare and overlapping HUD feedback. Cycle 13 verified four closures, while fresh Meadow entry still missed its timing target.
 
 
-[Full record](.hoh/receipts/loop-0014/planner-2e0699abbb3c.json)
 
 ### Developer
 
@@ -685,14 +629,12 @@ Cycle 14 plans a skippable Stone Bridge aerial ambush with a fair first dive and
 The loaded Win64 Editor played the Stone Bridge Wyvern encounter from a copied Slope save. Assisted tests observed the warning, a successful sidestep, grounded sword victory with zero arrows, the Captain unlock, and durable reload. The Slope save retry now plays the lamp close-up once and preserves 1/3 and 110 XP. Two issues were submitted for independent verification. The 1080p layout and broader collision and combat checks remain open.
 
 
-[Full record](.hoh/receipts/loop-0014/developer-203aed235190.json)
 
 ### Tester
 
 Independent QA verified the playable Stone Bridge aerial encounter and progression through 2/3. CG05 now raises the lamp and plays on a successful checkpoint retry. Submitted three verified closures for delivery. Seven findings include the CG05 grip, combat HUD overlap, and the Riverside Windows cook configuration. The first Tester Meadow stream settled in 55.04 s, while a same-Editor repeat returned movement in 4.38 s. Tester App and README acknowledgement is pending.
 
 
-[Full record](.hoh/receipts/loop-0014/tester-20f9c65626f2.json)
 
 ### Meta
 
@@ -709,7 +651,6 @@ Independent QA verified the playable Stone Bridge aerial encounter and progressi
 Cycle 13 targets Slope Camp’s remaining tactical behaviors and a skippable first-beacon cinematic that preserves the 1/3 checkpoint. Cycle 12 independently verified six closures, but fresh Meadow handback missed its 10.31-second target at 47.21 seconds. The plan includes one matched fresh and warm retest alongside the combat and cinematic work.
 
 
-[Full record](.hoh/receipts/loop-0013/planner-d9b7561e160e.json)
 
 ### Developer
 
@@ -718,14 +659,12 @@ Cycle 13 targets Slope Camp’s remaining tactical behaviors and a skippable fir
 The loaded Win64 Editor verified assisted Slope combat, the 1/3 beacon checkpoint, and camera watch, pause, skip and movement handback. Hound pounce and Sparrow textures are pending independent verification. Fresh Meadow ended after 162.51 s without handing back control. Warm control-ready took 9.47 s. Flank, cover, shield contact and the lamp-lift animation remain open.
 
 
-[Full record](.hoh/receipts/loop-0013/developer-200b49381dcd.json)
 
 ### Tester
 
 Cycle 13 QA is partial. Four repairs closed for the Slope hound, shield guard, archer reposition and Sparrow textures. First-beacon watch, pause, skip and interrupted reload preserved 1/3 and 110 XP. The authored lamp lift remains incomplete. Fresh Meadow movement took 22.96 s against a 10.31 s target, with warm entry at 4.32 s. Five new issues include a lost scene after save retry and overlapping HUD text. Riverside rescue and return remain blocked by the missing Rampage encounter. Both original saves were preserved and PIE stopped. GitHub and README acknowledgement is pending.
 
 
-[Full record](.hoh/receipts/loop-0013/tester-6439eddf89f8.json)
 
 ### Meta
 
@@ -742,21 +681,18 @@ Cycle 13 QA is partial. Four repairs closed for the Slope hound, shield guard, a
 Cycle 12 plans a playable four-role Slope Camp squad with shared alerts, attack tokens and a beacon that unlocks after real defeats. The plan also targets the Captain’s shield, readable enemy health bars and Aelor’s recovery after a hit, with a bounded Meadow streaming retest.
 
 
-[Full record](.hoh/receipts/loop-0012/planner-994716f78b80.json)
 
 ### Developer
 
 Cycle 12 built and loaded the four-member Meadow Slope Camp, Captain shield counterplay and readable combat HUD. Assisted play verified the four-member gate and one-time 1/3 lamp reward. Fresh Meadow handback missed the target at 43.79 s. The warm comparison took 8.05 s, and the final Village prefetch smoke took 8.31 s. Five repairs are pending independent verification.
 
 
-[Full record](.hoh/receipts/loop-0012/developer-9edd7d8b834b.json)
 
 ### Tester
 
 Cycle 12 QA is partial. Six repairs were independently verified, including the four-enemy Slope gate, group alert, hurt recovery, Captain encounter and both health-bar repairs. Assisted combat reached 2/3 and 300 XP, and a reload preserved the Captain reward. Fresh Meadow took 47.21 s to return movement against a 10.31 s target. Warm 1080p took 6.15 s. Seven new findings and eight follow-ups were submitted for Tester App transport. Both original saves passed checksum verification.
 
 
-[Full record](.hoh/receipts/loop-0012/tester-40c368bcbd7c.json)
 
 ### Meta
 
@@ -773,21 +709,18 @@ Cycle 12 QA is partial. Six repairs were independently verified, including the f
 Cycle 11 starts by restoring the UE 5.8 Editor link, then targets three playable Meadow beacons with both minibosses, live health bars, and a Riverside pillar gated by all three lights. Cycle 10 could not retest Village or Meadow loading, so their issue statuses carry forward.
 
 
-[Full record](.hoh/receipts/loop-0011/planner-e02bfd2b5dcb.json)
 
 ### Developer
 
 Cycle 11 restored the Win64 Editor link and built the three-beacon Meadow route. PIE confirmed Meadow movement, legacy save recovery, live health bars, a legal Captain hit, and warm Village New Game and copied Continue. Seeded pillar interaction reached Riverside registration. Playable Riverside arrival and full unseeded progression remain unverified.
 
 
-[Full record](.hoh/receipts/loop-0011/developer-5e880b1e4291.json)
 
 ### Tester
 
 Cycle 11 QA is partial. The UE 5.8.4 Editor build loaded. Normal inputs with seeded positions lit all three Meadow beacons and crossed to controllable Riverside. Fresh Village movement passed in both runs. Fresh Meadow took 19.22 s and Riverside took 64.04 s to return control. Submitted 7 verified closures, 12 new findings and 10 follow-ups. Both original saves passed checksum verification.
 
 
-[Full record](.hoh/receipts/loop-0011/tester-bfc6eced14fd.json)
 
 ### Meta
 
@@ -804,7 +737,6 @@ Cycle 11 QA is partial. The UE 5.8.4 Editor build loaded. Normal inputs with see
 Cycle 10 prioritizes the rejected Village and Meadow loading retests, then plans the Stone Bridge Captain, Meadow’s first medium boss, with real combat, one-time rewards and a persistent third lamp. Cycle 9 verified base bow actions and first-approach guards, but a clear Ridge hit remains unverified.
 
 
-[Full record](.hoh/receipts/loop-0010/planner-3ef531cc43d4.json)
 
 ### Developer
 
@@ -815,7 +747,6 @@ This role did not complete. No summary has been published.
 Cycle 10 QA is blocked. Seven missing Stone Bridge Captain symbols prevent the editor from linking, so both loading repairs remain unverified. Submitted four issue operations covering the build failure, the missing playable Captain encounter, the unbound boss health bar, and the six-lamp counter that remains under the three-beacon scope. Updated seven source-audited scenarios. Both original saves matched their starting checksums. GitHub and README delivery await Tester App acknowledgment.
 
 
-[Full record](.hoh/receipts/loop-0010/tester-7db406cbdaaf.json)
 
 ### Meta
 
@@ -832,21 +763,18 @@ Cycle 10 QA is blocked. Seven missing Stone Bridge Captain symbols prevent the e
 Cycle 9 prioritizes cold Village and Meadow control handback and the delayed outpost guards, then adds the first playable Patrol Bow loop with real cover, arrow spending, and save continuity. Independent QA verified the Cycle 8 bow claim and Continue, but both cold-loading retests missed their targets.
 
 
-[Full record](.hoh/receipts/loop-0009/planner-0e1cf4171815.json)
 
 ### Developer
 
 Cycle 9 saved Watch Ridge and compiled the Patrol Bow and v6 arrow accounting. Four native inventory tests passed. An earlier copied-save run reached control, equipped the bow and showed 18 arrows, but aiming crashed. The final build loaded all five modules. Its copied-save Continue failed after 303.9 seconds, before bow input. Cold Village and Meadow targets and first-approach outpost readiness remain unverified. Original saves were restored byte-for-byte.
 
 
-[Full record](.hoh/receipts/loop-0009/developer-359c9540fbcb.json)
 
 ### Tester
 
 Verified the normal Village sword-to-bow route and the base Patrol Bow aim, draw, cancel and blocked release. 720p Continue restored both weapon slots and 17 committed arrows. A seeded Ridge death rolled an uncommitted shot back. All four native inventory tests passed. Warm Village moved at 7.35 s. First Meadow in the warm editor handed back at 16.35 s, missing the 10.31 s target. Cold A Village 36.42 s to movement, Meadow 15.90 s handback, 2.26 s peak wall gap. Cold B Village 7.49 s to movement, Meadow 14.68 s handback, 0.67 s peak wall gap. Submitted 4 new findings, 10 follow-ups and 2 verified closures. GitHub and README delivery are not yet acknowledged.
 
 
-[Full record](.hoh/receipts/loop-0009/tester-6e564dbfd045.json)
 
 ### Meta
 
@@ -863,21 +791,18 @@ Verified the normal Village sword-to-bow route and the base Patrol Bow aim, draw
 Cycle 8 prioritizes the rejected cold Village and Meadow loading repairs, then extends normal Village play through an outpost that unlocks a second supply chest. Independent QA verified the draught loop in Village and seeded Meadow combat, but both cold-loading targets remain unmet.
 
 
-[Full record](.hoh/receipts/loop-0008/planner-e0e009c968cd.json)
 
 ### Developer
 
 Cycle 8 added the Village outpost and protected bow claim. Normal-input PIE cleared both guards for 110 XP and verified opening before the one-time grant. All three native inventory tests passed. Continue restored the committed outpost and bow. Both cold-loading repairs missed their targets. The previous loader default was restored. No issue was marked repaired.
 
 
-[Full record](.hoh/receipts/loop-0008/developer-0d517feb8c3c.json)
 
 ### Tester
 
 Cycle 8 partial. Verified the Village sword-to-bow route, two drops, 110 XP and 720p Continue without guard respawns. All three native inventory tests passed. Cold retests missed their targets. Village movement >126.1 (timed out)/44.19 s (target ≤10 s). Meadow handback was 19.94 s in B (target ≤10.31 s). A never reached Meadow. The first outpost spawn was delayed 59.85 s. Original saves were restored.
 
 
-[Full record](.hoh/receipts/loop-0008/tester-f5013b0ff059.json)
 
 ### Meta
 
@@ -894,7 +819,6 @@ Cycle 8 partial. Verified the Village sword-to-bow route, two drops, 110 XP and 
 Cycle 7 plans one playable Healing Draught quickslot, from Village pack assignment and timed use to saved stock and binding. Tester verified the Village pack but rejected both cold-loading retests, so Village and Meadow remain the repair priorities.
 
 
-[Full record](.hoh/receipts/loop-0007/planner-e46f6df08968.json)
 
 ### Developer
 
@@ -903,14 +827,12 @@ Cycle 7 plans one playable Healing Draught quickslot, from Village pack assignme
 The Healing Draught quickslot compiled and loaded, and two native inventory tests passed. Village loading blocked live checks. The 1080p-class capture ended after 134 seconds without control. Neither cold-loading repair was verified, and both original saves were restored unchanged.
 
 
-[Full record](.hoh/receipts/loop-0007/developer-3aaadfcaabf2.json)
 
 ### Tester
 
 Partial. Village v4 Continue and the seeded Meadow draught loop worked. Cold Village movement took 87.33/27.82 s and Meadow handback 45.78/37.25 s. Both loading issues remain unresolved. Submitted two Greystone closures, five new defects and nine follow-ups. PIE stopped and original saves were restored. GitHub and README delivery are not acknowledged.
 
 
-[Full record](.hoh/receipts/loop-0007/tester-cea15b645346.json)
 
 ### Meta
 
@@ -927,21 +849,18 @@ Partial. Village v4 Continue and the seeded Meadow draught loop worked. Cold Vil
 Cycle 6 plans a playable Village inventory backed by one item and equipment record, with two cold-loading repairs measured through responsive control. Tester verified Riverside arrival, but did not verify the Meadow repair because control returned later despite smaller frame spikes.
 
 
-[Full record](.hoh/receipts/loop-0006/planner-7c7a3edcd4f5.json)
 
 ### Developer
 
 Village inventory now supports inspecting the opening items, equipping or unequipping the Patrol Sword, and continuing from a v3 checkpoint. The build loaded, both native tests passed, and normal PIE input exercised the flow. Both cold-loading issues remain unresolved. The inventory was captured at nominal 1080p and 720p in windowed PIE.
 
 
-[Full record](.hoh/receipts/loop-0006/developer-c403e9ff3491.json)
 
 ### Tester
 
 Cycle 6 partial. Independently verified the Village inventory, equip/unequip and v3 Continue, and submitted ISSUE-0024 for closure. Both cold loading repairs remain unresolved. Filed three defects and five feature gaps. Meadow death recovery and the streamed Riverside clue worked. PIE stopped and both original saves were unchanged. GitHub and README delivery for this batch are not yet acknowledged.
 
 
-[Full record](.hoh/receipts/loop-0006/tester-477b5efbe44d.json)
 
 ### Meta
 
@@ -960,21 +879,18 @@ Cycle 6 partial. Independently verified the Village inventory, equip/unequip and
 Cycle 5 will finish the playable Dark Ruins Riverside arrival and target the reproduced 3.48-second cold Meadow stall. Cycle 4 restored normal Village input and verified the sentry fix, which is closed in the local ledger and remains a regression check.
 
 
-[Full record](.hoh/receipts/loop-0005/planner-fe9301926179.json)
 
 ### Developer
 
 Cycle 5 saved the playable Riverside arrival and verified its native bank route and lookout clue in direct and streamed PIE. Two comparable cold Meadow runs peaked at 365.7 ms and 393.3 ms and returned control in 5.93 s and 5.74 s. The prior cold peak was 3.48 s. Both repairs are ready for independent Tester verification.
 
 
-[Full record](.hoh/receipts/loop-0005/developer-f26690f09c1b.json)
 
 ### Tester
 
 Cycle 5 is partial. Riverside reopened, streamed and supported a normal lookout survey in both PIE modes. ISSUE-0014 was submitted for closure. Cold Meadow peaks were 622.1 and 702.6 ms, but handback took 13.28 and 13.67 s versus 10.31 s. ISSUE-0009 stays open. Submitted two new defects and two source-confirmed feature gaps. Meadow death restored the existing checkpoint, and both original saves were unchanged. GitHub and README acknowledgements are pending.
 
 
-[Full record](.hoh/receipts/loop-0005/tester-435db5aaa3ea.json)
 
 ### Meta
 
@@ -991,21 +907,18 @@ Cycle 5 is partial. Riverside reopened, streamed and supported a normal lookout 
 Cycle 4 prioritizes restoring a compiled, loaded UE 5.8 build, then finishing the playable Dark Ruins Riverside arrival and retesting the Meadow sentry and first-entry stall. Both repairs remain open and unverified, and Riverside diagnostic entry does not advance the campaign.
 
 
-[Full record](.hoh/receipts/loop-0004/planner-564e3e2f37a1.json)
 
 ### Developer
 
 Cycle 4 recovered the UE 5.8 native build and confirmed both Aelor modules loaded in the owned editor. PIE did not become playable. Riverside remains unsaved, both Meadow retests are outstanding, and all three assigned issues remain open. The original saves are unchanged.
 
 
-[Full record](.hoh/receipts/loop-0004/developer-7cdb362511b4.json)
 
 ### Tester
 
 Cycle 4 is partial. The current build loaded and accepted normal player input. The Meadow sentry fix was independently verified and submitted for closure. The first Meadow entry still hit a 3.48 s frame, compared with 0.36 s warm, and the canonical Riverside map is still missing. Three new gaps cover the Old Lamp reveal, fire cast and chapter minimap. Both original saves are unchanged. GitHub and README delivery are pending acknowledgment.
 
 
-[Full record](.hoh/receipts/loop-0004/tester-a2c14faba572.json)
 
 ### Meta
 
@@ -1022,21 +935,18 @@ Cycle 4 is partial. The current build loaded and accepted normal player input. T
 Cycle 3 plans a playable Riverside arrival in the selected Dark Ruins setting, with independent entry checks and no campaign skip. The two assigned Meadow repairs target the sentry that never engaged at melee range and the 3.24-second first-entry frame.
 
 
-[Full record](.hoh/receipts/loop-0003/planner-e51fc59a1d49.json)
 
 ### Developer
 
 Cycle 3 source is saved and checkpointed. The Riverside reference is staged, but the playable map was not saved. The native compiler stalled before linking, so the Meadow repairs were not playtested and both issues remain open.
 
 
-[Full record](.hoh/receipts/loop-0003/developer-05bae2eb2dd0.json)
 
 ### Tester
 
 Cycle 3 QA is blocked by an unloaded native build and the missing canonical Riverside map. Both Meadow repairs remain untested. Static QA submitted four new findings and one follow-up, with no closures. Original saves are unchanged. GitHub delivery is not yet acknowledged.
 
 
-[Full record](.hoh/receipts/loop-0003/tester-7c6f1bde84be.json)
 
 ### Meta
 
@@ -1053,7 +963,6 @@ Cycle 3 QA is blocked by an unloaded native build and the missing canonical Rive
 Cycle 2 plans a streamable Meadow entry where players defeat one guard, light the first beacon, and reload the checkpoint. It also assigns two repairs for the Village opening: the sword visible before pickup and objective labels that cover Aelor. Meadow entry is diagnostic this cycle, and the campaign portal remains deferred.
 
 
-[Full record](.hoh/receipts/loop-0002/planner-0201f6e73f5b.json)
 
 ### Developer
 
@@ -1062,14 +971,12 @@ Cycle 2 plans a streamable Meadow entry where players defeat one guard, light th
 The UE 5.8 Meadow slice loads directly and through the diagnostic streamer. Developer self-check defeated the sentry with normal input, lit the first beacon and reloaded 1/6 with 110 XP and no respawn. The Village unarmed sword and objective label repairs are pending independent verification. The campaign portal is not part of this slice. Cold-entry hitching remains visible in the trace.
 
 
-[Full record](.hoh/receipts/loop-0002/developer-2e50ccf97130.json)
 
 ### Tester
 
 Partial. Independent PIE verified both Village fixes and Meadow’s first camp, beacon and isolated checkpoint. The sentry did not reliably engage at close range, and the first stream hit a 3.24-second frame. Submitted two verified closures, five new defects and two sword feature gaps. GitHub delivery is not yet acknowledged.
 
 
-[Full record](.hoh/receipts/loop-0002/tester-420a826bb3e6.json)
 
 ### Meta
 
@@ -1086,21 +993,18 @@ Partial. Independent PIE verified both Village fixes and Meadow’s first camp, 
 Cycle 1 targets a compiling UE 5.8 chapter-streaming foundation and the Viking Village opening from New Game through Isha’s commission to the first sword checkpoint. The candidate is not yet runtime-verified, and no issue repairs are assigned.
 
 
-[Full record](.hoh/receipts/loop-0001/planner-4f2615e33c5f.json)
 
 ### Developer
 
 UE 5.8 compiled and loaded the Viking Village opening. Normal input reached the sword checkpoint. Continue restored the actual save after an editor restart. P opened the pause menu, Resume returned control, and movement was observed.
 
 
-[Full record](.hoh/receipts/loop-0001/developer-04d8209b4d7e.json)
 
 ### Tester
 
 Cycle 1 is partial. Independent PIE verified New Game through the first sword checkpoint, Continue, direct Village boot, Pause/Resume and Quit. Six issue operations were submitted locally. An unearned sword is visible during the fresh jump. 1080p/fullscreen and standalone Quit remain unverified.
 
 
-[Full record](.hoh/receipts/loop-0001/tester-69ce8c1aab30.json)
 
 ### Meta
 

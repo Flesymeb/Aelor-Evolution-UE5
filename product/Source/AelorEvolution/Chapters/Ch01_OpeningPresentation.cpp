@@ -1,0 +1,312 @@
+#include "Chapters/Ch01_Village.h"
+
+#include "Animation/AnimSequence.h"
+#include "Camera/CameraActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Chapters/Ch01_Outpost.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/ChapterArrivalAssets.h"
+#include "Core/ChapterDirectorSubsystem.h"
+#include "Engine/Level.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/TargetPoint.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+#include "UI/AelorOpeningUI.h"
+
+void AAelorOpeningController::BindVillageSwordChest()
+{
+    auto* Target = Chest.Get();
+    const auto* Template = BowChest.Get();
+    if (!Target || !Template) return;
+
+    FActorSpawnParameters Spawn;
+    Spawn.OverrideLevel = Target->GetLevel();
+    Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    auto* Presentation = GetWorld()->SpawnActor<AAelorOutpostLandmark>(
+        Target->GetActorLocation(), Target->GetActorRotation(), Spawn);
+    if (!Presentation) return;
+    if (!Presentation->CopyChestPresentation(*Template))
+    {
+        Presentation->Destroy();
+        return;
+    }
+
+    // The authored landmark still owns collision, interaction, and quest identity.
+    Presentation->SetActorEnableCollision(false);
+    Presentation->Tags.Add(TEXT("Village_PatrolSwordChestPresentation"));
+    Target->Prop->SetVisibility(false);
+    Presentation->PresentChest(false, State.Step >= EOpeningStep::ClaimSupplies,
+        State.Step >= EOpeningStep::EquipSword, false);
+    SwordChestPresentation = Presentation;
+}
+
+void AAelorOpeningController::PresentFirstSwordDraw()
+{
+    bFirstSwordDrawQueued = false;
+    auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Hero || !State.Inventory.HasSwordEquipped()) return;
+    const FVector Hand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(FirstSwordDrawCamera), false, Hero);
+    if (!FrameChapterSubject(Hand, Hero->GetActorRightVector() + Hero->GetActorForwardVector() * .7,
+        148., 34., Query) || !BeginMeadowCinematic(*Hero->GetLevel(), 52.f)) return;
+    bFirstSwordDrawShot = true;
+    FirstSwordDrawAim = Hand;
+    if (!Hero->PlayFirstSwordDraw())
+    {
+        FinishMeadowCinematic(true);
+        return;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG01b first sword draw started"));
+}
+
+void AAelorOpeningController::TickFirstSwordDraw()
+{
+    auto* Camera = MeadowCamera.Get();
+    const auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (!Camera || !Hero) return;
+
+    const float Progress = FMath::SmoothStep(0.f, 2.9f, MeadowShotElapsed);
+    const FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, Progress);
+    const FVector Hand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
+    const FVector ChestHeight = Hero->GetActorLocation() + FVector(0, 0, 31);
+    const FVector Aim = FMath::Lerp(FirstSwordDrawAim, FMath::Lerp(Hand, ChestHeight, .32), .72);
+    Camera->SetActorLocationAndRotation(Position, (Aim - Position).Rotation());
+}
+
+namespace
+{
+bool PlayVillageClip(AAelorOpeningLandmark* Actor, const TCHAR* Path, bool bLoop)
+{
+    if (!Actor) return false;
+    const auto* Rig = Actor->Person->GetSkeletalMeshAsset();
+    auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(Path);
+    if (!Rig || !Clip || Rig->GetSkeleton() != Clip->GetSkeleton()) return false;
+    Actor->Person->PlayAnimation(Clip, bLoop);
+    return true;
+}
+}
+
+void AAelorOpeningController::BindVillageApproach(const ULevel& Level)
+{
+    VillageApproach.Reset();
+    const FName ApproachTags[] = {TEXT("CH01ApproachMarketEntry"), TEXT("CH01ApproachMarketTurn"),
+        TEXT("CH01ApproachVillageRoad"), TEXT("CH01ApproachVillageGate")};
+    for (const FName Tag : ApproachTags)
+        for (AActor* Actor : Level.Actors)
+            if (IsValid(Actor) && Actor->IsA<ATargetPoint>() && Actor->ActorHasTag(Tag))
+            {
+                VillageApproach.Add(Actor);
+                break;
+            }
+}
+
+AActor* AAelorOpeningController::VillageApproachWaypoint() const
+{
+    const APawn* Hero = GetPawn();
+    const auto* Host = Isha.Get();
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.Step != EOpeningStep::FindIsha ||
+        !Hero || !Host || FVector::DistSquared2D(Hero->GetActorLocation(), Host->GetActorLocation()) < FMath::Square(370.))
+        return nullptr;
+
+    const FVector Position = Hero->GetActorLocation();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageWaypoint), false, Hero);
+    Query.AddIgnoredActor(Host);
+    if (FVector::DistSquared2D(Position, Host->GetActorLocation()) <= FMath::Square(1100.) &&
+        !GetWorld()->LineTraceTestByChannel(Position, Host->GetActorLocation(), ECC_Visibility, Query))
+        return nullptr;
+
+    // The retained donor placed these anchors around the gate and corners.
+    // Prefer the furthest anchor in the direction of town that is reachable
+    // by a waist-height sweep. Keep the horizontal leg below a short block.
+    for (const auto& WeakPoint : VillageApproach)
+        if (auto* Point = WeakPoint.Get())
+        {
+            const FVector Destination = Point->GetActorLocation();
+            const double Distance = FVector::DistSquared2D(Position, Destination);
+            if (Distance <= FMath::Square(160.) || Distance > FMath::Square(1600.)) continue;
+            if (!GetWorld()->SweepTestByChannel(Position + FVector(0, 0, 20), Destination + FVector(0, 0, 20),
+                FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(26.f), Query))
+                return Point;
+        }
+    return nullptr;
+}
+
+void AAelorOpeningController::AddressIsha(bool bCommission)
+{
+    auto* Host = Isha.Get();
+    const APawn* Hero = GetPawn();
+    if (!Host || !Hero) return;
+    Host->SetActorRotation((Hero->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
+    if (bCommission && PlayVillageClip(Host, AelorArrivalAssets::IshaReach, false))
+    {
+        FTimerHandle RestoreIdle;
+        const TWeakObjectPtr<AAelorOpeningLandmark> Speaker = Host;
+        GetWorldTimerManager().SetTimer(RestoreIdle, FTimerDelegate::CreateWeakLambda(Host, [Speaker]
+        {
+            PlayVillageClip(Speaker.Get(), AelorArrivalAssets::IshaIdle, true);
+        }), 1.7f, false);
+    }
+
+    const FText Line = bCommission
+        ? NSLOCTEXT("AelorOpening", "Commission", "Isha: Veyn took my father, Oren. Take our Old Lamp, Aelor. Your sword is in the supply chest.")
+        : State.Ending == EAelorEnding::Complete
+            ? NSLOCTEXT("AelorOpening", "IshaHome", "Isha: Father is home. I can hear him singing to the lamps again.")
+            : State.Step < EOpeningStep::EquipSword
+                ? NSLOCTEXT("AelorOpening", "IshaSupplies", "Isha: Take the patrol sword and the draughts. The old road is dangerous now.")
+                : NSLOCTEXT("AelorOpening", "IshaRoad", "Isha: Follow the old road past the outpost. The lamp will show you where he went.");
+    SetFeedback(Line, bCommission ? 9.f : 5.f);
+}
+
+void AAelorOpeningController::PresentVillageRaid()
+{
+    auto* Host = Isha.Get();
+    const APawn* Hero = GetPawn();
+    if (!Host || !Hero) return;
+    const FVector Market = Host->GetActorLocation();
+    const FVector TowardRoad = (Hero->GetActorLocation() - Market).GetSafeNormal2D();
+    const FVector Side(-TowardRoad.Y, TowardRoad.X, 0);
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageRaidFloor), false, Hero);
+    Query.AddIgnoredActor(Host);
+
+    const auto Stage = [&](const TCHAR* MeshPath, const TCHAR* Clip, TConstArrayView<FVector> Sites,
+        const AAelorOpeningLandmark* Avoid) -> AAelorOpeningLandmark*
+    {
+        auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(MeshPath);
+        if (!Mesh)
+        {
+            UE_LOG(LogTemp, Warning, TEXT("Aelor: CG01 cast mesh unavailable %s"), MeshPath);
+            return nullptr;
+        }
+        for (const FVector& Site : Sites)
+        {
+            if (Avoid && FVector::DistSquared2D(Site, Avoid->GetActorLocation()) < FMath::Square(115.))
+                continue;
+            FHitResult Floor;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor, Site + FVector(0, 0, 160),
+                Site - FVector(0, 0, 240), ECC_Visibility, Query) ||
+                !Floor.GetActor() || Floor.GetActor()->GetLevel() != Host->GetLevel() ||
+                Floor.ImpactNormal.Z < .72 ||
+                FMath::Abs(Floor.ImpactPoint.Z + 88. - Site.Z) > 85.)
+                continue;
+
+            const FVector Center = FVector(Floor.ImpactPoint) + FVector(0, 0, 89);
+            if (GetWorld()->OverlapBlockingTestByProfile(Center, FQuat::Identity, TEXT("Pawn"),
+                FCollisionShape::MakeCapsule(31.f, 83.f), Query))
+                continue;
+            FActorSpawnParameters Spawn;
+            Spawn.OverrideLevel = Host->GetLevel();
+            Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+            auto* Actor = GetWorld()->SpawnActor<AAelorOpeningLandmark>(Center, (-TowardRoad).Rotation(), Spawn);
+            if (!Actor) continue;
+            Actor->SetActorEnableCollision(false);
+            Actor->Person->SetSkeletalMeshAsset(Mesh);
+            Actor->Person->SetRelativeLocation(FVector(0, 0, -89));
+            if (!PlayVillageClip(Actor, Clip, true))
+            {
+                UE_LOG(LogTemp, Warning, TEXT("Aelor: CG01 cast animation unavailable %s"), Clip);
+                Actor->Destroy();
+                return nullptr;
+            }
+            Query.AddIgnoredActor(Actor);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 actor staged mesh=%s at=%s"),
+                *Mesh->GetName(), *Center.ToCompactString());
+            return Actor;
+        }
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: CG01 could not find market footing for %s"), *Mesh->GetName());
+        return nullptr;
+    };
+
+    // Sample the existing road and market approach rather than placing
+    // the cast at a single offset that can intersect stall geometry.
+    const FVector OrenSites[] = {FVector(-1350, 2700, 206), FVector(-1220, 2740, 220),
+        Market + TowardRoad * 270. + Side * 135., FVector(-1150, 2570, 248)};
+    const FVector CaptorSites[] = {FVector(-1200, 2640, 236), FVector(-1100, 2600, 248),
+        FVector(-1310, 2830, 205), Market + TowardRoad * 415. + Side * 135.};
+    RaidOren = Stage(AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenIdle, OrenSites, nullptr);
+    if (auto* Oren = RaidOren.Get())
+        RaidCaptor = Stage(AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle, CaptorSites, Oren);
+    if (auto* Captor = RaidCaptor.Get(); Captor && RaidOren.IsValid())
+        Captor->SetActorRotation((RaidOren->GetActorLocation() - Captor->GetActorLocation()).Rotation());
+
+    const FVector Aim = Host->GetActorLocation() + FVector(0, 0, 45);
+    const FVector OrenFocus = RaidOren.IsValid() ? RaidOren->GetActorLocation() + FVector(0, 0, 38) : Aim;
+    const FVector CaptorFocus = RaidCaptor.IsValid() ? RaidCaptor->GetActorLocation() + FVector(0, 0, 55) : OrenFocus;
+    const FVector Action = (OrenFocus + CaptorFocus) * .5;
+    const FVector CastFocus[] = {OrenFocus, CaptorFocus};
+    if (!FrameChapterSubject(Action, Side, 440., 130., Query, CastFocus) &&
+        !FrameChapterSubject(Action, -Side, 420., 95., Query, CastFocus) &&
+        !FrameChapterSubject(OrenFocus, TowardRoad, 375., 55., Query) &&
+        !FrameChapterSubject(Aim, TowardRoad, 350., 45., Query))
+    {
+        FinishVillageRaid();
+        return;
+    }
+    if (!BeginMeadowCinematic(*Host->GetLevel(), 58.f))
+    {
+        FinishVillageRaid();
+        return;
+    }
+    bVillageRaidShot = true;
+    if (MeadowCinematicOverlay)
+        MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidStart", "Oren! Get back from the road!"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 start oren=%d captor=%d"), RaidOren.IsValid(), RaidCaptor.IsValid());
+}
+
+void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
+{
+    auto* Camera = MeadowCamera.Get();
+    auto* Host = Isha.Get();
+    if (!Camera || !Host) return;
+    const auto Crossed = [&](float Time) { return PreviousElapsed < Time && MeadowShotElapsed >= Time; };
+    if (Crossed(1.8f)) PlayVillageClip(RaidCaptor.Get(), AelorArrivalAssets::GuardAttack, false);
+    if (Crossed(2.3f))
+    {
+        PlayVillageClip(RaidOren.Get(), AelorArrivalAssets::OrenBound, true);
+        if (MeadowCinematicOverlay)
+            MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidOren", "Oren: Isha, the lamp! Keep it away from Veyn!"));
+    }
+    if (Crossed(6.7f))
+    {
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageRaidReaction), false, GetPawn());
+        Query.AddIgnoredActor(Host);
+        if (auto* Oren = RaidOren.Get()) Query.AddIgnoredActor(Oren);
+        if (auto* Captor = RaidCaptor.Get()) Query.AddIgnoredActor(Captor);
+        const FVector Toward = (Camera->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D();
+        if (FrameChapterSubject(Host->GetActorLocation() + FVector(0, 0, 47), Toward, 230., 43., Query))
+        {
+            Camera->SetActorLocationAndRotation(MeadowCameraStart, (MeadowCameraAim - MeadowCameraStart).Rotation());
+            if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+        }
+        PlayVillageClip(Host, AelorArrivalAssets::IshaReach, false);
+        if (MeadowCinematicOverlay)
+            MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidIsha", "Isha: Father!"));
+    }
+    if (Crossed(9.5f))
+    {
+        if (auto* Captor = RaidCaptor.Get()) Captor->SetActorHiddenInGame(true);
+        if (auto* Oren = RaidOren.Get()) Oren->SetActorHiddenInGame(true);
+        if (MeadowCinematicOverlay)
+            MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidOath", "Isha: Aelor will come. I'll meet him at the market."));
+    }
+    const float Start = MeadowShotElapsed < 6.7f ? 0.f : 6.7f;
+    const float End = Start == 0.f ? 6.7f : 15.f;
+    const FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd,
+        FMath::SmoothStep(Start, End, MeadowShotElapsed));
+    Camera->SetActorLocationAndRotation(Position, (MeadowCameraAim - Position).Rotation());
+}
+
+void AAelorOpeningController::FinishVillageRaid()
+{
+    const bool bWasPlaying = bVillageRaidShot;
+    bVillageRaidShot = false;
+    if (auto* Captor = RaidCaptor.Get()) Captor->Destroy();
+    if (auto* Oren = RaidOren.Get()) Oren->Destroy();
+    RaidCaptor.Reset();
+    RaidOren.Reset();
+    if (bWasPlaying)
+    {
+        PlayVillageClip(Isha.Get(), AelorArrivalAssets::IshaIdle, true);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 cleaned up elapsed=%.2f"), MeadowShotElapsed);
+    }
+}

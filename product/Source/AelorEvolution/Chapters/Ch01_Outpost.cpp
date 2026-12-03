@@ -89,6 +89,22 @@ AAelorOutpostLandmark::AAelorOutpostLandmark()
     LatchLight->SetLightColor(FLinearColor(1.f, .24f, .035f));
 }
 
+bool AAelorOutpostLandmark::CopyChestPresentation(const AAelorOutpostLandmark& Source)
+{
+    if (!Source.Prop->GetStaticMesh() || !Source.Lid->GetStaticMesh()) return false;
+    const auto CopyMesh = [](UStaticMeshComponent& Target, const UStaticMeshComponent& Original)
+    {
+        Target.SetStaticMesh(Original.GetStaticMesh());
+        Target.SetRelativeTransform(Original.GetRelativeTransform());
+    };
+    CopyMesh(*Prop, *Source.Prop);
+    LidHinge->SetRelativeLocation(Source.LidHinge->GetRelativeLocation());
+    CopyMesh(*Lid, *Source.Lid);
+    LatchLight->SetIntensity(0.f);
+    Interaction->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    return true;
+}
+
 void AAelorOutpostLandmark::PresentChest(bool bLocked, bool bOpen, bool bClaimed, bool bPlayCue)
 {
     LidHinge->SetRelativeRotation(FRotator(bOpen ? -82.f : 0.f, 0.f, 0.f));

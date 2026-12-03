@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
@@ -36,6 +37,7 @@ class ATargetPoint;
 class AAelorFieldArrow;
 class USoundBase;
 class UParticleSystem;
+class UParticleSystemComponent;
 class UAnimSequence;
 class UAnimMontage;
 struct FStreamableHandle;
@@ -133,6 +135,18 @@ class UNiagaraComponent;
 enum class EAelorSwordCue : uint8;
 enum class EAelorSwordContact : uint8;
 
+// The authored two-edge emitter samples these points on the visible blade.
+UCLASS()
+class UAelorPatrolBladeComponent : public UStaticMeshComponent
+{
+    GENERATED_BODY()
+public:
+    static const FName BladeHeel;
+    static const FName BladeTip;
+    virtual FTransform GetSocketTransform(FName SocketName, ERelativeTransformSpace Space = RTS_World) const override;
+    virtual bool DoesSocketExist(FName SocketName) const override;
+};
+
 UCLASS()
 class AAelorOpeningPawn : public ACharacter
 {
@@ -162,6 +176,8 @@ public:
     void HideSwordVisual() { SetSwordVisible(false); }
     bool IsBusyForInventory() const;
     void CancelStrike();
+    bool PlayFirstSwordDraw();
+    void StopFirstSwordDraw();
     void OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCue Cue);
     bool DefendAgainst(AActor& Attacker, int32& Damage, bool bBlockable);
     void CancelDodge();
@@ -211,6 +227,8 @@ private:
     bool CanUseSword() const;
     void StartSwordSegment(int32 Segment);
     void OnSwordMontageEnded(UAnimMontage* Montage, bool bInterrupted);
+    void StartSwordTrail();
+    void EndSwordTrail(bool bImmediate);
     void ResolveStrike();
     void PlaySwordContact(EAelorSwordContact Outcome, AActor* Target, const FVector& Point, const FVector& Normal);
     void PlaySwordSound(USoundBase* Sound, const FVector& Point, float Volume, float Pitch = 1.f);
@@ -226,7 +244,7 @@ private:
     void JumpReleased() { StopJumping(); }
     UPROPERTY(VisibleAnywhere) TObjectPtr<USpringArmComponent> Boom;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UCameraComponent> View;
-    UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Sword;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<UAelorPatrolBladeComponent> Sword;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> CinematicLamp;
     UPROPERTY() TObjectPtr<USceneComponent> CinematicLampGrip;
     float LampLiftDuration = 0.f;
@@ -278,6 +296,8 @@ private:
     TSharedPtr<FStreamableHandle> SwordAssets;
     TWeakObjectPtr<UAnimInstance> SwordActionOwner;
     UPROPERTY() TObjectPtr<UAnimMontage> SwordMontage;
+    UPROPERTY() TObjectPtr<UAnimMontage> FirstSwordDrawMontage;
+    TWeakObjectPtr<UParticleSystemComponent> SwordTrail;
     UPROPERTY() TObjectPtr<UAnimMontage> GuardMontage;
     UPROPERTY() TObjectPtr<UAnimMontage> HurtMontage;
     FTimerHandle SwordHitStopTimer;
@@ -435,9 +455,27 @@ private:
     void UseRiversideReturn();
     bool CommitVillageReturn(const FOpeningState& Progress);
     void PresentVillageEpilogue();
+    void PresentFirstSwordDraw();
+    void PresentVillageRaid();
+    void TickVillageRaid(float PreviousElapsed);
+    void FinishVillageRaid();
+    void AddressIsha(bool bCommission);
+    AActor* VillageApproachWaypoint() const;
+    void BindVillageApproach(const ULevel& Level);
+    TArray<TWeakObjectPtr<AActor>> VillageApproach;
+    bool bVillageRaidShot = false;
+    TWeakObjectPtr<AAelorOpeningLandmark> RaidCaptor;
+    TWeakObjectPtr<AAelorOpeningLandmark> RaidOren;
+    void BindVillageSwordChest();
+    void TickFirstSwordDraw();
+    bool bFirstSwordDrawQueued = false;
+    bool bFirstSwordDrawShot = false;
+    TWeakObjectPtr<AAelorOutpostLandmark> SwordChestPresentation;
+    FVector FirstSwordDrawAim = FVector::ZeroVector;
     void TickVillageReunion(float PreviousElapsed);
     void TickVillageWelcome();
-    void StageVillageWelcome(AAelorOpeningLandmark& Host, const APawn& Hero, AActor* Oren);
+    void StageVillageWelcome(AAelorOpeningLandmark& Host, const APawn& Hero, AActor* Oren, bool bOpening = false);
+    bool bVillageSkyRefreshPending = false;
     void GreetVillageResident(int32 Index, const AActor& Visitor);
     void RestoreVillageReunionPoses();
     void FinishVillageEpilogue();
@@ -454,7 +492,8 @@ private:
     TSet<int32> VillageGreetingsHeard;
     static bool HasRiversideBeaconHistory(const TSet<FName>& Lit);
     bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
-        const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit = [] { return true; });
+        const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit = [] { return true; },
+        const FTransform* OverrideAnchor = nullptr);
     friend class AAelorOpeningPawn;
     void UseMeadowTarget(AAelorOpeningLandmark& Target);
     AActor* MeadowObjective() const;

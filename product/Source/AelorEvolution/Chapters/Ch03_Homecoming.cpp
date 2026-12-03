@@ -266,16 +266,18 @@ void AAelorOpeningController::PresentVillageEpilogue()
     }
 }
 
-void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, const APawn& Hero, AActor* Oren)
+void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, const APawn& Hero, AActor* Oren, bool bOpening)
 {
     VillageResidents.SetNum(UE_ARRAY_COUNT(WelcomeRoles));
     VillageGreetingsHeard.Reset();
-    const FVector Anchor = Host.GetActorLocation();
-    const FVector Forward = (Hero.GetActorLocation() - Anchor).GetSafeNormal2D();
+    const FVector Forward = (Hero.GetActorLocation() - Host.GetActorLocation()).GetSafeNormal2D();
     const FVector Side(-Forward.Y, Forward.X, 0);
     for (int32 Index = 0; Index < VillageResidents.Num(); ++Index)
     {
         const FWelcomeRole& ResidentRole = WelcomeRoles[Index];
+        const auto* Supply = Chest.Get();
+        const FVector Anchor = bOpening && Index == 0 && Supply
+            ? Supply->GetActorLocation() + FVector(0, 0, 88) : Host.GetActorLocation();
         auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(ResidentRole.Mesh);
         if (!Mesh) continue;
         const double Sign = Index == 0 ? 1. : -1.;
@@ -285,6 +287,7 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
         {
             const FVector Site = Anchor + Offset;
             if (FVector::Dist2D(Site, Hero.GetActorLocation()) < 205. ||
+                (bOpening && Supply && FVector::Dist2D(Site, Supply->GetActorLocation()) < 205.) ||
                 (Oren && FVector::Dist2D(Site, Oren->GetActorLocation()) < 205.)) continue;
             FVector Point;
             if (!FindStandingPoint(Host, Site, &Hero, Oren, Point)) continue;
@@ -295,7 +298,9 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
             auto* Resident = GetWorld()->SpawnActor<AAelorOpeningLandmark>(Point,
                 (Anchor - Point).GetSafeNormal2D().Rotation(), Spawn);
             if (!Resident) continue;
-            Resident->Tags.Add(ResidentRole.Tag);
+            Resident->Tags.Add(bOpening
+                ? (Index == 0 ? TEXT("Village_Opening_Quartermaster") : TEXT("Village_Opening_Scout"))
+                : ResidentRole.Tag);
             Resident->Person->SetSkeletalMesh(Mesh);
             if (ResidentRole.Mesh == AelorArrivalAssets::QuartermasterMesh)
             {
@@ -350,7 +355,19 @@ void AAelorOpeningController::TickVillageWelcome()
             continue;
         VillageGreetingsHeard.Add(Index);
         GreetVillageResident(Index, *Hero);
-        SetFeedback(WelcomeRoles[Index].Line, 4.f);
+        FText Line = WelcomeRoles[Index].Line;
+        if (State.Ending == EAelorEnding::None)
+        {
+            if (Index == 0)
+                Line = State.Inventory.HasSwordEquipped()
+                    ? LOCTEXT("QuartermasterEquipped", "Quartermaster: Keep that edge up. The outpost guards rush in pairs.")
+                    : LOCTEXT("QuartermasterOpening", "Quartermaster: Your patrol sword and draughts are in that chest, Aelor.");
+            else
+                Line = State.bBowChestClaimed
+                    ? LOCTEXT("ScoutArmed", "Scout: Watch Ridge overlooks the road. Make that bow count.")
+                    : LOCTEXT("ScoutOpening", "Scout: They took the outpost. Clear the guards and you can reach the bow chest.");
+        }
+        SetFeedback(Line, 5.f);
         return;
     }
 }

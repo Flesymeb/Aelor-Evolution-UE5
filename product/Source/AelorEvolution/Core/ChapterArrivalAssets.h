@@ -7,6 +7,7 @@ namespace AelorArrivalAssets
 {
 inline constexpr TCHAR Greystone[] = TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Meshes/Greystone.Greystone");
 inline constexpr TCHAR TravelAnim[] = TEXT("/Game/Aelor/Animation/Unarmed/ABP_AelorUnarmedTravel.ABP_AelorUnarmedTravel_C");
+inline constexpr TCHAR FirstSwordDraw[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/LevelStart.LevelStart");
 inline constexpr TCHAR PatrolSword[] = TEXT("/Game/MS/3D/Sword_uitlbiaga/SM_Sword_uitlbiaga_00_N1.SM_Sword_uitlbiaga_00_N1");
 inline constexpr TCHAR BeaconLantern[] = TEXT("/Game/CustomAssets/Lantern_00/SM_Lantern_00_N1.SM_Lantern_00_N1");
 inline constexpr TCHAR LampRekindle[] = TEXT("/Game/Evolution/Animation/A_AelorLampRekindle.A_AelorLampRekindle");

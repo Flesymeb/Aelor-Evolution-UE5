@@ -101,7 +101,7 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     View->FieldOfView = 82.f;
     GetMesh()->SetRelativeLocationAndRotation(FVector(0, 0, -88.f), FRotator(0, -90.f, 0));
     GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    Sword = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PatrolSword"));
+    Sword = CreateDefaultSubobject<UAelorPatrolBladeComponent>(TEXT("PatrolSword"));
     Sword->SetupAttachment(GetMesh(), SwordSocket);
     Sword->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Sword->SetVisibility(false);
@@ -327,12 +327,14 @@ bool AAelorOpeningPawn::EquipSwordVisual()
         Sword->SetStaticMesh(SwordMesh);
     }
     if (!Sword->GetStaticMesh()) return false;
-    // The mesh uses a centered pivot. Its crossguard is at local Z=-30 cm
-    // and the usable grip centers at Z=-40 cm on the exported LOD 0 geometry.
-    const FRotator GripRotation(0, 0, 90);
-    const FVector PalmInSocket(4, 1, 0);
-    const FVector GripInSword(0, 0, -40);
-    Sword->SetRelativeLocationAndRotation(PalmInSocket - GripRotation.RotateVector(GripInSword), GripRotation);
+    // Align the replacement crossguard and blade axis against Greystone's
+    // original sword_bottom / sword_top in hand_r space. The replacement
+    // crossguard is at local Z=-30 cm on its centered mesh.
+    const FVector GuardInHand(-6.96, 2.91, 0.);
+    const FVector BladeInHand = FVector(0., -9.51, 50.57).GetSafeNormal();
+    const FQuat GripRotation = FQuat::FindBetweenNormals(FVector::UpVector, BladeInHand);
+    const FVector GuardInSword(0, 0, -30.);
+    Sword->SetRelativeLocationAndRotation(GuardInHand - GripRotation.RotateVector(GuardInSword), GripRotation);
     Sword->SetVisibility(true);
     PrimeSwordAssets();
     return true;
@@ -635,10 +637,26 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
             }
         if (!Arrival) return false;
     }
+    // The authored chapter start currently stands at the market. Use the
+    // surveyed exterior road for a fresh campaign, before the gate waypoint.
+    TOptional<FTransform> Exterior;
+    if (ModeBeforeArrival == EMode::Title && !bContinueRequested && !bArrivalDiagnostic &&
+        ArrivalProgress.Ending == EAelorEnding::None)
+    {
+        const FVector Road(600, 460, 0);
+        FHitResult Floor;
+        if (!GetWorld()->LineTraceSingleByChannel(Floor, Road + FVector(0, 0, 220),
+            Road - FVector(0, 0, 70), ECC_Visibility,
+            FCollisionQueryParams(SCENE_QUERY_STAT(VillageExteriorRoad), false, GetPawn())) ||
+            !Floor.GetActor() || Floor.GetActor()->GetLevel() != Level || Floor.ImpactNormal.Z < .72)
+            return false;
+        const FVector Facing = FVector(-400, 400, 0) - Road;
+        Exterior.Emplace(Facing.Rotation(), FVector(Floor.ImpactPoint) + FVector(0, 0, 94));
+    }
     if (!SpawnAt(*Arrival, ArrivalProgress, DestIsha, DestChest, [this]
     {
         return !bReturnToVillage || CommitVillageReturn(ArrivalProgress);
-    })) return false;
+    }, Exterior.IsSet() ? &Exterior.GetValue() : nullptr)) return false;
     if (bReturnToVillage && RiversideArrival.IsValid())
     {
         HomewardRetiringLevel = RiversideArrival->GetLevel();
@@ -649,6 +667,8 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     LockOldRiverside();
     Isha = DestIsha;
     Chest = DestChest;
+    BindVillageApproach(*Level);
+    bVillageSkyRefreshPending = !bArrivalDiagnostic && ArrivalProgress.Ending == EAelorEnding::None;
     if (ArrivalProgress.Ending == EAelorEnding::None)
     {
         BindOutpost(*Level);
@@ -658,9 +678,10 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
 }
 
 bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
-    const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit)
+    const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit, const FTransform* OverrideAnchor)
 {
-    const FVector Anchor = Arrival.GetActorLocation();
+    const FVector Anchor = OverrideAnchor ? OverrideAnchor->GetLocation() : Arrival.GetActorLocation();
+    const FRotator Facing = OverrideAnchor ? OverrideAnchor->Rotator() : Arrival.GetActorRotation();
     UWorld* World = GetWorld();
     const ULevel* RetiringLevel = bReturnToVillage && RiversideArrival.IsValid()
         ? RiversideArrival->GetLevel() : nullptr;
@@ -728,7 +749,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
     const bool bPreviousCollision = IsValid(PreviousPawn) && PreviousPawn->GetActorEnableCollision();
     if (bPreviousCollision) PreviousPawn->SetActorEnableCollision(false);
     auto* OpeningPawn = GetWorld()->SpawnActor<AAelorOpeningPawn>(
-        AAelorOpeningPawn::StaticClass(), SpawnPoint, Arrival.GetActorRotation(), Spawn);
+        AAelorOpeningPawn::StaticClass(), SpawnPoint, Facing, Spawn);
     if (bPreviousCollision) PreviousPawn->SetActorEnableCollision(true);
     if (!OpeningPawn)
     {
@@ -751,7 +772,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
     }
     bCommitted = true;
     if (IsValid(PreviousPawn)) PreviousPawn->Destroy();
-    SetControlRotation(FRotator(-9, Arrival.GetActorRotation().Yaw, 0));
+    SetControlRotation(FRotator(-9, Facing.Yaw, 0));
     if (ArrivalRequestTime > 0.)
         UE_LOG(LogTemp, Display, TEXT("Aelor: pawn possessed id=%s ms=%.1f"),
             *ArrivalChapter.ToString(), (FPlatformTime::Seconds() - ArrivalRequestTime) * 1000.);
@@ -773,8 +794,9 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         }
         UE_LOG(LogTemp, Warning, TEXT("Aelor: Homeward source retirement exceeded wait budget"));
     }
-    if (HomewardRetirementDeadline > 0.)
+    if (HomewardRetirementDeadline > 0. || bVillageSkyRefreshPending)
     {
+        bVillageSkyRefreshPending = false;
         HomewardRetirementDeadline = 0.;
         HomewardRetiringLevel.Reset();
         // The Village skylight may have captured while Riverside was still visible.
@@ -794,7 +816,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
             USkyLightComponent::UpdateSkyCaptureContents(GetWorld());
             GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(
                 this, [this, bDirect] { CompleteArrival(bDirect); }));
-            UE_LOG(LogTemp, Display, TEXT("Aelor: Village skylight recapture queued after Riverside retirement"));
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Village skylight recapture queued after streamed arrival"));
             return;
         }
     }
@@ -806,6 +828,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     ActiveChapter = ArrivalChapter;
     bCheckpointWritten = bContinueRequested;
     bFirstEquipPending = false;
+    bFirstSwordDrawQueued = false;
     Feedback = FText::GetEmpty();
     Focus.Reset();
     Mode = EMode::Playing;
@@ -840,9 +863,14 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         return;
     }
     PresentVillageGate();
+    BindVillageSwordChest();
+    if (auto* Host = Isha.Get())
+        if (const APawn* Hero = GetPawn()) StageVillageWelcome(*Host, *Hero, nullptr, true);
     if (auto* Crate = BowChest.Get())
         Crate->PresentChest(State.OutpostDefeats.Num() < 2, State.bBowChestOpened, State.bBowChestClaimed, false);
     if (State.Step == EOpeningStep::Checkpoint) PrimeOutpost();
+    if (!bDirect && !bContinueRequested && State.Step == EOpeningStep::FindIsha)
+        PresentVillageRaid();
     UE_LOG(LogTemp, Display, TEXT("Aelor: opening ready direct=%d continue=%d step=%d level=%d xp=%d points=%d sword=%d medicine=%d lamp=%d active_skills=%d"),
         bDirect, bContinueRequested, static_cast<int32>(State.Step), State.Level, State.XP, State.SkillPoints,
         State.Inventory.Count(FAelorInventory::PatrolSword), State.Inventory.Count(FAelorInventory::HealingDraught),
@@ -977,6 +1005,7 @@ void AAelorOpeningController::CloseInventory()
         if (bRiversideSavePending)
             SetFeedback(LOCTEXT("RiversidePackSave", "Checkpoint unavailable. Press E to retry."), 0.f);
     }
+    if (bFirstSwordDrawQueued) PresentFirstSwordDraw();
     UE_LOG(LogTemp, Display, TEXT("Aelor: inventory closed"));
 }
 
@@ -1004,6 +1033,8 @@ AActor* AAelorOpeningController::ObjectiveTarget() const
 
 FVector AAelorOpeningController::ObjectivePoint() const
 {
+    if (const auto* Waypoint = VillageApproachWaypoint())
+        return Waypoint->GetActorLocation() + FVector(0, 0, 115);
     if (const auto* Target = Cast<AAelorOpeningLandmark>(ObjectiveTarget())) return Target->GetMarkerPoint();
     if (const auto* Actor = ObjectiveTarget()) return Actor->GetActorLocation() + FVector(0, 0, 170);
     return FVector::ZeroVector;
@@ -1018,6 +1049,9 @@ FText AAelorOpeningController::ObjectiveName() const
         return CanUseVillagePortal(State) && RidgeMarker.IsValid() ? LOCTEXT("PortalName", "Meadow Gate") :
             State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
             State.bBowChestClaimed ? LOCTEXT("RidgeName", "Watch Ridge") : LOCTEXT("BowChestName", "Bow Chest");
+    if (const auto* Waypoint = VillageApproachWaypoint())
+        return Waypoint->ActorHasTag(TEXT("CH01ApproachVillageGate"))
+            ? LOCTEXT("VillageGateWaypoint", "Village Gate") : LOCTEXT("MarketWaypoint", "Village Market");
     return State.Step == EOpeningStep::FindIsha ? LOCTEXT("IshaName", "Isha") : LOCTEXT("ChestName", "Supply Chest");
 }
 
@@ -1042,6 +1076,7 @@ FText AAelorOpeningController::FocusText() const
     if (Focus.Get() == RidgeMarker.Get() && CanUseVillagePortal(State))
         return State.bVillagePortalRestored ? LOCTEXT("EnterGate", "E   Enter Meadow")
             : LOCTEXT("RestoreGate", "E   Restore with the Old Lamp");
+    if (Focus.Get() == Isha.Get()) return LOCTEXT("TalkPrompt", "E   Speak with Isha");
     if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
     if (Focus.Get() == RiversideVictoryLoot.Get()) return LOCTEXT("VictoryLootPrompt", "E   Take victory spoils");
     if (Focus.Get() == RiversideReturn.Get()) return LOCTEXT("HomePrompt", "E   Return to the village");
@@ -1051,7 +1086,6 @@ FText AAelorOpeningController::FocusText() const
     if (IsMeadow()) return MeadowPrompt();
     switch (State.Step)
     {
-        case EOpeningStep::FindIsha: return LOCTEXT("TalkPrompt", "E   Speak with Isha");
         case EOpeningStep::OpenChest: return LOCTEXT("OpenPrompt", "E   Open supply chest");
         case EOpeningStep::ClaimSupplies: return LOCTEXT("ClaimPrompt", "E   Take sword and medicine");
         case EOpeningStep::EquipSword: return LOCTEXT("EquipPrompt", "E   Equip patrol sword");
@@ -1080,6 +1114,8 @@ void AAelorOpeningController::UpdateFocus()
         (State.Step == EOpeningStep::Checkpoint ? FindOutpostFocus() :
             Cast<AAelorOpeningLandmark>(ObjectiveTarget()));
     AAelorOpeningLandmark* Next = Candidate && CanUse(*Candidate) ? Candidate : nullptr;
+    if (ActiveChapter == UChapterDirectorSubsystem::VillageId && !Next)
+        if (auto* Host = Isha.Get(); Host && CanUse(*Host)) Next = Host;
     if (IsRiverside())
         if (auto* Loot = RiversideVictoryLoot.Get(); Loot && CanUse(*Loot))
             if (!Next || FVector::DistSquared2D(GetPawn()->GetActorLocation(), Loot->GetActorLocation()) <
@@ -1125,7 +1161,9 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
     TickRidge();
     if (IsMeadow()) TickMeadow();
     if (IsRiverside()) TickRiverside();
-    if (State.Ending == EAelorEnding::Complete) TickVillageWelcome();
+    if (ActiveChapter == UChapterDirectorSubsystem::VillageId &&
+        (State.Ending == EAelorEnding::Complete || State.Ending == EAelorEnding::None))
+        TickVillageWelcome();
     UpdateFocus();
     if (FeedbackExpires > 0 && FPlatformTime::Seconds() >= FeedbackExpires)
         SetFeedback(FText::GetEmpty(), 0);
@@ -1179,16 +1217,22 @@ void AAelorOpeningController::UseFocusedTarget()
     if (IsMeadow()) { UseMeadowTarget(*Target); return; }
     if (Target == RidgeMarker.Get() && CanUseVillagePortal(State)) { UseVillagePortal(); return; }
     if (HasOutpostFocus()) { UseOutpostTarget(*Target); return; }
+    if (Target == Isha.Get() && State.Step != EOpeningStep::FindIsha)
+    {
+        AddressIsha(false);
+        return;
+    }
     if (State.Step != EOpeningStep::Checkpoint && Target != ObjectiveTarget()) return;
     switch (State.Step)
     {
         case EOpeningStep::FindIsha:
             if (!State.Inventory.TryAdd(FAelorInventory::OldLamp, 1)) return;
             State.Step = EOpeningStep::OpenChest;
-            SetFeedback(LOCTEXT("Commission", "Isha: Veyn took my father, Oren. Please bring him home. Take our Old Lamp, then fetch a sword from the supply chest."), 11.f);
+            AddressIsha(true);
             break;
         case EOpeningStep::OpenChest:
             State.Step = EOpeningStep::ClaimSupplies;
+            if (auto* Lid = SwordChestPresentation.Get()) Lid->PresentChest(false, true, false, true);
             SetFeedback(LOCTEXT("ChestOpen", "Supply chest opened."), 3.f);
             break;
         case EOpeningStep::ClaimSupplies:
@@ -1198,6 +1242,7 @@ void AAelorOpeningController::UseFocusedTarget()
                 return;
             }
             State.Step = EOpeningStep::EquipSword;
+            if (auto* Lid = SwordChestPresentation.Get()) Lid->PresentChest(false, true, true, false);
             SetFeedback(LOCTEXT("LootClaimed", "Taken from the supply chest: Patrol Sword and two healing draughts."), 4.f);
             break;
         case EOpeningStep::EquipSword:
@@ -1246,6 +1291,7 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
     {
         State.Step = EOpeningStep::Checkpoint;
         bFirstEquipPending = true;
+        bFirstSwordDrawQueued = true;
         SwordEquippedAt = FPlatformTime::Seconds();
         CSV_EVENT_GLOBAL(TEXT("AelorOutpostSwordEquipped"));
     }
@@ -1259,6 +1305,7 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
     OnStateChanged.Broadcast();
     UE_LOG(LogTemp, Display, TEXT("Aelor: inventory melee equipped=%d saved=%d step=%d"),
         State.Inventory.HasSwordEquipped(), bCheckpointWritten, static_cast<int32>(State.Step));
+    if (Mode == EMode::Playing && bFirstSwordDrawQueued) PresentFirstSwordDraw();
     return true;
 }
 

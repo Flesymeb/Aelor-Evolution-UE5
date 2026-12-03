@@ -11,10 +11,14 @@
 #include "Engine/AssetManager.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "NiagaraSystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleSystemComponent.h"
 #include "Perception/AISense_Hearing.h"
 #include "Sound/SoundBase.h"
 
@@ -64,6 +68,70 @@ void AddCue(UAnimMontage& Montage, EAelorSwordCue Cue, FName Name, float Fractio
 }
 }
 
+const FName UAelorPatrolBladeComponent::BladeHeel(TEXT("BladeHeel"));
+const FName UAelorPatrolBladeComponent::BladeTip(TEXT("BladeTip"));
+
+bool UAelorPatrolBladeComponent::DoesSocketExist(FName SocketName) const
+{
+    return SocketName == BladeHeel || SocketName == BladeTip || Super::DoesSocketExist(SocketName);
+}
+
+FTransform UAelorPatrolBladeComponent::GetSocketTransform(FName SocketName, ERelativeTransformSpace Space) const
+{
+    const UStaticMesh* Mesh = GetStaticMesh();
+    if (!Mesh || (SocketName != BladeHeel && SocketName != BladeTip))
+        return Super::GetSocketTransform(SocketName, Space);
+
+    const FBox BladeBounds = Mesh->GetBoundingBox();
+    const FTransform Local(FVector(0, 0, SocketName == BladeHeel ? -30. : BladeBounds.Max.Z));
+    if (Space == RTS_Component || Space == RTS_ParentBoneSpace) return Local;
+    const FTransform World = Local * GetComponentTransform();
+    if (Space == RTS_Actor && GetOwner())
+        return World.GetRelativeTransform(GetOwner()->GetActorTransform());
+    return World;
+}
+
+bool AAelorOpeningPawn::PlayFirstSwordDraw()
+{
+    auto* Anim = GetMesh()->GetAnimInstance();
+    auto* Montage = MakeActionMontage(*GetMesh(), AelorArrivalAssets::FirstSwordDraw, 2.7f);
+    if (!Anim || !Montage || Anim->Montage_Play(Montage) <= 0.f) return false;
+    FirstSwordDrawMontage = Montage;
+    return true;
+}
+
+void AAelorOpeningPawn::StopFirstSwordDraw()
+{
+    if (FirstSwordDrawMontage)
+        if (auto* Anim = GetMesh()->GetAnimInstance()) Anim->Montage_Stop(.10f, FirstSwordDrawMontage);
+    FirstSwordDrawMontage = nullptr;
+}
+
+void AAelorOpeningPawn::StartSwordTrail()
+{
+    EndSwordTrail(false);
+    auto* Trail = AelorArrivalAssets::FindLoaded<UParticleSystem>(AelorSwordAssets::Trail);
+    if (!Trail || !Sword->IsVisible()) return;
+    auto* Emitter = UGameplayStatics::SpawnEmitterAttached(Trail, Sword, NAME_None,
+        FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset,
+        true, EPSCPoolMethod::None, false);
+    if (!Emitter) return;
+    SwordTrail = Emitter;
+    Emitter->BeginTrails(UAelorPatrolBladeComponent::BladeHeel, UAelorPatrolBladeComponent::BladeTip,
+        ETrailWidthMode_FromCentre, 1.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: sword trail started segment=%d"), SwordSegment + 1);
+}
+
+void AAelorOpeningPawn::EndSwordTrail(bool bImmediate)
+{
+    if (auto* Emitter = SwordTrail.Get())
+    {
+        if (bImmediate) Emitter->DestroyComponent();
+        else Emitter->EndTrails();
+    }
+    SwordTrail.Reset();
+}
+
 void UAelorSwordNotify::Notify(USkeletalMeshComponent* Mesh, UAnimSequenceBase* Animation,
     const FAnimNotifyEventReference& EventReference)
 {
@@ -77,7 +145,7 @@ void AAelorOpeningPawn::PrimeSwordAssets()
     if (SwordAssets) return;
     TArray<FSoftObjectPath> Paths;
     for (const FLightAttack& Attack : Attacks) Paths.Emplace(Attack.Clip);
-    for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Whoosh,
+    for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Trail, AelorSwordAssets::Whoosh,
         AelorSwordAssets::FleshSound, AelorSwordAssets::MetalSound, AelorSwordAssets::StoneSound,
         AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::LegacyImpact})
         Paths.Emplace(Path);
@@ -159,12 +227,13 @@ void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCu
     switch (Cue)
     {
         case EAelorSwordCue::ContactOpen: bStrikeWindow = bStrikeSamplePending = true; break;
-        case EAelorSwordCue::ContactClose: bStrikeWindow = false; break;
+        case EAelorSwordCue::ContactClose: bStrikeWindow = false; EndSwordTrail(false); break;
         case EAelorSwordCue::ComboOpen: bComboWindow = true; break;
         case EAelorSwordCue::ComboClose: bComboWindow = false; break;
     }
     if (Cue == EAelorSwordCue::ContactOpen)
     {
+        StartSwordTrail();
         PlaySwordSound(AelorArrivalAssets::FindLoaded<USoundBase>(AelorSwordAssets::Whoosh),
             GetActorLocation(), .6f, 1.f + SwordSegment * .07f);
         UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword contact opened segment=%d"), SwordSegment + 1);
@@ -189,6 +258,7 @@ void AAelorOpeningPawn::OnSwordMontageEnded(UAnimMontage* Montage, bool bInterru
     SwordMontage = nullptr;
     bStriking = bStrikeWindow = bStrikeSamplePending = bComboWindow = bComboBuffered = false;
     StrikeHitActors.Reset();
+    EndSwordTrail(bInterrupted);
     if (bInterrupted) ClearSwordFeedback();
     if (bContinue) StartSwordSegment(Next);
 }
@@ -346,6 +416,7 @@ void AAelorOpeningPawn::ReactToMeadowHit(const FVector& Origin)
 
 void AAelorOpeningPawn::CancelStrike()
 {
+    EndSwordTrail(true);
     UAnimMontage* StrikeToStop = SwordMontage;
     UAnimMontage* HurtToStop = HurtMontage;
     SwordMontage = HurtMontage = nullptr;

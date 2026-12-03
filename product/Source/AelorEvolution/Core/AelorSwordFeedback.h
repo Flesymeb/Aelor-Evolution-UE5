@@ -6,6 +6,7 @@ enum class EAelorSwordContact : uint8 { Flesh, Shield, Wall, Block, Parry };
 
 namespace AelorSwordAssets
 {
+inline constexpr TCHAR Trail[] = TEXT("/Game/ParagonGrux/FX/Particles/Abilities/Primary/FX/P_MeleeTrails_Regular.P_MeleeTrails_Regular");
 inline constexpr TCHAR Whoosh[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/knifeSlice.knifeSlice");
 inline constexpr TCHAR FleshSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/chop.chop");
 inline constexpr TCHAR MetalSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/metalClick.metalClick");

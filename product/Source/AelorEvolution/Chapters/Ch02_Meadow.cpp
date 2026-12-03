@@ -1079,7 +1079,7 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
     constexpr float FinalGripDuration = 2.8f;
     const float GripTime = FinalLampGripView.IsSet() ? FinalGripDuration : 0.f;
-    const float ShotDuration = bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f + GripTime : MeadowBossRevealSubject.IsValid() ? 5.f
+    const float ShotDuration = bVillageRaidShot ? 15.f : bFirstSwordDrawShot ? 2.9f : bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f + GripTime : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : 3.6f;
     auto* Camera = MeadowCamera.Get();
     const float PreviousElapsed = MeadowShotElapsed;
@@ -1090,6 +1090,16 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
     if (!Camera || MeadowShotElapsed >= ShotDuration)
     {
         FinishMeadowCinematic(true);
+        return;
+    }
+    if (bVillageRaidShot)
+    {
+        TickVillageRaid(PreviousElapsed);
+        return;
+    }
+    if (bFirstSwordDrawShot)
+    {
+        TickFirstSwordDraw();
         return;
     }
     if (bRiversideArrivalShot)
@@ -1176,6 +1186,13 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
 {
     if (!bMeadowCinematic) return;
     bMeadowCinematic = false;
+    if (bVillageRaidShot) FinishVillageRaid();
+    if (bFirstSwordDrawShot)
+    {
+        bFirstSwordDrawShot = false;
+        if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->StopFirstSwordDraw();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01b handback restore=%d elapsed=%.2f"), bRestoreControl, MeadowShotElapsed);
+    }
     const bool bCrossing = bPillarCrossingShot;
     const bool bReunion = bVillageReunionShot;
     const bool bArrivalReveal = bRiversideArrivalShot;

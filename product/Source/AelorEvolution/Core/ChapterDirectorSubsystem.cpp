@@ -361,6 +361,8 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
         for (const TCHAR* Path : AelorArrivalAssets::Hero) RequiredArrivalPaths.Emplace(Path);
         if (bNeedsSword || ChapterId == RiversideId)
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::PatrolSword);
+        if (ChapterId == VillageId && !bNeedsReunion)
+            RequiredArrivalPaths.Emplace(AelorArrivalAssets::FirstSwordDraw);
         if (ChapterId == VillageId && bNeedsReunion)
             for (const TCHAR* Path : AelorArrivalAssets::VillageReunion) RequiredArrivalPaths.Emplace(Path);
         if (ChapterId == RiversideId)
@@ -372,6 +374,13 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
     }
     // Only the requested destination and equipment are required at handback.
     TArray<FSoftObjectPath> ArrivalPaths = RequiredArrivalPaths;
+    if (ChapterId == VillageId && !bNeedsReunion)
+        for (const TCHAR* Path : {AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenBound,
+            AelorArrivalAssets::OrenIdle, AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle,
+            AelorArrivalAssets::GuardAttack, AelorArrivalAssets::IshaReach, AelorArrivalAssets::IshaIdle,
+            AelorArrivalAssets::QuartermasterMesh, AelorArrivalAssets::QuartermasterIdle,
+            AelorArrivalAssets::QuartermasterGreeting, AelorArrivalAssets::SparrowMesh, AelorArrivalAssets::SparrowIdle})
+            ArrivalPaths.AddUnique(FSoftObjectPath(Path));
     if (ChapterId == RiversideId)
         for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) ArrivalPaths.AddUnique(FSoftObjectPath(Path));
     PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(ArrivalPaths));
