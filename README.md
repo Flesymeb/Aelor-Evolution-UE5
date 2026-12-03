@@ -22,6 +22,30 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 25</summary>
+
+### Planner
+
+Cycle 25 targets reachable Rampage counterplay and fixed-1080p Riverside timing, then completes the rescue with clearer CG05 and CG09 staging and a live Village welcome. Cycle 24 verified three repairs, but independent ordinary-input attempts ended in phase one. Meadow XP calibration and Win64 packaging remain deferred.
+
+
+[Full record](.hoh/receipts/loop-0025/planner-2197c61eafc4.json)
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+### Meta
+
+No Meta observation recorded for this round.
+
+</details>
+
+<details>
 <summary>Round 24</summary>
 
 ### Planner
