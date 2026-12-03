@@ -12,8 +12,6 @@ inline constexpr TCHAR RidgeSword[] = TEXT("/Game/Weapons/Blade_Talon/SM_Ridgewa
 inline constexpr TCHAR PatrolSword[] = TEXT("/Game/MS/3D/Sword_uitlbiaga/SM_Sword_uitlbiaga_00_N1.SM_Sword_uitlbiaga_00_N1");
 inline constexpr TCHAR BeaconLantern[] = TEXT("/Game/CustomAssets/Lantern_00/SM_Lantern_00_N1.SM_Lantern_00_N1");
 inline constexpr TCHAR LampRekindle[] = TEXT("/Game/Evolution/Animation/A_AelorLampRekindle.A_AelorLampRekindle");
-inline constexpr TCHAR BeaconCore[] = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-inline constexpr TCHAR BeaconGlow[] = TEXT("/Game/Aelor/Chapters/CH02/Portal/M_LampNetwork46.M_LampNetwork46");
 inline constexpr TCHAR BeaconChime[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/handleCoins.handleCoins");
 inline constexpr TCHAR GuardTell[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/metalClick.metalClick");
 inline constexpr TCHAR GuardMesh[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Meshes/Grux.Grux");
@@ -30,8 +28,16 @@ inline constexpr TCHAR BorisJog[] = TEXT("/Game/ParagonBoris/Characters/Heroes/B
 inline constexpr TCHAR BorisAttack[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Primary_A.Primary_A");
 inline constexpr TCHAR BorisChargeWindup[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Primary_B.Primary_B");
 inline constexpr TCHAR BorisDeath[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Death.Death");
-
 inline constexpr TCHAR BorisFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Boris_Skeleton_Absolute20261105.Hit_Boris_Skeleton_Absolute20261105");
+
+inline constexpr TCHAR GuardianMesh[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Mesh/SKM_StoneGolem.SKM_StoneGolem");
+inline constexpr TCHAR GuardianIdle[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_idle1.AS_StoneGolem_idle1");
+inline constexpr TCHAR GuardianJog[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_jogF.AS_StoneGolem_jogF");
+inline constexpr TCHAR GuardianWalk[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_walkF.AS_StoneGolem_walkF");
+inline constexpr TCHAR GuardianAttack[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_attack1.AS_StoneGolem_attack1");
+inline constexpr TCHAR GuardianChargeTell[] = TEXT("/Game/StoneGolem/Animations/AS_StoneGolem_attack2.AS_StoneGolem_attack2");
+inline constexpr TCHAR GuardianDeath[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_death1.AS_StoneGolem_death1");
+inline constexpr TCHAR GuardianFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_gethit1.AS_StoneGolem_gethit1");
 inline constexpr TCHAR ShockWarning[] = TEXT("/Game/Aelor/Chapters/CH03/M_RiverGroundWarning.M_RiverGroundWarning");
 inline constexpr TCHAR HeroHurt[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/A_RoadHitReaction.A_RoadHitReaction");
 
@@ -91,11 +97,12 @@ inline constexpr TCHAR HeroRoll[] = TEXT("/Game/Aelor/Animation/Unarmed/Clips/A_
 inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim, HeroRoll};
 
 inline constexpr const TCHAR* Meadow[] = {
-    Greystone, TravelAnim, HeroRoll, PatrolSword, BeaconLantern, LampRekindle, BeaconCore, BeaconGlow, BeaconChime,
+    Greystone, TravelAnim, HeroRoll, PatrolSword, BeaconLantern, LampRekindle, BeaconChime,
     GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath, GuardTell,
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,
-    BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup, BorisDeath, BorisFlinch, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
+    BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup, BorisDeath, BorisFlinch,
+    GuardianMesh, GuardianIdle, GuardianJog, GuardianWalk, GuardianAttack, GuardianChargeTell, GuardianDeath, GuardianFlinch, RiversideCore, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
 };
 
 template<class T>

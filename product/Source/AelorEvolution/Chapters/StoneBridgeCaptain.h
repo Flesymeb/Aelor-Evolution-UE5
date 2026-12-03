@@ -40,6 +40,8 @@ private:
     FVector ChargeOrigin = FVector::ZeroVector;
     TWeakObjectPtr<APawn> AttackVictim;
     UPROPERTY() TObjectPtr<UAnimSequence> ChargeClip;
+    UPROPERTY() TObjectPtr<UAnimSequence> ChargeTellClip;
+    double GuardianMeshFloor = -110.;
     UPROPERTY() TObjectPtr<class UDecalComponent> ShockDecal;
 };
 

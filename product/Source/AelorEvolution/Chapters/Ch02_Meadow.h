@@ -49,9 +49,9 @@ private:
     UPROPERTY() TObjectPtr<UPointLightComponent> BeaconLight;
     UPROPERTY() TObjectPtr<USoundBase> RekindleSound;
     UPROPERTY() TObjectPtr<UNiagaraComponent> PillarEffect;
-    UPROPERTY() TObjectPtr<UStaticMeshComponent> PillarShaft;
     TSharedPtr<FStreamableHandle> PillarAssets;
     FTimerHandle RouteLightTimer;
+    FVector FlameRestScale = FVector::OneVector;
 };
 
 UENUM()

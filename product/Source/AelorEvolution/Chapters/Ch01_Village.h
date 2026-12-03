@@ -157,6 +157,7 @@ protected:
 private:
     float ArmFraction = 1.f;
     float CloseOffset = 0.f;
+    FVector CameraOffset = FVector::ZeroVector;
 };
 
 UCLASS()
@@ -533,7 +534,10 @@ private:
     void TickRuinsApproach();
     void ResetRuinsEncounter();
     AActor* RuinsApproach() const;
+    int32 RuinsPatrolRemaining() const;
     bool NeedsRuinsAmbush() const;
+    void RetryRuinsPatrolCheckpoint();
+    void PlayForestWarning(const FVector& Position);
     void TryRevealRuins();
     bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
@@ -633,10 +637,15 @@ private:
     bool bBridgeVictoryPending = false;
     TSharedPtr<FStreamableHandle> RuinsDebrisAssets;
     double RuinsAmbushStarts = 0.;
+    double NextRuinsCheckpointAttempt = 0.;
+    bool bRuinsVictoryPending = false;
+    bool bRuinsAmbushShot = false;
+    bool bRuinsAmbushSeen = false;
     double RuinsAttackAfter = 0.;
     double NextRuinsSpawnAttempt = 0.;
     bool bRuinsSquadActive = false;
     bool bRuinsClueSeen = false;
+    bool bRuinsLampScouted = false;
     int32 SlopeRemaining() const;
     bool IsMeadowEncounterCleared(int32 Index) const;
     bool SpawnMeadowSquad(const AActor& Site, bool bRuins, const TSet<FName>& Defeated,

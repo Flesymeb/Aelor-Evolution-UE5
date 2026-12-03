@@ -3,10 +3,14 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 #include "UI/AelorOpeningUI.h"
 
 FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVector& Hit, bool bBlocked, float DeltaTime)
@@ -20,18 +24,50 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     // Retract immediately on obstruction. Let the camera recover into the newly clear space gradually.
     ArmFraction = FMath::Min(SafeFraction, FMath::FInterpTo(ArmFraction, SafeFraction, DeltaTime, 9.f));
     const FVector Base = FMath::Lerp(Origin, Desired, ArmFraction);
-    const float Close = 1.f - FMath::SmoothStep(55.f, 155.f, static_cast<float>(FullDistance * ArmFraction));
-    CloseOffset = FMath::FInterpTo(CloseOffset, Close, DeltaTime, 16.f);
-    if (CloseOffset < .01f) return Base;
+    const float Close = 1.f - FMath::SmoothStep(95.f, 210.f, static_cast<float>(FullDistance * ArmFraction));
+    CloseOffset = FMath::Max(Close, FMath::FInterpTo(CloseOffset, Close, DeltaTime, 10.f));
 
-    // Keep an elevated shoulder view when a stall or wall leaves very little boom travel.
+    if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
+
     const FVector Side = FRotationMatrix(FRotator(0.f, GetTargetRotation().Yaw, 0.f)).GetUnitAxis(EAxis::Y);
-    const FVector Shoulder = Base + (FVector(0, 0, 44) + Side * 58.) * CloseOffset;
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorCloseCamera), false, GetOwner());
-    FHitResult Clearance;
-    if (GetWorld()->SweepSingleByChannel(Clearance, Base, Shoulder, FQuat::Identity, ProbeChannel,
-        FCollisionShape::MakeSphere(ProbeSize), Query)) return Clearance.bStartPenetrating ? Base : FVector(Clearance.Location);
-    return Shoulder;
+    const FCollisionShape Lens = FCollisionShape::MakeSphere(ProbeSize);
+    const auto SweepTo = [&](const FVector& Destination)
+    {
+        FHitResult HitResult;
+        const bool bHit = GetWorld()->SweepSingleByChannel(HitResult, Origin, Destination,
+            FQuat::Identity, ProbeChannel, Lens, Query);
+        return !bHit ? Destination : HitResult.bStartPenetrating ? Base : FVector(HitResult.Location);
+    };
+
+    // A close wall can block the normal shoulder as well as the boom. Favor the open side,
+    // and use the overhead path when both shoulders are tight.
+    constexpr double ShoulderTravel = 103.;
+    constexpr double Lift = 102.;
+    const FVector Up = FVector::UpVector * Lift;
+    const FVector Right = SweepTo(Base + (Up + Side * ShoulderTravel) * CloseOffset);
+    const FVector Left = SweepTo(Base + (Up - Side * ShoulderTravel) * CloseOffset);
+    const FVector Above = SweepTo(Base + FVector::UpVector * (Lift + 32.) * CloseOffset);
+    const auto Clearance = [&](const FVector& Position)
+    {
+        const FVector Offset = Position - Origin;
+        return Offset.Z * .9 + FMath::Abs(FVector::DotProduct(Offset, Side)) * .65;
+    };
+    const double RightClearance = Clearance(Right);
+    const double LeftClearance = Clearance(Left);
+    const double AboveClearance = Clearance(Above);
+    const FVector OpenView = AboveClearance > FMath::Max(RightClearance, LeftClearance) ? Above
+        : LeftClearance > RightClearance + 18. ? Left : Right;
+
+    CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 13.f);
+    const FVector Smoothed = SweepTo(Base + CameraOffset);
+    if (Close > .65f && Clearance(Smoothed) < Clearance(OpenView) * .68)
+    {
+        CameraOffset = OpenView - Base;
+        return OpenView;
+    }
+    CameraOffset = Smoothed - Base;
+    return Smoothed;
 }
 
 namespace
@@ -143,6 +179,19 @@ bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVec
         }
     }
     return false;
+}
+
+void AAelorOpeningController::PlayForestWarning(const FVector& Position)
+{
+    auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::GuardTell);
+    if (!Sound) return;
+    auto* Attenuation = NewObject<USoundAttenuation>(this);
+    Attenuation->Attenuation.bAttenuate = true;
+    Attenuation->Attenuation.bSpatialize = true;
+    Attenuation->Attenuation.AttenuationShapeExtents = FVector(260.);
+    Attenuation->Attenuation.FalloffDistance = 1500.f;
+    UGameplayStatics::PlaySoundAtLocation(this, Sound, Position, FRotator::ZeroRotator,
+        .9f, 1.f, 0.f, Attenuation);
 }
 
 bool AAelorOpeningController::StartRiversideArrivalReveal()

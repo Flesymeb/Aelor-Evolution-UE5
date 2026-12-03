@@ -46,20 +46,25 @@ void AAelorStoneBridgeCaptain::BeginPlay()
     if (IsGuardian())
     {
         SetStartingHealth(306);
-        if (auto* GuardianMesh = FindLoaded<USkeletalMesh>(BorisMesh))
+        if (auto* Golem = FindLoaded<USkeletalMesh>(GuardianMesh))
         {
-            GetMesh()->SetSkeletalMesh(GuardianMesh);
-            Idle = FindLoaded<UAnimSequence>(BorisIdle);
-            Jog = FindLoaded<UAnimSequence>(BorisJog);
-            Attack = FindLoaded<UAnimSequence>(BorisAttack);
-            Death = FindLoaded<UAnimSequence>(BorisDeath);
-            Flinch = FindLoaded<UAnimSequence>(BorisFlinch);
+            GetMesh()->SetSkeletalMesh(Golem);
+            Idle = FindLoaded<UAnimSequence>(GuardianIdle);
+            Jog = FindLoaded<UAnimSequence>(GuardianJog);
+            Walk = FindLoaded<UAnimSequence>(GuardianWalk);
+            Attack = FindLoaded<UAnimSequence>(GuardianAttack);
+            Death = FindLoaded<UAnimSequence>(GuardianDeath);
+            Flinch = FindLoaded<UAnimSequence>(GuardianFlinch);
             ChargeClip = Jog;
+            ChargeTellClip = FindLoaded<UAnimSequence>(GuardianChargeTell);
+            const FBoxSphereBounds Bounds = Golem->GetBounds();
+            const double Scale = 222. / FMath::Max(1., Bounds.BoxExtent.Z * 2.);
+            GetMesh()->SetRelativeScale3D(FVector(Scale));
+            GuardianMeshFloor = -110. - (Bounds.Origin.Z - Bounds.BoxExtent.Z) * Scale;
         }
         ShockDecal->SetDecalMaterial(FindLoaded<UMaterialInterface>(ShockWarning));
-        GetMesh()->SetRelativeScale3D(FVector(1.15));
         GetCapsuleComponent()->SetCapsuleSize(52.f, 110.f);
-        GetMesh()->SetRelativeLocation(FVector(0, 0, -110));
+        GetMesh()->SetRelativeLocation(FVector(0, 0, GuardianMeshFloor));
     }
     else
     {
@@ -103,8 +108,8 @@ void AAelorStoneBridgeCaptain::PlayEncounterReveal()
 void AAelorStoneBridgeCaptain::UpdateEncounterReveal(float Elapsed)
 {
     if (IsGuardian() && !IsReady())
-        GetMesh()->SetRelativeLocation(FVector(0, 0, FMath::Lerp(-205.f, -110.f,
-            FMath::SmoothStep(.12f, 1.35f, Elapsed))));
+        GetMesh()->SetRelativeLocation(FVector(0, 0, FMath::Lerp(GuardianMeshFloor - 95., GuardianMeshFloor,
+            static_cast<double>(FMath::SmoothStep(.12f, 1.35f, Elapsed)))));
 }
 
 void AAelorStoneBridgeCaptain::ArmAfterIntro()
@@ -177,8 +182,9 @@ bool AAelorStoneBridgeCaptain::TryWindup(APawn& Target)
     PhaseEnd = Now + Windup;
     SetShockWarning(IsGuardian() && !bCharge);
     PlayingClip = nullptr;
-    PlayClip(bCharge ? Idle.Get() : Attack.Get(), bCharge);
-    if (!bCharge && Attack) GetMesh()->SetPlayRate(Attack->GetPlayLength() / (Windup + .45f));
+    UAnimSequence* WindupClip = bCharge ? ChargeTellClip.Get() : Attack.Get();
+    PlayClip(WindupClip ? WindupClip : Idle.Get(), bCharge && !WindupClip);
+    if (WindupClip) GetMesh()->SetPlayRate(WindupClip->GetPlayLength() / (Windup + (bCharge ? .20f : .45f)));
     AttackTell->SetLightColor(IsGuardian() ? FLinearColor(.66f, .25f, 1.f) :
         bCharge ? FLinearColor(1.f, .2f, .06f) : FLinearColor(1.f, .56f, .12f));
     SetTelegraph(true);

@@ -8,19 +8,19 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
 #include "Kismet/GameplayStatics.h"
-#include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
 namespace
 {
 constexpr TCHAR PillarEffectPath[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
-constexpr TCHAR PillarBeamPath[] = TEXT("/Game/ParagonMinions/FX/Materials/Flares/M_PortalStone_PlasmaBeam.M_PortalStone_PlasmaBeam");
-constexpr TCHAR ShaftMeshPath[] = TEXT("/Game/ParagonMinions/FX/Meshes/Beams/SM_Recall_PlasmaBeam.SM_Recall_PlasmaBeam");
-constexpr float PillarHeight = 1450.f;
-constexpr float PillarWidth = 305.f;
+constexpr TCHAR PillarMeshPath[] = TEXT("/Game/ParagonMinions/FX/Meshes/Beams/SM_Recall_PlasmaBeam.SM_Recall_PlasmaBeam");
+constexpr TCHAR PillarLightPath[] = TEXT("/Game/Evolution/FX/M_MeadowPillarLight.M_MeadowPillarLight");
+constexpr double PillarHeight = 2200.;
+constexpr double PillarWidth = 360.;
 }
 
 AAelorMeadowBeacon::AAelorMeadowBeacon()
@@ -56,8 +56,16 @@ void AAelorMeadowBeacon::BeginPlay()
         Prop->SetRelativeLocation(FVector(-Bounds.GetCenter().X * Scale,
             -Bounds.GetCenter().Y * Scale, -76. - Bounds.Min.Z * Scale));
     }
-    GlowingCore->SetStaticMesh(AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::BeaconCore));
-    GlowingCore->SetMaterial(0, AelorArrivalAssets::FindLoaded<UMaterialInterface>(AelorArrivalAssets::BeaconGlow));
+    if (auto* Flame = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCore))
+    {
+        GlowingCore->SetStaticMesh(Flame);
+        const FBox Bounds = Flame->GetBoundingBox();
+        const double Scale = 38. / FMath::Max(1., Bounds.GetSize().Z);
+        FlameRestScale = FVector(Scale);
+        GlowingCore->SetRelativeLocation(FVector(-Bounds.GetCenter().X * Scale,
+            -Bounds.GetCenter().Y * Scale, 4. - Bounds.Min.Z * Scale));
+        GlowingCore->SetRelativeScale3D(FlameRestScale);
+    }
     RekindleSound = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::BeaconChime);
 }
 
@@ -73,7 +81,6 @@ void AAelorMeadowBeacon::SetLit(bool bLit, bool bPresent)
             if (PillarEffect->GetAsset() && !PillarEffect->IsActive()) PillarEffect->Activate();
         }
         else PillarEffect->DeactivateImmediate();
-        PillarShaft->SetVisibility(bLit && PillarShaft->GetStaticMesh() != nullptr);
     }
     if (bPresent && bLit && RekindleSound) UGameplayStatics::PlaySoundAtLocation(this, RekindleSound, GetActorLocation());
 }
@@ -94,20 +101,13 @@ void AAelorMeadowBeacon::ConfigurePillar()
     PillarEffect->SetRelativeScale3D(FVector(.8, .8, .8));
     PillarEffect->SetSystemFixedBounds(FBox(FVector(-500, -500, -500), FVector(500, 500, 500)));
     PillarEffect->RegisterComponent();
-    PillarShaft = NewObject<UStaticMeshComponent>(this);
-    PillarShaft->SetupAttachment(Solid);
-    PillarShaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    PillarShaft->SetCanEverAffectNavigation(false);
-    PillarShaft->SetCastShadow(false);
-    PillarShaft->SetVisibility(false);
-    PillarShaft->RegisterComponent();
 }
 
 void AAelorMeadowBeacon::PrimePillar()
 {
     if (!PillarEffect || PillarAssets) return;
-    TArray<FSoftObjectPath> Paths = {FSoftObjectPath(PillarEffectPath), FSoftObjectPath(PillarBeamPath),
-        FSoftObjectPath(ShaftMeshPath)};
+    TArray<FSoftObjectPath> Paths = {FSoftObjectPath(PillarEffectPath), FSoftObjectPath(PillarMeshPath),
+        FSoftObjectPath(PillarLightPath)};
     PillarAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths),
         FStreamableDelegate::CreateWeakLambda(this, [this]
         {
@@ -118,23 +118,34 @@ void AAelorMeadowBeacon::PrimePillar()
 #endif
                 PillarEffect->SetAsset(Effect);
             }
-            auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(ShaftMeshPath);
-            auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(PillarBeamPath);
+            auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(PillarMeshPath);
+            auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(PillarLightPath);
             if (Mesh && Material)
             {
                 const FBox Bounds = Mesh->GetBoundingBox();
                 const FVector Size = Bounds.GetSize().ComponentMax(FVector(1));
-                const int32 LengthAxis = Size.GetMax() == Size.Z ? 2 : Size.GetMax() == Size.X ? 0 : 1;
+                const int32 AxisIndex = Size.GetMax() == Size.Z ? 2 : Size.GetMax() == Size.X ? 0 : 1;
                 FVector Axis = FVector::ZeroVector;
-                Axis[LengthAxis] = 1.;
+                Axis[AxisIndex] = 1.;
                 FVector Scale = FVector(PillarWidth) / Size;
-                Scale[LengthAxis] = PillarHeight / Size[LengthAxis];
+                Scale[AxisIndex] = PillarHeight / Size[AxisIndex];
                 const FQuat Upright = FQuat::FindBetweenNormals(Axis, FVector::UpVector);
-                const FVector CenterOffset = Upright.RotateVector(Bounds.GetCenter() * Scale);
-                PillarShaft->SetRelativeTransform(FTransform(Upright,
-                    FVector(0, 0, PillarHeight * .5 - 65.) - CenterOffset, Scale));
-                PillarShaft->SetStaticMesh(Mesh);
-                PillarShaft->SetMaterial(0, Material);
+                for (const double Angle : {0., 2. * UE_PI / 3., 4. * UE_PI / 3.})
+                {
+                    const FQuat Rotation = FQuat(FVector::UpVector, Angle) * Upright;
+                    const FVector Offset = Rotation.RotateVector(Bounds.GetCenter() * Scale);
+                    auto* Shaft = NewObject<UStaticMeshComponent>(this);
+                    AddInstanceComponent(Shaft);
+                    Shaft->SetupAttachment(Solid);
+                    Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                    Shaft->SetCanEverAffectNavigation(false);
+                    Shaft->SetCastShadow(false);
+                    Shaft->SetRelativeTransform(FTransform(Rotation,
+                        FVector(0, 0, PillarHeight * .5 - 65.) - Offset, Scale));
+                    Shaft->SetStaticMesh(Mesh);
+                    Shaft->SetMaterial(0, Material);
+                    Shaft->RegisterComponent();
+                }
             }
             if (!IsHidden() && BeaconLight->IsVisible()) SetLit(true, false);
         }));
@@ -144,7 +155,7 @@ void AAelorMeadowBeacon::FlashRouteLight()
 {
     BeaconLight->SetVisibility(true);
     BeaconLight->SetIntensity(6200.f);
-    GlowingCore->SetRelativeScale3D(FVector(.22, .22, .35));
+    GlowingCore->SetRelativeScale3D(FlameRestScale * FVector(1.65, 1.65, 2.15));
     if (RekindleSound) UGameplayStatics::PlaySoundAtLocation(this, RekindleSound, GetActorLocation(), .85f);
     GetWorldTimerManager().SetTimer(RouteLightTimer, this, &AAelorMeadowBeacon::ResetRouteLight, .85f, false);
 }
@@ -153,7 +164,7 @@ void AAelorMeadowBeacon::ResetRouteLight()
 {
     GetWorldTimerManager().ClearTimer(RouteLightTimer);
     BeaconLight->SetIntensity(2450.f);
-    GlowingCore->SetRelativeScale3D(FVector(.15, .15, .22));
+    GlowingCore->SetRelativeScale3D(FlameRestScale);
     BeaconLight->SetVisibility(GlowingCore->IsVisible());
 }
 

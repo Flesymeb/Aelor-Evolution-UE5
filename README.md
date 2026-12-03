@@ -31,7 +31,11 @@ Cycle 36 plans the earned Meadow finale from Forest Edge and the Guardian to the
 
 ### Developer
 
-No summary has been published.
+# Cycle 36 summary
+
+Win64 Editor compiled, loaded and ran the Meadow finale. The Outpost camera stayed clear at the reproduced fence, Forest Edge counted live patrol defeats, and an isolated checkpoint failure recovered without another XP award. The stone Guardian entered live combat through CG04b and died to ordinary attacks with assisted setup. Lighting the final beacon reached 3/3 and Level 25. Continue restored the textured Pillar and a skipped CG06 reached Riverside with working movement. The first-approach hitch and unassisted route remain open. Six repairs are pending independent verification. PIE is stopped and the shared saves are intact.
+
+Recorded status: `partial`.
 
 ### Tester
 
