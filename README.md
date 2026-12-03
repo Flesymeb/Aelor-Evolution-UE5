@@ -42,7 +42,16 @@ Win64 build and PIE passed the scoped lookout, diagnostic save and Scout checks.
 
 ### Tester
 
-No summary has been published.
+# Cycle 28 QA summary
+
+**Partial.** Verified three repairs for closure. The lookout clue is clear at 1080p and 720p, diagnostic travel preserved both campaign journals, and the Scout kept the bow lowered in CG10.
+
+Cold Riverside readiness took 21.22 s against the 5.5 s target. The repeat took 5.77 s and accepted movement. Ordinary combat reached phase two and restored the checkpoint on death. Assisted sword combat produced one 1,300 XP victory, Oren's rescue, voluntary Homeward travel and completed Village Continue.
+
+Filed two findings for Rampage's claw bypassing a raised sword guard and missing collectible victory loot. Live pounce, cue audibility, unassisted victory and interruption recovery remain open.
+
+
+[Full record](.hoh/receipts/loop-0028/tester-371a79abe8c8.json)
 
 ### Meta
 
