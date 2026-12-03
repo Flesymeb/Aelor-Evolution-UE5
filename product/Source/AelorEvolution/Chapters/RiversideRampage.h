@@ -66,6 +66,7 @@ public:
     bool TryBeginAttack(APawn& Target);
     void ArmAfterScene();
     void CancelAttack();
+    bool RecoilFromParry(const APawn& Defender);
     void MarkEngaged();
     bool IsBusy() const;
     bool IsEngaged() const;

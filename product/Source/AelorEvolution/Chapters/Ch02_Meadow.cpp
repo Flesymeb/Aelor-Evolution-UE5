@@ -42,17 +42,18 @@ struct FMeadowSite
     FName Beacon, Enemy, Checkpoint, Nav, Reward;
     FText Title, Clear;
     int32 DefeatXP;
+    int32 BeaconXP;
 };
 
 const FMeadowSite Sites[] = {
     {TEXT("Meadow_Beacon01"), TEXT("Meadow_Sentry01"), TEXT("Meadow_Beacon01_Checkpoint"), TEXT("Meadow_CampNav01"),
-        NAME_None, LOCTEXT("Slope", "Slope Beacon"), LOCTEXT("ClearSlope", "Clear the slope camp"), 80},
+        NAME_None, LOCTEXT("Slope", "Slope Beacon"), LOCTEXT("ClearSlope", "Clear the slope camp"), 3600, 2050},
     {TEXT("Meadow_StoneBridgeBeacon"), TEXT("Meadow_StoneBridgeCaptain"), TEXT("Meadow_StoneBridgeCheckpoint"),
         TEXT("Meadow_StoneBridgeNav"), TEXT("Meadow_CaptainReward"), LOCTEXT("Bridge", "Stone Bridge Beacon"),
-        LOCTEXT("ClearBridge", "Defeat the Stone Bridge Captain"), 160},
+        LOCTEXT("ClearBridge", "Defeat the Stone Bridge Captain"), 4700, 3100},
     {TEXT("Meadow_RuinsBeacon"), TEXT("Meadow_CorruptedGuardian"), TEXT("Meadow_RuinsCheckpoint"),
         TEXT("Meadow_RuinsNav"), TEXT("Meadow_GuardianReward"), LOCTEXT("Ruins", "Ruins Beacon"),
-        LOCTEXT("ClearRuins", "Defeat the Corrupted Guardian"), 220}
+        LOCTEXT("ClearRuins", "Defeat the Corrupted Guardian"), 6700, 4500}
 };
 const FName SlopeIds[] = {Sites[0].Enemy, TEXT("Meadow_SlopeHound"),
     TEXT("Meadow_SlopeShield"), TEXT("Meadow_SlopeArcher")};
@@ -61,7 +62,8 @@ const FName RuinsHomes[] = {TEXT("Meadow_RuinsHoundHome"), TEXT("Meadow_RuinsShi
     TEXT("Meadow_RuinsArcherHome")};
 const FName RuinsApproachTag(TEXT("Meadow_RuinsApproach"));
 constexpr float CampAlertRadius = 1500.f;
-constexpr int32 LampXP = 30;
+constexpr int32 WyvernXP = 2100;
+constexpr int32 RuinsPatrolMemberXP = 1400;
 constexpr int32 BeaconTotal = UE_ARRAY_COUNT(Sites);
 const FName PillarId(TEXT("Meadow_RiversidePillar"));
 const FName WyvernId(TEXT("Meadow_StoneBridgeWyvern"));
@@ -488,14 +490,21 @@ void AAelorOpeningController::OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated)
     if (!IsMeadowGuardActive(Defeated) || !Defeated.IsDefeated()) return;
     const int32 Index = MeadowRouteIndex();
     MeadowDefeated.Add(Defeated.MeadowId);
-    if (Defeated.MeadowId == WyvernId)
+    const bool bWyvern = Defeated.MeadowId == WyvernId;
+    const bool bRuinsPatrol = Index == 2 && Defeated.MeadowId != Sites[2].Enemy;
+    const int32 XP = bWyvern ? WyvernXP : bRuinsPatrol ? RuinsPatrolMemberXP :
+        Index == 0 ? Sites[0].DefeatXP / UE_ARRAY_COUNT(SlopeIds) : Sites[Index].DefeatXP;
+    AwardExperience(XP);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow defeat id=%s award=%d xp=%d level=%d"),
+        *Defeated.MeadowId.ToString(), XP, State.XP, State.Level);
+    if (bWyvern)
     {
         bBridgeVictoryPending = true;
         NextBridgeAttempt = 0.;
         TickBridgeApproach();
         return;
     }
-    if (Index == 2 && Defeated.MeadowId != Sites[2].Enemy)
+    if (bRuinsPatrol)
     {
         const bool bCleared = !NeedsRuinsAmbush();
         if (bCleared) bMeadowCheckpointWritten = WriteMeadowCheckpoint();
@@ -503,8 +512,6 @@ void AAelorOpeningController::OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated)
             : LOCTEXT("ForestMemberDown", "An ambusher fell."), 3.f);
         return;
     }
-    const int32 XP = Index == 0 ? Sites[0].DefeatXP / UE_ARRAY_COUNT(SlopeIds) : Sites[Index].DefeatXP;
-    AwardExperience(XP);
     const bool bCleared = IsMeadowEncounterCleared(Index);
     if (bCleared)
     {
@@ -833,12 +840,12 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         if (bFirstLighting)
         {
             MeadowLit.Add(Site.Beacon);
-            AwardExperience(LampXP);
+            AwardExperience(Site.BeaconXP);
             if (Index == 0) bSlopeRekindlePending = true;
             if (Index == 2 && MeadowLit.Num() == BeaconTotal) bFinalRekindlePending = true;
             Node.Lamp->SetLit(true, Index != 0);
-            UE_LOG(LogTemp, Display, TEXT("Aelor: beacon_id=%s progress=%d/3 xp=%d"),
-                *Site.Beacon.ToString(), MeadowLit.Num(), State.XP);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: beacon_id=%s progress=%d/3 xp=%d level=%d"),
+                *Site.Beacon.ToString(), MeadowLit.Num(), State.XP, State.Level);
         }
         bMeadowCheckpointWritten = WriteMeadowCheckpoint();
         if (bMeadowCheckpointWritten && MeadowLit.Num() >= 2) Director()->PrefetchRiverside();

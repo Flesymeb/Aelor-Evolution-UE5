@@ -36,7 +36,8 @@ const FName SafeTag(TEXT("Ch01_OutpostCheckpoint"));
 constexpr int32 LegacyGuardXP = 55;
 constexpr int32 GuardXP = 160;
 constexpr int32 OutpostClearXP = 480;
-constexpr int32 RidgeXP = 55;
+constexpr int32 LegacyRidgeXP = 55;
+constexpr int32 RidgeXP = 2650;
 const FName RidgeId(TEXT("Village_WatchRidgeGuard"));
 constexpr int32 DropArrows = 3;
 constexpr TCHAR GateEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
@@ -590,8 +591,12 @@ bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progr
     const bool bCleared = Count == UE_ARRAY_COUNT(Required);
     const int32 OutpostXP = Progress.bLegacyOutpostAward ? Count * LegacyGuardXP
         : Count * GuardXP + (bCleared ? OutpostClearXP : 0);
+    const int32 RidgeAward = Progress.XP - OutpostXP;
+    const bool bValidRidgeAward = Progress.bRidgeGuardDefeated
+        ? RidgeAward == RidgeXP || RidgeAward == LegacyRidgeXP
+        : RidgeAward == 0;
     return (Count == 0 || bCleared) && (!Progress.bLegacyOutpostAward || bCleared) &&
-        Progress.HasValidProgression() && Progress.XP == OutpostXP + (Progress.bRidgeGuardDefeated ? RidgeXP : 0) &&
+        Progress.HasValidProgression() && bValidRidgeAward &&
         (!Progress.bRidgeGuardDefeated || Progress.bBowChestClaimed) &&
         Progress.FieldArrowsSpent >= 0 && Progress.FieldArrowsSpent <= ArrowGrant &&
         (Progress.bBowChestClaimed || Progress.FieldArrowsSpent == 0) &&

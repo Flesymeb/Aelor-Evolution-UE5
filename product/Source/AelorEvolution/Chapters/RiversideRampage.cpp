@@ -79,6 +79,7 @@ constexpr int32 QuakeWaves = 3;
 constexpr float QuakeReach = QuakeFirstRadius + (QuakeWaves - 1) * QuakeExpansion;
 constexpr float RockMinRange = 830.f;
 constexpr float QuakeRecovery = 1.38f;
+constexpr float ParryRecovery = 1.45f;
 constexpr auto QuakeGroundImpact = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/CombatFeedback/SC_StrongImpact.SC_StrongImpact");
 constexpr auto Telegraph = TEXT("/Game/Aelor/Chapters/CH03/M_RiverSlamWarning210.M_RiverSlamWarning210");
 #undef RAMPAGE_HERO
@@ -543,6 +544,8 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
             if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, bWave ? 18 : 22, !bWave))
                 Impact(Target.GetActorLocation());
         }
+        // The defender can cancel a committed claw or rake from the contact callback.
+        if (Attack == EAttack::None) return;
         if (++HitsResolved < MaxHits)
         {
             if (!bWave) PlayPose(Claw, .58f);
@@ -684,6 +687,19 @@ void AAelorRiversideRampage::Impact(const FVector& At)
     if (auto* Effect = AelorArrivalAssets::FindLoaded<UParticleSystem>(ContactFX))
         UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Effect, At, FRotator::ZeroRotator,
             FVector::OneVector, true, EPSCPoolMethod::AutoRelease);
+}
+
+bool AAelorRiversideRampage::RecoilFromParry(const APawn& Defender)
+{
+    if ((Attack != EAttack::Claw && Attack != EAttack::Rake) ||
+        AttackTarget.Get() != &Defender || Elapsed < Windup || !CanAct()) return false;
+
+    StopCombatMotion();
+    RecoverUntil = GetWorld()->GetTimeSeconds() + ParryRecovery;
+    PlayPose(Idle, 0.f, true);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage claw parried phase=%d recovery_s=%.2f time=%.3f"),
+        Phase(), ParryRecovery, GetWorld()->GetTimeSeconds());
+    return true;
 }
 
 void AAelorRiversideRampage::CancelAttack()
