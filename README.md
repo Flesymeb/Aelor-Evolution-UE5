@@ -13,10 +13,9 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 52 | 76 | 128 |
+| 50 | 80 | 130 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
-The last recorded counts are awaiting refresh.
 
 See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
 
