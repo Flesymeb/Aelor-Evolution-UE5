@@ -12,6 +12,7 @@ class UHorizontalBox;
 class UVerticalBox;
 class UImage;
 class UProgressBar;
+class UOverlay;
 class UTextBlock;
 class UTexture2D;
 class AAelorMeadowGuard;
@@ -74,6 +75,8 @@ protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
+    virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
+        FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
 private:
     void RefreshState();
     void RefreshBoss(float Delta);
@@ -93,6 +96,11 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> Progression;
     UPROPERTY() TObjectPtr<UTextBlock> ProgressionReward;
     UPROPERTY() TObjectPtr<UTextBlock> SkillStatus;
+    UPROPERTY() TObjectPtr<UOverlay> PierceSlot;
+    UPROPERTY() TObjectPtr<UImage> PierceIcon;
+    UPROPERTY() TObjectPtr<UTextBlock> PierceKey;
+    UPROPERTY() TObjectPtr<UTextBlock> PierceTime;
+    float PierceCooldownFraction = 0.f;
     UPROPERTY() TObjectPtr<UProgressBar> Experience;
     FDelegateHandle ProgressionSubscription;
     float ProgressionRewardRemaining = 0.f;

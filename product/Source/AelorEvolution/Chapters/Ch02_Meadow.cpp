@@ -872,7 +872,8 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         }
         SetFeedback(!bMeadowCheckpointWritten ? LOCTEXT("MeadowSaveError", "The beacon is lit. Try saving again here.")
             : MeadowLit.Num() == BeaconTotal ? LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar.")
-            : LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f);
+            : LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f,
+            Index == 0 && bMeadowCheckpointWritten);
         UpdateFocus();
         return;
     }
@@ -1040,7 +1041,7 @@ bool AAelorOpeningController::StartFinalRekindle()
     }
     MeadowCameraStart = CascadeViews[0].GetLocation();
     MeadowCameraAim = MeadowCameraStart + CascadeViews[0].GetRotation().GetForwardVector() * 250.;
-    MeadowCameraEndAim = Pillar->GetActorLocation() + FVector(0, 0, 380);
+    MeadowCameraEndAim = Pillar->GetActorLocation() + FVector(0, 0, 640);
     MeadowCameraEnd = RuinsLight - Toward * 290 + Cross * 175 + FVector(0, 0, 470);
     if (!CameraClear(MeadowCameraEndAim, MeadowCameraEnd, Query))
         MeadowCameraEnd = Pillar->GetActorLocation() - Toward * 660 + FVector(0, 0, 460);
@@ -1055,7 +1056,7 @@ bool AAelorOpeningController::StartFinalRekindle()
                 FinalLampGripView.Reset();
         }
         FinalLightStage = 0;
-        ShowFinalLightStage(1);
+        if (!FinalLampGripView.IsSet()) ShowFinalLightStage(1);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 final light network started"));
     }
     return bFinalLampShot;
@@ -1066,7 +1067,11 @@ void AAelorOpeningController::ShowFinalLightStage(int32 Stage)
     if (Stage <= FinalLightStage) return;
     FinalLightStage = Stage;
     if (MeadowEncounters.IsValidIndex(Stage - 1))
-        if (auto* Lamp = MeadowEncounters[Stage - 1].Lamp.Get()) Lamp->FlashRouteLight();
+        if (auto* Lamp = MeadowEncounters[Stage - 1].Lamp.Get())
+        {
+            Lamp->FlashRouteLight();
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 route pulse stage=%d lamp=%s"), Stage, *Lamp->GetName());
+        }
     if (Stage == BeaconTotal + 1) UpdateMeadowPillar();
 }
 
@@ -1209,6 +1214,8 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     {
         CascadeViews.Reset();
         FinalLampGripView.Reset();
+        for (const auto& Node : MeadowEncounters)
+            if (auto* Lamp = Node.Lamp.Get()) Lamp->ResetRouteLight();
         UpdateMeadowPillar();
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 final light handback elapsed=%.2f"), MeadowShotElapsed);
     }
@@ -1231,7 +1238,7 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
         if (bFinal) SetFeedback(LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar."), 4.f);
         if (bSlope)
         {
-            SetFeedback(LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f);
+            SetFeedback(LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f, true);
             UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle handback elapsed=%.2f"), MeadowShotElapsed);
         }
     }

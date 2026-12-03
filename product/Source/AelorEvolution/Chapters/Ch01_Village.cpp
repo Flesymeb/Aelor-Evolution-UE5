@@ -1131,8 +1131,9 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
         SetFeedback(FText::GetEmpty(), 0);
 }
 
-void AAelorOpeningController::SetFeedback(FText Text, float Seconds)
+void AAelorOpeningController::SetFeedback(FText Text, float Seconds, bool bSlopeCheckpoint)
 {
+    bSlopeCheckpointFeedback = bSlopeCheckpoint;
     Feedback = MoveTemp(Text);
     FeedbackExpires = Seconds > 0 ? FPlatformTime::Seconds() + Seconds : 0;
     OnStateChanged.Broadcast();

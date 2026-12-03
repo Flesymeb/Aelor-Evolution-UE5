@@ -50,6 +50,9 @@ private:
     void QueueArrivalAssets(FName ChapterId, bool bNeedsSword, bool bNeedsReunion = false);
     void RaiseLoadingPriority(UWorld& World);
     void RestoreLoadingPriority(UWorld& World);
+    void RaiseRiversideRegistrationBudget();
+    void RestoreRiversideRegistrationBudget();
+    TOptional<float> PreviousRegistrationExtraMs;
     bool bRestoreLoadingPriority = false;
     bool bPreviousLoadingPriority = false;
     void Finish(bool bSuccess, const TCHAR* Diagnostic);
@@ -77,6 +80,7 @@ private:
     double LargestFrame = 0.;
     double PrefetchLargestFrame = 0.;
     bool bPrefetchReported = false;
+    bool bPrefetchAssetsReported = false;
     bool bPendingPrefetchIncomplete = false;
     TArray<FSoftObjectPath> RequiredArrivalPaths;
     TSharedPtr<FStreamableHandle> PendingArrivalAssets;

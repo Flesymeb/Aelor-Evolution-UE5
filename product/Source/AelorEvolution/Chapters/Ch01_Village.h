@@ -154,6 +154,8 @@ public:
     FText PierceGlyph() const;
     FKey SkillPanelKey() const;
     float PierceCooldown() const;
+    float PierceCooldownFraction(float Remaining) const;
+    bool CanDrawPierce() const;
     void SetBowActive(bool bActive);
     void CancelBow();
     void ClearArrows();
@@ -385,6 +387,7 @@ public:
     FText ObjectiveText() const;
     FText FocusText() const;
     FText FeedbackText() const { return Feedback; }
+    bool IsSlopeCheckpointFeedback() const { return bSlopeCheckpointFeedback; }
     bool IsPlaying() const { return Mode == EMode::Playing && !bMeadowCinematic; }
     FSimpleMulticastDelegate OnStateChanged;
     DECLARE_MULTICAST_DELEGATE_TwoParams(FProgressionAward, int32, int32);
@@ -398,7 +401,7 @@ private:
     bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();
-    void SetFeedback(FText Text, float Seconds);
+    void SetFeedback(FText Text, float Seconds, bool bSlopeCheckpoint = false);
     void AwardExperience(int32 Amount);
     void BindGameInput();
     void UpdateFocus();
@@ -670,6 +673,7 @@ private:
     EMode Mode = EMode::Title;
     EMode ModeBeforeArrival = EMode::Title;
     FText Feedback;
+    bool bSlopeCheckpointFeedback = false;
     double FeedbackExpires = 0;
     bool bCheckpointWritten = false;
     bool bContinueRequested = false;

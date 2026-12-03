@@ -1,0 +1,3 @@
+Paragon: Minions (Epic Games), Fab listing ParagonMinions
+Unreal Engine asset pack. Copyright Epic Games, Inc. Asset use is governed by the terms of the acquisition.
+The Meadow Pillar uses the recall plasma beam mesh, its material, and the material's dependencies.

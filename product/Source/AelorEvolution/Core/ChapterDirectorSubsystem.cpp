@@ -15,6 +15,7 @@
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
 #include "TimerManager.h"
 
@@ -66,6 +67,7 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
         Old->GetTimerManager().ClearTimer(MeadowPrefetchTimer);
     }
     bRestoreLoadingPriority = false;
+    RestoreRiversideRegistrationBudget();
     ClearPrefetch();
     if (auto* Stream = PendingStream.Get()) Stream->SetIsRequestingUnloadAndRemoval(true);
     if (auto* Stream = ActiveStream.Get()) Stream->SetIsRequestingUnloadAndRemoval(true);
@@ -162,6 +164,7 @@ void UChapterDirectorSubsystem::RecordPrefetchQueued(FName ChapterId)
     PrefetchTravelId = ++TravelSerial;
     PrefetchStartedAt = FPlatformTime::Seconds();
     bPrefetchReported = false;
+    bPrefetchAssetsReported = false;
     PrefetchLargestFrame = 0.;
     RecordTravelStage(TEXT("prefetch_queued"), ChapterId, PrefetchTravelId, PrefetchStartedAt);
 }
@@ -186,6 +189,12 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
     {
         bPrefetchReported = true;
         RecordTravelStage(TEXT("prefetch_done"), PrefetchedId, PrefetchTravelId, PrefetchStartedAt);
+    }
+    if (PrefetchedId == RiversideId && !bPrefetchAssetsReported &&
+        PrefetchedArrivalAssets && PrefetchedArrivalAssets->HasLoadCompleted())
+    {
+        bPrefetchAssetsReported = true;
+        RecordTravelStage(TEXT("prefetch_assets_done"), PrefetchedId, PrefetchTravelId, PrefetchStartedAt);
     }
 }
 
@@ -336,6 +345,7 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     QueueArrivalAssets(ChapterId, Controller->NeedsSwordForVillageArrival(), Controller->NeedsVillageReunionAssets());
     World->GetTimerManager().SetTimer(TransitionTimer, this,
         &UChapterDirectorSubsystem::PollTransition, .05f, true);
+    if (ChapterId == RiversideId && ActiveId == MeadowId && Stream->GetLoadedLevel()) PollTransition();
     return true;
 }
 
@@ -413,6 +423,7 @@ void UChapterDirectorSubsystem::PollTransition()
         // presentation before starting registration, not merely before possession.
         if (bArrivalAssetsChecked && Stream->GetLoadedLevel() && !Stream->ShouldBeVisible())
         {
+            if (PendingId == RiversideId && ActiveId == MeadowId) RaiseRiversideRegistrationBudget();
             Stream->SetShouldBeVisible(true);
             RecordTravelStage(TEXT("registration_requested"), PendingId, PendingTravelId, TravelStartedAt);
             UE_LOG(LogTemp, Display, TEXT("Aelor: chapter registration requested id=%s ms=%.1f"),
@@ -465,8 +476,36 @@ void UChapterDirectorSubsystem::RaiseLoadingPriority(UWorld& World)
     }
 }
 
+namespace
+{
+constexpr float RiversideRegistrationExtraMs = 25.f;
+IConsoleVariable* PriorityRegistrationBudget()
+{
+    return IConsoleManager::Get().FindConsoleVariable(TEXT("s.PriorityLevelStreamingActorsUpdateExtraTime"));
+}
+}
+
+void UChapterDirectorSubsystem::RaiseRiversideRegistrationBudget()
+{
+    if (auto* Budget = PriorityRegistrationBudget(); Budget && Budget->GetFloat() < RiversideRegistrationExtraMs)
+    {
+        PreviousRegistrationExtraMs = Budget->GetFloat();
+        Budget->SetWithCurrentPriority(RiversideRegistrationExtraMs);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside registration priority extra %.1f ms"), Budget->GetFloat());
+    }
+}
+
+void UChapterDirectorSubsystem::RestoreRiversideRegistrationBudget()
+{
+    if (!PreviousRegistrationExtraMs.IsSet()) return;
+    if (auto* Budget = PriorityRegistrationBudget(); Budget && Budget->GetFloat() == RiversideRegistrationExtraMs)
+        Budget->SetWithCurrentPriority(PreviousRegistrationExtraMs.GetValue());
+    PreviousRegistrationExtraMs.Reset();
+}
+
 void UChapterDirectorSubsystem::RestoreLoadingPriority(UWorld& World)
 {
+    RestoreRiversideRegistrationBudget();
     if (!bRestoreLoadingPriority) return;
     if (AWorldSettings* Settings = World.GetWorldSettings())
         Settings->bHighPriorityLoadingLocal = bPreviousLoadingPriority;

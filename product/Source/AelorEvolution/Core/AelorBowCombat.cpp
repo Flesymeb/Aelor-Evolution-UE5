@@ -341,6 +341,18 @@ float AAelorOpeningPawn::PierceCooldown() const
     return GetWorld() ? FMath::Max(0.f, float(PierceReadyAt - GetWorld()->GetTimeSeconds())) : 0.f;
 }
 
+float AAelorOpeningPawn::PierceCooldownFraction(float Remaining) const
+{
+    return FMath::Clamp(Remaining / PierceRecovery, 0.f, 1.f);
+}
+
+bool AAelorOpeningPawn::CanDrawPierce() const
+{
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    return PC && CanAimBow() && bBowAiming && !bBowDrawing && BowReleaseEnds <= 0. && !HurtMontage &&
+        PC->GetOpeningState().Inventory.Count(FAelorInventory::FieldArrow) > 0;
+}
+
 void AAelorOpeningPawn::StartPierce()
 {
     auto* PC = Cast<AAelorOpeningController>(Controller);

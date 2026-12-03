@@ -42,13 +42,14 @@ public:
     void ConfigurePillar();
     void ConfigureReward();
     void FlashRouteLight();
+    void ResetRouteLight();
     void PrimePillar();
 private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> GlowingCore;
     UPROPERTY() TObjectPtr<UPointLightComponent> BeaconLight;
     UPROPERTY() TObjectPtr<USoundBase> RekindleSound;
     UPROPERTY() TObjectPtr<UNiagaraComponent> PillarEffect;
-    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> PillarShafts;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> PillarShaft;
     TSharedPtr<FStreamableHandle> PillarAssets;
     FTimerHandle RouteLightTimer;
 };
