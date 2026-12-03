@@ -33,7 +33,10 @@ Cycle 27 pairs a montage-driven Patrol Sword combo and guard/parry with six impa
 
 ### Developer
 
-No summary has been published.
+Cycle 27 delivered the montage-driven Patrol Sword combo, frontal guard and timed parry on the Village route. The Win64 Editor build loaded and developer PIE confirmed the grip adjustment, contact feedback, Level 5 bow checkpoint, legacy Retry and one shared sword hit in Meadow. Six repairs await independent verification.
+
+
+[Full record](.hoh/receipts/loop-0027/developer-1e464c335b5d.json)
 
 ### Tester
 
