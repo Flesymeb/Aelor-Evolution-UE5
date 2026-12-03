@@ -33,7 +33,12 @@ Cycle 26 pairs a working Title, Pause and Options upgrade with a visible first l
 
 ### Developer
 
-No summary has been published.
+# Cycle 26 summary
+
+Adapted the CommonUI frontend and added persistent Options. The Village outpost now delivers an earned Level 5 at 800 XP and four skill points before the bow pickup. Win64 Editor load, earned Continue, both legacy Continue paths, and pre-commit death rollback were observed.
+
+
+[Full record](.hoh/receipts/loop-0026/developer-0ef89f525095.json)
 
 ### Tester
 
@@ -41,7 +46,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/common.md`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`
   - Cycle 25 Developer and Tester both received an Editor launch acknowledgement and then separately hit the same Player identity discovery error on the first PIE start. The Tester recovery script then ran four process observations whose readiness predicate could never succeed. The shared role prompt now points both roles to the existing read-only Player status command for bridge readiness and preserves settlement of ambiguous launches and PIE writes.
 
 </details>
