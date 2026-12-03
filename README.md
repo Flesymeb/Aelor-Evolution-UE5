@@ -40,7 +40,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/tester.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_parallel_qa.py`
+  - The Cycle 33 offscreen launcher ran two sequential 24-second slots. Both logs recorded a target map load request before forced cleanup, while both receipts exposed only an empty observed_worlds list. The later custom launches reached the handback marker in both maps. The current bounded log scanner also returns zero errors for a separate archived Cycle 33 device-removal log that contains an explicit DXGI error. The tool can report both signals through its existing receipt. The Tester prompt can point to the existing duration and serial launch options.
 
 </details>
 
