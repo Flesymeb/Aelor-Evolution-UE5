@@ -38,7 +38,9 @@ Cycle 33 compiled, linked and ran the opening in save-isolated Windows standalon
 
 ### Tester
 
-No summary has been published.
+Cycle 33 is partial. Independent Win64 standalone testing verified New Game from outside Viking Village through Isha and the first sword draw, plus earned and completed Continue. Three repairs verified and four issue openings submitted. Shared PIE was blocked by two Editors on the same project. Two CG06 skips reached Riverside control in 3.82 s and 4.43 s. Shared saves were preserved.
+
+
 
 ### Meta
 
