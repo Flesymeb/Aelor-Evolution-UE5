@@ -41,7 +41,8 @@ No summary has been published.
 
 ### Meta
 
-No Meta observation recorded for this round.
+- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/cycle_workspace.py`
+  - Both cycle 30 roles reported that startup briefs exceeded their usable console excerpts. Their original successful command records retained 141,856 and 134,307 bytes of JSON. Three additional archived briefs from cycles 28 and 29 confirm that output of this size recurs. Saving the full generated brief in the cycle directory gives each role a stable source for focused reads.
 
 </details>
 
