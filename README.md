@@ -33,7 +33,10 @@ Cycle 30 pairs earned Meadow level milestones with a faster Riverside crossing a
 
 ### Developer
 
-No summary has been published.
+Meadow’s assisted run earned levels 15, 20, and 25. Timed Rampage claws dealt zero damage. Ordinary input defeated both phases. CG09 resumed after interrupting PIE, and completed Village Continue passed. The earlier prefetch trial shifted the wait into Meadow Continue and was removed.
+
+
+[Full record](.hoh/receipts/loop-0030/developer-02da4eff3704.json)
 
 ### Tester
 
@@ -41,7 +44,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `skills/unreal-audio-vfx/SKILL.md`, `tools/native_loop/reference_game_harvester.py`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `skills/unreal-audio-vfx/SKILL.md`, `tools/native_loop/reference_game_harvester.py`
   - Independent Developer and Tester captures in cycle 29 repeated the silent-first-capture pattern already observed by Tester in cycle 28. Owned-preview foregrounding accompanied each useful retry. The existing active-foreground guidance leaves focus verification and a short signal check implicit, and instructs the reader to compare duration with cue timing without requiring a verified clock mapping. Make those steps explicit in the shared skill and existing harvester audio preset.
 
 </details>
