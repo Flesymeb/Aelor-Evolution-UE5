@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 36</summary>
+
+
+### Planner
+
+Cycle 36 plans the earned Meadow finale from Forest Edge and the Guardian to the three-beacon Pillar and Riverside arrival. It also carries forward the independently reproduced Outpost camera defect. The new Watch Ridge inventory portrait defect is queued for a later pass.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 35</summary>
 
 
