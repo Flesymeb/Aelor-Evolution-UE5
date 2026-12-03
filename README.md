@@ -16,7 +16,6 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 | 50 | 80 | 130 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
-The last recorded counts are awaiting refresh.
 
 See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
 
@@ -34,7 +33,10 @@ Cycle 31 connects earned Meadow skill points to starting Precision Pierce at Sto
 
 ### Developer
 
-No summary has been published.
+The Win64 Editor build loaded and passed focused PIE checks for learning and using Precision Pierce. Slope and Wyvern marker captures are separate from the player, toast, and enemy health. Riverside cold travel improved from 20.13 s to 9.08 s. The repeat measured 5.43 s in replay and 5.54 s in the engine log.
+
+
+[Full record](.hoh/receipts/loop-0031/developer-bf4f154b8523.json)
 
 ### Tester
 
@@ -42,7 +44,7 @@ No summary has been published.
 
 ### Meta
 
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/cycle_workspace.py`
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/cycle_workspace.py`
   - Both cycle 30 roles reported that startup briefs exceeded their usable console excerpts. Their original successful command records retained 141,856 and 134,307 bytes of JSON. Three additional archived briefs from cycles 28 and 29 confirm that output of this size recurs. Saving the full generated brief in the cycle directory gives each role a stable source for focused reads.
 
 </details>
