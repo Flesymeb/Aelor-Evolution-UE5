@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 52</summary>
+
+
+### Planner
+
+Cycle 52 pairs a fresh New Game through the first legal Patrol Bow shot with clearer Village staging, distinct Outpost roles, and a daylight Horn Bow retest. Independent full-route verification, matched live donor footage, and packaged Win64 play remain outstanding.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 51</summary>
 
 
