@@ -24,16 +24,19 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
         return;
     }
 
-    // Keep the torso in the shot when a fence forces the lens up or sideways.
-    // The control rotation still drives movement, and bow aim uses the base socket.
+    // Reframe the close fight without turning movement or the bow reticle.
     const FTransform Camera = GetSocketTransform(SocketName);
     const FRotator BaseView = Camera.Rotator();
     const FVector Torso = Hero->GetActorLocation() + FVector(0, 0, 30);
-    const FRotator TowardTorso = (Torso - Camera.GetLocation()).Rotation();
-    const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, TowardTorso.Pitch), -46., 28.);
-    const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, TowardTorso.Yaw), -23., 23.);
-    ClosePitchOffset = FMath::FInterpTo(ClosePitchOffset, Pitch * CloseOffset, DeltaTime, 19.f);
-    CloseYawOffset = FMath::FInterpTo(CloseYawOffset, Yaw * CloseOffset, DeltaTime, 16.f);
+    const auto* Controller = Cast<AAelorOpeningController>(Hero->GetController());
+    const AActor* Threat = Controller ? Controller->VillageCameraThreat() : nullptr;
+    const FVector Focus = Threat ? FMath::Lerp(Torso, Threat->GetActorLocation() + FVector(0, 0, 30), .32) : Torso;
+    const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
+    const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), -34., 16.);
+    const double YawLimit = Threat ? 28. : 18.;
+    const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, Sight.Yaw), -YawLimit, YawLimit);
+    ClosePitchOffset = FMath::FInterpConstantTo(ClosePitchOffset, Pitch * CloseOffset, DeltaTime, 65.f);
+    CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * CloseOffset, DeltaTime, 65.f);
     if (FMath::IsNearlyZero(ClosePitchOffset, .05f) && FMath::IsNearlyZero(CloseYawOffset, .05f)) return;
 
     const FRotator View(BaseView.Pitch + ClosePitchOffset, BaseView.Yaw + CloseYawOffset, BaseView.Roll);
@@ -66,14 +69,26 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         return Closest.bStartPenetrating ? Origin : FVector(Closest.Location);
     };
 
-    const FVector ClearDesired = SweepTo(bBlocked ? Hit : Desired);
+    const auto* Hero = Cast<AAelorOpeningPawn>(GetOwner());
+    const auto* Controller = Hero ? Cast<AAelorOpeningController>(Hero->GetController()) : nullptr;
+    const AActor* Threat = Controller && !Hero->IsBowAiming() ? Controller->VillageCameraThreat() : nullptr;
+    if (Threat) Query.AddIgnoredActor(Threat);
+    const FVector ClearDesired = SweepTo(Threat ? Desired : bBlocked ? Hit : Desired);
     const float SafeFraction = FMath::Clamp(
         static_cast<float>(FVector::Distance(Origin, ClearDesired) / FullDistance), 0.f, 1.f);
     // Retract immediately. Recover the regular shoulder gradually as the wall clears.
     ArmFraction = FMath::Min(SafeFraction, FMath::FInterpTo(ArmFraction, SafeFraction, DeltaTime, 9.f));
     const FVector Base = FMath::Lerp(Origin, Desired, ArmFraction);
-    const float Close = 1.f - FMath::SmoothStep(165.f, 270.f, static_cast<float>(FullDistance * ArmFraction));
-    CloseOffset = FMath::Max(Close, FMath::FInterpTo(CloseOffset, Close, DeltaTime, 10.f));
+    const FVector HeroCenter = Origin - FVector(0, 0, 12);
+    const FVector ThreatCenter = Threat ? Threat->GetActorLocation() + FVector(0, 0, 28) : FVector::ZeroVector;
+    const auto PairSeparation = [&](const FVector& LensPosition)
+    {
+        return FMath::Min(FMath::PointDistToSegment(HeroCenter, LensPosition, ThreatCenter),
+            FMath::PointDistToSegment(ThreatCenter, LensPosition, HeroCenter));
+    };
+    const float Contraction = 1.f - FMath::SmoothStep(165.f, 270.f, static_cast<float>(FullDistance * ArmFraction));
+    const float Overlap = Threat ? 1.f - FMath::SmoothStep(28.f, 96.f, PairSeparation(Base)) : 0.f;
+    CloseOffset = FMath::FInterpTo(CloseOffset, FMath::Max(Contraction, Overlap), DeltaTime, 12.f);
     if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
 
     // Score rear clearance first so a free shoulder keeps both the hero and the space ahead in frame.
@@ -84,7 +99,17 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         const double LateralClearance = FMath::Abs(FVector::DotProduct(Offset, Side));
         // A recovered lens can still crop the hero if it runs too far sideways.
         const double ExcessShoulder = FMath::Max(0., LateralClearance - FMath::Max(72., RearClearance * .48));
-        return RearClearance + LateralClearance * .40 + Offset.Z * .43 - ExcessShoulder * 2.;
+        double Score = RearClearance + LateralClearance * .40 + Offset.Z * .43 - ExcessShoulder * 2.;
+        if (Threat)
+        {
+            const double ThreatDistance = FVector::Distance(Position, ThreatCenter);
+            const double HeroDistance = FVector::Distance(Position, HeroCenter);
+            const bool bObscured = GetWorld()->LineTraceTestByChannel(Position, ThreatCenter, ECC_Visibility, Query);
+            Score += bObscured ? -155. : 220. * FMath::SmoothStep(22.f, 105.f, PairSeparation(Position));
+            Score -= 2.4 * FMath::Max(0., 175. - ThreatDistance);
+            Score -= 2.8 * FMath::Max(0., 150. - HeroDistance);
+        }
+        return Score;
     };
     const FVector AimOffset = Desired - Origin;
     const double ShoulderSign = FVector::DotProduct(AimOffset, Side) >= 0. ? 1. : -1.;
@@ -100,20 +125,27 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         Base + (Lift - Shoulder) * CloseOffset
     };
     FVector OpenView = Base;
-    for (const FVector& Candidate : Candidates)
+    double BestScore = Clearance(OpenView);
+    const auto Consider = [&](const FVector& Candidate)
     {
         const FVector ClearView = SweepTo(Candidate);
-        if (Clearance(ClearView) > Clearance(OpenView) + 4.) OpenView = ClearView;
+        const double Score = Clearance(ClearView);
+        if (Score <= BestScore + 4.) return;
+        OpenView = ClearView;
+        BestScore = Score;
+    };
+    for (const FVector& Candidate : Candidates) Consider(Candidate);
+    if (Threat)
+    {
+        // A high shoulder can keep the near guard outside the lens while a fence blocks the rear.
+        const FVector High = Origin + FVector::UpVector * (205. * CloseOffset);
+        Consider(High + (Rear + Shoulder * 1.5) * CloseOffset);
+        Consider(High + (Rear - Shoulder * 1.5) * CloseOffset);
+        Consider(High + Rear * CloseOffset);
     }
 
-    CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 13.f);
+    CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 11.f);
     const FVector Smoothed = SweepTo(Base + CameraOffset);
-    if (Close > .65f && FVector::DistSquared(Smoothed, Origin) < FMath::Square(130.) &&
-        Clearance(Smoothed) < Clearance(OpenView) * .68)
-    {
-        CameraOffset = OpenView - Base;
-        return OpenView;
-    }
     CameraOffset = Smoothed - Base;
     return Smoothed;
 }

@@ -33,6 +33,7 @@ protected:
     virtual void NativeOnInitialized() override;
     virtual UWidget* NativeGetDesiredFocusTarget() const override;
     virtual FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+    virtual FReply NativeOnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
 
 private:
     UFUNCTION() void OnStart();
@@ -44,6 +45,13 @@ private:
     UFUNCTION() void OnOptions();
     UFUNCTION() void OnOptionsCancel();
     UFUNCTION() void OnOptionsApply();
+    UFUNCTION() void OnControls();
+    UFUNCTION() void OnControlsDone();
+    UFUNCTION() void OnBindControl();
+    UFUNCTION() void OnResetControls();
+    UFUNCTION() void OnControlSelected(FString Option, ESelectInfo::Type SelectionType);
+    void CaptureControl(const FKey& Key);
+    void RefreshControlLabel();
     UFUNCTION() void OnWindowModeChanged(FString Option, ESelectInfo::Type SelectionType);
     UFUNCTION() void OnVolumeChanged(float Volume);
     UFUNCTION() UWidget* MakeOptionLabel(FString Option);
@@ -57,6 +65,15 @@ private:
     UPROPERTY() TObjectPtr<UComboBoxString> DisplayMode;
     UPROPERTY() TObjectPtr<UComboBoxString> Resolution;
     UPROPERTY() TObjectPtr<USlider> MasterVolume;
+    UPROPERTY() TObjectPtr<UVerticalBox> SettingsColumn;
+    UPROPERTY() TObjectPtr<UVerticalBox> ControlsColumn;
+    UPROPERTY() TObjectPtr<UComboBoxString> ControlAction;
+    UPROPERTY() TObjectPtr<UButton> ControlsButton;
+    UPROPERTY() TObjectPtr<UButton> BindButton;
+    UPROPERTY() TObjectPtr<UTextBlock> ControlStatus;
+    TArray<FKey> DraftControls;
+    bool bControlsOpen = false;
+    bool bCapturingControl = false;
     UPROPERTY() TObjectPtr<UTextBlock> VolumeValue;
     TArray<FIntPoint> Resolutions;
     FIntPoint DraftResolution = FIntPoint::ZeroValue;
@@ -136,11 +153,13 @@ class UAelorSlopeRekindleOverlay : public UUserWidget
     GENERATED_BODY()
 public:
     void SetCaption(const FText& Text);
+    void RefreshControlHints();
     void ShowCredits();
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
 private:
     UPROPERTY() TObjectPtr<UTextBlock> Caption;
+    UPROPERTY() TObjectPtr<UTextBlock> ControlHints;
     UPROPERTY() TObjectPtr<UVerticalBox> Credits;
 };
 

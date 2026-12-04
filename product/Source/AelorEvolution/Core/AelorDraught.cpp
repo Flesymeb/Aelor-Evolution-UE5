@@ -1,3 +1,4 @@
+#include "Core/AelorControls.h"
 #include "Core/AelorDraughtNotify.h"
 #include "Chapters/Ch01_Village.h"
 #include "Core/ChapterArrivalAssets.h"
@@ -56,6 +57,20 @@ FText AAelorOpeningPawn::QuickUseGlyph() const
 
 void AAelorOpeningPawn::RebuildGameplayMappings()
 {
+    const auto Definitions = AelorControls::Definitions();
+    const TArray<FKey> Settings = AelorControls::Load();
+    const int32 Count = Mapping->GetMappings().Num();
+    if (DefaultMappingKeys.IsEmpty())
+        for (const FEnhancedActionKeyMapping& Entry : Mapping->GetMappings())
+            DefaultMappingKeys.Add(Entry.Key);
+    for (int32 Index = 0; Index < Count; ++Index)
+    {
+        const int32 Setting = Definitions.IndexOfByPredicate([&](const AelorControls::FBinding& Binding)
+        {
+            return Binding.DefaultKey == DefaultMappingKeys[Index];
+        });
+        if (Setting != INDEX_NONE) Mapping->GetMapping(Index).Key = Settings[Setting];
+    }
     GameplayInputResumedAt = FPlatformTime::Seconds() + .12;
     if (auto* Manager = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(MappingOwner.Get()))
     {
@@ -259,3 +274,8 @@ bool AAelorOpeningController::SetQuickItem(FName Id)
 }
 
 #undef LOCTEXT_NAMESPACE
+
+FText AAelorOpeningController::WithInteractKey(const FText& Pattern)
+{
+    return FText::Format(Pattern, AelorControls::GetKey(EKeys::E).GetDisplayName());
+}

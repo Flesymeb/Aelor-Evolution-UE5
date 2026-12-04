@@ -21,6 +21,8 @@
 #include "NavigationSystem.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
+#include "NiagaraEmitterHandle.h"
+#include "Materials/MaterialInterface.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "BrainComponent.h"
 #include "Algo/Count.h"
@@ -42,6 +44,8 @@ constexpr int32 RidgeXP = 2650;
 const FName RidgeId(TEXT("Village_WatchRidgeGuard"));
 constexpr int32 DropArrows = 3;
 constexpr TCHAR GateEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
+constexpr TCHAR GateShaft[] = TEXT("/Game/ParagonMinions/FX/Meshes/Beams/SM_Recall_PlasmaBeam.SM_Recall_PlasmaBeam");
+constexpr TCHAR GateMaterial[] = TEXT("/Game/Evolution/FX/M_MeadowPillarLight.M_MeadowPillarLight");
 constexpr TCHAR DropMesh[] = TEXT("/Game/Viking_Village_Pack/Meshes/SM_Box_1.SM_Box_1");
 
 template<class T>
@@ -339,6 +343,30 @@ bool AAelorOpeningController::ReserveOutpostAttack(AAelorMeadowGuard& GuardActor
     return true;
 }
 
+const AActor* AAelorOpeningController::VillageCameraThreat() const
+{
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || !IsPlaying()) return nullptr;
+    const APawn* Hero = GetPawn();
+    if (!Hero) return nullptr;
+    const AAelorMeadowGuard* Threat = nullptr;
+    double Best = FMath::Square(440.);
+    const auto Consider = [&](const AAelorMeadowGuard* Guard)
+    {
+        if (!Guard || Guard->IsDefeated()) return;
+        const double Distance = Guard->GetSquaredDistanceTo(Hero);
+        if (Distance >= Best) return;
+        Threat = Guard;
+        Best = Distance;
+    };
+    if (bRidgeEngaged) Consider(RidgeGuard.Get());
+    if (bOutpostEngaged)
+        for (const auto& Guard : OutpostGuards) Consider(Guard.Value.Get());
+    if (const auto* Attacker = OutpostAttackOwner.Get(); Attacker && !Attacker->IsDefeated() &&
+        Attacker->GetSquaredDistanceTo(Hero) < FMath::Square(440.))
+        return Attacker;
+    return Threat;
+}
+
 bool AAelorOpeningController::VillageCombatUncommitted() const
 {
     return ActiveChapter == UChapterDirectorSubsystem::VillageId &&
@@ -471,7 +499,7 @@ void AAelorOpeningController::UseVillagePortal()
         if (!SaveVillageProgress())
         {
             State.bVillagePortalRestored = false;
-            SetFeedback(LOCTEXT("GateSaveFailed", "Checkpoint unavailable. Press E to restore the gate again."), 0.f);
+            SetFeedback(WithInteractKey(LOCTEXT("GateSaveFailed", "Checkpoint unavailable. Press {0} to restore the gate again.")), 0.f);
             return;
         }
         PresentVillageGate();
@@ -487,18 +515,74 @@ void AAelorOpeningController::PresentVillageGate()
 {
     if (!State.bVillagePortalRestored || !RidgeMarker.IsValid() || VillageGateAssets) return;
     const TWeakObjectPtr<AAelorOpeningLandmark> Gate = RidgeMarker;
+    TArray<FSoftObjectPath> Paths = {FSoftObjectPath(GateEffect), FSoftObjectPath(GateShaft),
+        FSoftObjectPath(GateMaterial)};
     VillageGateAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-        FSoftObjectPath(GateEffect), FStreamableDelegate::CreateWeakLambda(this, [this, Gate]
+        MoveTemp(Paths), FStreamableDelegate::CreateWeakLambda(this, [this, Gate]
         {
             auto* Marker = Gate.Get();
             auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(GateEffect);
-            if (!Marker || Marker != RidgeMarker.Get() || !State.bVillagePortalRestored || !System) return;
-            auto* Effect = NewObject<UNiagaraComponent>(Marker);
-            Effect->SetupAttachment(Marker->GetRootComponent());
-            Effect->SetAsset(System);
-            Effect->SetRelativeLocation(FVector(0, 0, 100));
-            Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
-            Effect->RegisterComponent();
+            if (!Marker || Marker != RidgeMarker.Get() || !State.bVillagePortalRestored) return;
+            auto* Root = Marker->GetRootComponent();
+            if (System)
+            {
+#if WITH_EDITOR
+                if (System->NeedsRequestCompile()) System->RequestCompile(false);
+#endif
+                auto* Effect = NewObject<UNiagaraComponent>(Marker, TEXT("MeadowGateSparks"));
+                Effect->SetupAttachment(Root);
+                Effect->SetAutoActivate(false);
+                Effect->SetAsset(System);
+                Effect->SetRelativeLocation(FVector(0, 0, 65));
+                Effect->SetRelativeScale3D(FVector(.55));
+                Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
+                Effect->RegisterComponent();
+                for (const FNiagaraEmitterHandle& Emitter : System->GetEmitterHandles())
+                    if (Emitter.GetName() != FName(TEXT("Sparkle")))
+                        Effect->SetEmitterEnable(Emitter.GetName(), false);
+                Effect->Activate();
+            }
+
+            auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(GateShaft);
+            auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(GateMaterial);
+            if (Mesh && Material)
+            {
+                // The Meadow donor's soft shafts form a narrower doorway at the Village landmark.
+                const FBox Bounds = Mesh->GetBoundingBox();
+                const FVector Size = Bounds.GetSize().ComponentMax(FVector(1));
+                const int32 Longest = Size.GetMax() == Size.Z ? 2 : Size.GetMax() == Size.X ? 0 : 1;
+                FVector Axis = FVector::ZeroVector;
+                Axis[Longest] = 1.;
+                constexpr double Height = 370.;
+                FVector Scale = FVector(195.) / Size;
+                Scale[Longest] = Height / Size[Longest];
+                const FQuat Upright = FQuat::FindBetweenNormals(Axis, FVector::UpVector);
+                for (const double Angle : {0., UE_PI / 3., 2. * UE_PI / 3.})
+                {
+                    const FQuat Rotation = FQuat(FVector::UpVector, Angle) * Upright;
+                    auto* Shaft = NewObject<UStaticMeshComponent>(Marker);
+                    Shaft->SetupAttachment(Root);
+                    Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                    Shaft->SetCanEverAffectNavigation(false);
+                    Shaft->SetCastShadow(false);
+                    Shaft->SetStaticMesh(Mesh);
+                    Shaft->SetMaterial(0, Material);
+                    Shaft->SetRelativeTransform(FTransform(Rotation, FVector(0, 0, Height * .5 - 65.) -
+                        Rotation.RotateVector(Bounds.GetCenter() * Scale), Scale));
+                    Shaft->RegisterComponent();
+                }
+            }
+
+            auto* Light = NewObject<UPointLightComponent>(Marker, TEXT("MeadowGateLamplight"));
+            Light->SetupAttachment(Root);
+            Light->SetRelativeLocation(FVector(0, 0, 60));
+            Light->SetLightColor(FLinearColor(1.f, .55f, .19f));
+            Light->SetIntensity(1900.f);
+            Light->SetAttenuationRadius(540.f);
+            Light->SetCastShadows(false);
+            Light->RegisterComponent();
+            UE_LOG(LogTemp, Display, TEXT("Aelor: restored Meadow Gate sparks=%d shafts=%d"),
+                System != nullptr, Mesh && Material);
         }));
 }
 
@@ -561,11 +645,11 @@ bool AAelorOpeningController::HasOutpostFocus() const
 FText AAelorOpeningController::OutpostPrompt(const AAelorOpeningLandmark& Target) const
 {
     if (const auto* Drop = Cast<AAelorOutpostLandmark>(&Target); Drop && Target.Kind == EOpeningLandmark::OutpostDrop)
-        return Drop->DropId == RidgeId ? LOCTEXT("CollectSword", "E   Collect Ridgewarden Sword") :
-            LOCTEXT("PickUp", "E   Collect three field arrows");
+        return Drop->DropId == RidgeId ? WithInteractKey(LOCTEXT("CollectSword", "{0}   Collect Ridgewarden Sword")) :
+            WithInteractKey(LOCTEXT("PickUp", "{0}   Collect three field arrows"));
     const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
     if (Remaining > 0) return FText::Format(LOCTEXT("Locked", "Bow chest locked  ·  {0} remaining"), Remaining);
-    return State.bBowChestOpened ? LOCTEXT("Claim", "E   Take bow and arrows") : LOCTEXT("Open", "E   Open bow chest");
+    return State.bBowChestOpened ? WithInteractKey(LOCTEXT("Claim", "{0}   Take bow and arrows")) : WithInteractKey(LOCTEXT("Open", "{0}   Open bow chest"));
 }
 
 void AAelorOpeningController::UseOutpostTarget(AAelorOpeningLandmark& Target)

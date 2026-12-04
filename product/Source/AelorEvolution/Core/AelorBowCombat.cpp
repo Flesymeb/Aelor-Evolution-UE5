@@ -553,7 +553,13 @@ void AAelorOpeningPawn::TickBow(float Delta)
         PlayBowPose(Loaded<UAnimSequence>(Idle), true);
     else if (!bBowAiming && !bStriking && !bDrinking) RestoreTravelPose();
 
-    View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView, bBowAiming ? 64.f : 82.f, Delta, 12.f));
+    const bool bCloseVillageFight = !bBowAiming && PC && PC->VillageCameraThreat();
+    const float MeleeWide = bCloseVillageFight ? 1.f - FMath::SmoothStep(210.f, 400.f,
+        static_cast<float>(FVector::Distance(View->GetComponentLocation(), GetActorLocation()))) : 0.f;
+    View->PostProcessSettings.bOverride_MotionBlurAmount = bCloseVillageFight;
+    View->PostProcessSettings.MotionBlurAmount = .12f;
+    const float FieldOfView = bBowAiming ? 64.f : FMath::Lerp(82.f, 96.f, MeleeWide);
+    View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView, FieldOfView, Delta, 10.f));
     Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bBowAiming ? 250.f : 355.f, Delta, 12.f);
     if (bBowDrawing && NockedArrow->GetStaticMesh())
     {

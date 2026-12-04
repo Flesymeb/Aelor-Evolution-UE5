@@ -527,17 +527,30 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
     Out = MoveTemp(P);
     return true;
 }
-const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(int32& Slot, FOpeningState& Out) const
+const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(
+    int32& Slot, FOpeningState& Out, bool* bRejectedJournal) const
 {
     Slot = INDEX_NONE;
+    if (bRejectedJournal) *bRejectedJournal = false;
     const UAelorOpeningSave* Latest = nullptr;
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(CampaignSlots); ++Index)
     {
         const auto* Save = ReadOpeningSaveSlot(CampaignSlots[Index]);
         FOpeningState Decoded;
-        if (!Save || Save->CampaignGeneration <= 0 ||
-            (Latest && Save->CampaignGeneration <= Latest->CampaignGeneration) ||
-            !DecodeCampaignCheckpoint(*Save, Decoded)) continue;
+        if (!Save || Save->CampaignGeneration <= 0)
+        {
+            if (bRejectedJournal && UGameplayStatics::DoesSaveGameExist(CampaignSlots[Index], 0))
+                *bRejectedJournal = true;
+            continue;
+        }
+        const bool bNewer = !Latest || Save->CampaignGeneration > Latest->CampaignGeneration;
+        if (!bNewer && !bRejectedJournal) continue;
+        if (!DecodeCampaignCheckpoint(*Save, Decoded))
+        {
+            if (bRejectedJournal) *bRejectedJournal = true;
+            continue;
+        }
+        if (!bNewer) continue;
         Latest = Save;
         Out = MoveTemp(Decoded);
         Slot = Index;
@@ -558,10 +571,10 @@ bool AAelorOpeningController::WriteCampaignJournal(UAelorOpeningSave& Save) cons
     return UGameplayStatics::SaveGameToSlot(&Save, Slot, 0);
 }
 
-bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter) const
+bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal) const
 {
     int32 Slot;
-    if (const auto* Save = ReadCampaignJournal(Slot, Out))
+    if (const auto* Save = ReadCampaignJournal(Slot, Out, bRejectedJournal))
     {
         Chapter = Save->ChapterId;
         UE_LOG(LogTemp, Verbose, TEXT("Aelor: campaign checkpoint selected slot=%d generation=%lld chapter=%s"),
@@ -580,8 +593,17 @@ bool AAelorOpeningController::HasCheckpoint() const
     return ReadCheckpoint(Progress, Chapter);
 }
 
-FText AAelorOpeningController::ContinueReason() const
+FText AAelorOpeningController::ContinueReason(bool bCanContinue) const
 {
+    if (bCanContinue)
+    {
+        FOpeningState Progress;
+        FName Chapter;
+        bool bRejectedJournal = false;
+        if (ReadCheckpoint(Progress, Chapter, &bRejectedJournal) && bRejectedJournal)
+            return LOCTEXT("RecoveredSave", "A checkpoint could not be read. Continue will load the latest usable checkpoint.");
+        return FText::GetEmpty();
+    }
     if (UGameplayStatics::DoesSaveGameExist(OpeningSlot, 0) ||
         UGameplayStatics::DoesSaveGameExist(CampaignSlots[0], 0) ||
         UGameplayStatics::DoesSaveGameExist(CampaignSlots[1], 0))
@@ -600,14 +622,16 @@ void AAelorOpeningController::EnterVillage(bool bContinue)
     FName Destination = UChapterDirectorSubsystem::VillageId;
     if (bContinue)
     {
-        if (!ReadCheckpoint(ArrivalProgress, Destination))
+        bool bRejectedJournal = false;
+        if (!ReadCheckpoint(ArrivalProgress, Destination, &bRejectedJournal))
         {
             UE_LOG(LogTemp, Warning, TEXT("Aelor: Title Continue found no eligible checkpoint"));
             OpenMenu();
             return;
         }
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Title Continue destination=%s ending=%d level=%d xp=%d"),
-            *Destination.ToString(), static_cast<int32>(ArrivalProgress.Ending), ArrivalProgress.Level, ArrivalProgress.XP);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Title Continue destination=%s ending=%d level=%d xp=%d rejected_journal=%d"),
+            *Destination.ToString(), static_cast<int32>(ArrivalProgress.Ending), ArrivalProgress.Level,
+            ArrivalProgress.XP, bRejectedJournal);
     }
     else ArrivalProgress = FOpeningState{};
     UE_LOG(LogTemp, Display, TEXT("Aelor: Village frontend action=%s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
@@ -999,7 +1023,11 @@ void AAelorOpeningController::ResumeGame()
     SetPause(false);
     Mode = EMode::Playing;
     if (HUD && !bMeadowCinematic) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
-    if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (MeadowCinematicOverlay)
+    {
+        MeadowCinematicOverlay->RefreshControlHints();
+        MeadowCinematicOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
     BindGameInput();
 }
 
@@ -1054,7 +1082,7 @@ void AAelorOpeningController::CloseInventory()
         bRiversidePackChanged = false;
         CommitRiversideState();
         if (bRiversideSavePending)
-            SetFeedback(LOCTEXT("RiversidePackSave", "Checkpoint unavailable. Press E to retry."), 0.f);
+            SetFeedback(WithInteractKey(LOCTEXT("RiversidePackSave", "Checkpoint unavailable. Press {0} to retry.")), 0.f);
     }
     if (bFirstSwordDrawQueued) PresentFirstSwordDraw();
     UE_LOG(LogTemp, Display, TEXT("Aelor: inventory closed"));
@@ -1125,22 +1153,22 @@ FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
     if (Focus.Get() == RidgeMarker.Get() && CanUseVillagePortal(State))
-        return State.bVillagePortalRestored ? LOCTEXT("EnterGate", "E   Enter Meadow")
-            : LOCTEXT("RestoreGate", "E   Restore with the Old Lamp");
-    if (Focus.Get() == Isha.Get()) return LOCTEXT("TalkPrompt", "E   Speak with Isha");
+        return State.bVillagePortalRestored ? WithInteractKey(LOCTEXT("EnterGate", "{0}   Enter Meadow"))
+            : WithInteractKey(LOCTEXT("RestoreGate", "{0}   Restore with the Old Lamp"));
+    if (Focus.Get() == Isha.Get()) return WithInteractKey(LOCTEXT("TalkPrompt", "{0}   Speak with Isha"));
     if (HasOutpostFocus()) return OutpostPrompt(*Focus.Get());
-    if (Focus.Get() == RiversideVictoryLoot.Get()) return LOCTEXT("VictoryLootPrompt", "E   Take victory spoils");
-    if (Focus.Get() == RiversideReturn.Get()) return LOCTEXT("HomePrompt", "E   Return to the village");
+    if (Focus.Get() == RiversideVictoryLoot.Get()) return WithInteractKey(LOCTEXT("VictoryLootPrompt", "{0}   Take victory spoils"));
+    if (Focus.Get() == RiversideReturn.Get()) return WithInteractKey(LOCTEXT("HomePrompt", "{0}   Return to the village"));
     if (IsRiverside()) return Focus.Get() == RiversideSupply.Get()
-        ? LOCTEXT("RiversideSupplyPrompt", "E   Take 2 healing draughts")
-        : LOCTEXT("LookoutPrompt", "E   Survey the ruins");
+        ? WithInteractKey(LOCTEXT("RiversideSupplyPrompt", "{0}   Take 2 healing draughts"))
+        : WithInteractKey(LOCTEXT("LookoutPrompt", "{0}   Survey the ruins"));
     if (IsMeadow()) return MeadowPrompt();
     switch (State.Step)
     {
-        case EOpeningStep::OpenChest: return LOCTEXT("OpenPrompt", "E   Open supply chest");
-        case EOpeningStep::ClaimSupplies: return LOCTEXT("ClaimPrompt", "E   Take sword and medicine");
-        case EOpeningStep::EquipSword: return LOCTEXT("EquipPrompt", "E   Equip patrol sword");
-        default: return LOCTEXT("RetrySave", "E   Retry checkpoint");
+        case EOpeningStep::OpenChest: return WithInteractKey(LOCTEXT("OpenPrompt", "{0}   Open supply chest"));
+        case EOpeningStep::ClaimSupplies: return WithInteractKey(LOCTEXT("ClaimPrompt", "{0}   Take sword and medicine"));
+        case EOpeningStep::EquipSword: return WithInteractKey(LOCTEXT("EquipPrompt", "{0}   Equip patrol sword"));
+        default: return WithInteractKey(LOCTEXT("RetrySave", "{0}   Retry checkpoint"));
     }
 }
 
@@ -1252,7 +1280,7 @@ void AAelorOpeningController::UseFocusedTarget()
     if (IsRiverside() && bRiversideSavePending)
     {
         CommitRiversideState();
-        SetFeedback(bRiversideSavePending ? LOCTEXT("RiversideSaveRetry", "Checkpoint unavailable. Press E to retry.")
+        SetFeedback(bRiversideSavePending ? WithInteractKey(LOCTEXT("RiversideSaveRetry", "Checkpoint unavailable. Press {0} to retry."))
             : LOCTEXT("RiversideSaved", "Riverside checkpoint saved."), bRiversideSavePending ? 0.f : 4.f);
         return;
     }

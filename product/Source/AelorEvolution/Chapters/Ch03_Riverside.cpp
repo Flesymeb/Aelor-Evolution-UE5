@@ -339,7 +339,7 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
     if (!bReveal || !StartRiversideArrivalReveal()) NoteRiversideTravelControl();
     if (bRiversideOrenRescued) PresentRiversideReturn();
     if (bRiversideSavePending)
-        SetFeedback(LOCTEXT("ArrivalSaveRetry", "Checkpoint unavailable. Press E to retry."), 0.f);
+        SetFeedback(WithInteractKey(LOCTEXT("ArrivalSaveRetry", "Checkpoint unavailable. Press {0} to retry.")), 0.f);
     else if (!bLookoutInspected)
         SetFeedback(LOCTEXT("LookoutArrival", "Follow the bank to the lookout. The old lamp is pulling toward the ruins."), 7.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside ready diagnostic_seed=%d direct=%d campaign_saved=%d xp=%d"),
@@ -381,7 +381,7 @@ void AAelorOpeningController::InspectRiversideLookout()
     CommitRiversideState();
     UpdateFocus();
     SetFeedback(bRiversideSavePending
-        ? LOCTEXT("ClueSaveRetry", "Oren's lampmark leads to the corrupted core. Checkpoint unavailable. Press E to retry.")
+        ? WithInteractKey(LOCTEXT("ClueSaveRetry", "Oren's lampmark leads to the corrupted core. Checkpoint unavailable. Press {0} to retry."))
         : LOCTEXT("RiversideClue", "Oren's lampmark points to the ruins across the river. The pulse beneath them is the corrupted core."),
         bRiversideSavePending ? 0.f : 13.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside lookout surveyed campaign=%d save_pending=%d"),
@@ -411,7 +411,7 @@ void AAelorOpeningController::ClaimRiversideSupply()
     CommitRiversideState();
     UpdateFocus();
     SetFeedback(bRiversideSavePending
-        ? LOCTEXT("SupplySaveRetry", "Two healing draughts taken. Checkpoint unavailable. Press E to retry.")
+        ? WithInteractKey(LOCTEXT("SupplySaveRetry", "Two healing draughts taken. Checkpoint unavailable. Press {0} to retry."))
         : LOCTEXT("SupplyClaimed", "Two healing draughts added to your pack."),
         bRiversideSavePending ? 0.f : 5.f);
 }
@@ -734,7 +734,7 @@ void AAelorOpeningController::OnRiversideRampageDefeated(AAelorRiversideRampage&
     AwardExperience(1300);
     CommitRiversideState();
     SetFeedback(bRiversideSavePending
-        ? LOCTEXT("RampageSaveRetry", "Rampage defeated. Checkpoint unavailable. Press E to retry.")
+        ? WithInteractKey(LOCTEXT("RampageSaveRetry", "Rampage defeated. Checkpoint unavailable. Press {0} to retry."))
         : LOCTEXT("RampageVictory", "Rift Rampage defeated."),
         bRiversideSavePending ? 0.f : 9.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage defeated xp=%d save_pending=%d"),
@@ -951,7 +951,7 @@ void AAelorOpeningController::FinishRiversideRescue()
     if (!bRiversideRescueRevealed) PresentOrenRescue(true);
     CommitRiversideState();
     SetFeedback(bRiversideSavePending
-        ? LOCTEXT("RescueRetry", "The rift is sealed. Checkpoint unavailable. Press E to retry.")
+        ? WithInteractKey(LOCTEXT("RescueRetry", "The rift is sealed. Checkpoint unavailable. Press {0} to retry."))
         : LOCTEXT("RescueComplete", "The rift is sealed. Oren is free."),
         bRiversideSavePending ? 0.f : 8.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: CG09 completed checkpoint_pending=%d"), bRiversideSavePending);

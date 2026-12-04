@@ -338,6 +338,7 @@ private:
     bool bStriking = false;
     bool bSolidContact = false;
     TWeakObjectPtr<ULocalPlayer> MappingOwner;
+    TArray<FKey> DefaultMappingKeys;
 };
 
 UCLASS()
@@ -418,13 +419,15 @@ public:
     void ShowArrivalFailure();
 
     bool HasCheckpoint() const;
-    FText ContinueReason() const;
+    FText ContinueReason(bool bCanContinue) const;
     const FOpeningState& GetOpeningState() const { return State; }
     AActor* ObjectiveTarget() const;
     FVector ObjectivePoint() const;
     FText ObjectiveName() const;
     FText ObjectiveText() const;
     FText FocusText() const;
+    const AActor* VillageCameraThreat() const;
+    static FText WithInteractKey(const FText& Pattern);
     FText FeedbackText() const { return Feedback; }
     bool IsSlopeCheckpointFeedback() const { return bSlopeCheckpointFeedback; }
     bool IsPlaying() const { return Mode == EMode::Playing && !bMeadowCinematic; }
@@ -434,9 +437,9 @@ public:
 
 private:
     enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending, Skills };
-    bool ReadCheckpoint(FOpeningState& Out, FName& Chapter) const;
+    bool ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal = nullptr) const;
     static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
-    const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out) const;
+    const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out, bool* bRejectedJournal = nullptr) const;
     bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();

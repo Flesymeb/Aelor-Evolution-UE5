@@ -6,6 +6,7 @@
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "AudioDevice.h"
+#include "Core/AelorControls.h"
 #include "CommonButtonBase.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Slider.h"
@@ -299,8 +300,13 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
             const bool bCanContinue = PC && PC->HasCheckpoint();
             AddButton(0, LOCTEXT("NewGame", "New Game"))->OnClicked.AddDynamic(this, &ThisClass::OnStart);
             AddButton(1, LOCTEXT("Continue", "Continue"), bCanContinue)->OnClicked.AddDynamic(this, &ThisClass::OnContinue);
-            if (!bCanContinue && PC)
-                AddLine(*Column, *Text(*WidgetTree, PC->ContinueReason(), 16.f, Muted), 3, HAlign_Center);
+            if (const FText Reason = PC ? PC->ContinueReason(bCanContinue) : FText::GetEmpty(); !Reason.IsEmpty())
+            {
+                auto* Notice = Text(*WidgetTree, Reason, 16.f, Muted);
+                Notice->SetAutoWrapText(true);
+                Notice->SetJustification(ETextJustify::Center);
+                AddLine(*Column, *Fit(*WidgetTree, *Notice, 315, 0), 6, HAlign_Center);
+            }
             auto* Options = AddButton(5, LOCTEXT("Options", "Options"));
             Options->OnClicked.AddDynamic(this, &ThisClass::OnOptions);
             OptionsButton = Options;
@@ -328,17 +334,37 @@ bool UAelorOpeningMenu::FocusInitialButton()
 
 FReply UAelorOpeningMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-    if (bOptionsOpen && Event.GetKey() == EKeys::Escape && !DisplayMode->IsOpen() && !Resolution->IsOpen())
+    if (bCapturingControl)
+    {
+        if (!Event.IsRepeat()) CaptureControl(Event.GetKey());
+        return FReply::Handled();
+    }
+    if (bControlsOpen && Event.GetKey() == EKeys::Escape && !ControlAction->IsOpen())
+    {
+        OnControlsDone();
+        return FReply::Handled();
+    }
+    if (bOptionsOpen && !bControlsOpen && Event.GetKey() == EKeys::Escape && !DisplayMode->IsOpen() && !Resolution->IsOpen())
     {
         OnOptionsCancel();
         return FReply::Handled();
     }
-    if (bPause && !bOptionsOpen && (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::P))
+    if (bPause && !bOptionsOpen && (Event.GetKey() == EKeys::Escape || Event.GetKey() == AelorControls::GetKey(EKeys::P)))
     {
         OnResume();
         return FReply::Handled();
     }
     return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
+FReply UAelorOpeningMenu::NativeOnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+    if (bCapturingControl)
+    {
+        CaptureControl(Event.GetEffectingButton());
+        return FReply::Handled();
+    }
+    return Super::NativeOnPreviewMouseButtonDown(Geometry, Event);
 }
 
 void UAelorOpeningMenu::OnStart() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->StartNewGame(); }
@@ -397,10 +423,12 @@ bool UAelorOpeningMenu::BindDonorScreen()
             HeadingSlot->SetHorizontalAlignment(HAlign_Center);
             HeadingSlot->SetPadding(FMargin(0, 0, 0, 16));
         }
-        else if (!bCanContinue)
+        else if (const FText Reason = PC->ContinueReason(bCanContinue); !Reason.IsEmpty())
         {
-            auto* Reason = Text(*WidgetTree, PC->ContinueReason(), 17.f, Muted);
-            AddLine(*Column, *Reason, 10, HAlign_Center);
+            auto* Notice = Text(*WidgetTree, Reason, 17.f, Muted);
+            Notice->SetAutoWrapText(true);
+            Notice->SetJustification(ETextJustify::Center);
+            AddLine(*Column, *Fit(*WidgetTree, *Notice, 360, 0), 10, HAlign_Center);
         }
         if (!PC->FeedbackText().IsEmpty())
         {
@@ -457,6 +485,7 @@ void UAelorOpeningMenu::BuildOptions()
     BackplateSlot->SetHorizontalAlignment(HAlign_Fill);
     BackplateSlot->SetVerticalAlignment(VAlign_Fill);
     auto* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+    SettingsColumn = Column;
     auto* ColumnSlot = Frame->AddChildToOverlay(Column);
     ColumnSlot->SetPadding(FMargin(46, 36));
     ColumnSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -522,7 +551,114 @@ void UAelorOpeningMenu::BuildOptions()
     Cancel->OnClicked.AddDynamic(this, &ThisClass::OnOptionsCancel);
     Actions->AddChildToHorizontalBox(Fit(*WidgetTree, *Cancel, 152, 70))->SetPadding(FMargin(0, 0, 12, 0));
     Actions->AddChildToHorizontalBox(Fit(*WidgetTree, *Apply, 152, 70));
+    ControlsButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("Controls"));
+    StyleMenuButton(*WidgetTree, *ControlsButton, LOCTEXT("Controls", "Controls"));
+    ControlsButton->OnClicked.AddDynamic(this, &ThisClass::OnControls);
+    Actions->InsertChildAt(0, Fit(*WidgetTree, *ControlsButton, 152, 70));
+    CastChecked<UHorizontalBoxSlot>(Actions->GetChildAt(0)->Slot)->SetPadding(FMargin(0, 0, 32, 0));
     AddLine(*Column, *Actions, 20, HAlign_Right);
+
+    ControlsColumn = WidgetTree->ConstructWidget<UVerticalBox>();
+    auto* ControlsSlot = Frame->AddChildToOverlay(ControlsColumn);
+    ControlsSlot->SetPadding(FMargin(46, 36));
+    ControlsColumn->SetVisibility(ESlateVisibility::Collapsed);
+    AddLine(*ControlsColumn, *Text(*WidgetTree, LOCTEXT("Controls", "Controls"), 37.f, Ivory, true), 0);
+    ControlAction = MakeCombo(TEXT("ControlAction"));
+    for (const auto& Binding : AelorControls::Definitions())
+        ControlAction->AddOption(Binding.Label.ToString());
+    ControlAction->SetSelectedIndex(0);
+    ControlAction->OnSelectionChanged.AddDynamic(this, &ThisClass::OnControlSelected);
+    ControlsColumn->AddChildToVerticalBox(Fit(*WidgetTree, *ControlAction, 0, 60))->SetPadding(FMargin(0, 20, 0, 0));
+
+    ControlStatus = Text(*WidgetTree, FText::GetEmpty(), 19.f, Gold);
+    ControlStatus->SetAutoWrapText(true);
+    ControlsColumn->AddChildToVerticalBox(Fit(*WidgetTree, *ControlStatus, 0, 72))->SetPadding(FMargin(0, 14, 0, 0));
+    auto* ControlButtons = WidgetTree->ConstructWidget<UHorizontalBox>();
+    auto AddControlButton = [&](FName Name, const FText& Label, float Width)
+    {
+        auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+        StyleMenuButton(*WidgetTree, *Button, Label);
+        ControlButtons->AddChildToHorizontalBox(Fit(*WidgetTree, *Button, Width, 64))->SetPadding(FMargin(0, 0, 10, 0));
+        return Button;
+    };
+    BindButton = AddControlButton(TEXT("BindControl"), LOCTEXT("BindControl", "Rebind"), 164);
+    BindButton->OnClicked.AddDynamic(this, &ThisClass::OnBindControl);
+    AddControlButton(TEXT("ResetControls"), LOCTEXT("ResetControls", "Defaults"), 164)
+        ->OnClicked.AddDynamic(this, &ThisClass::OnResetControls);
+    AddControlButton(TEXT("DoneControls"), LOCTEXT("DoneControls", "Done"), 164)
+        ->OnClicked.AddDynamic(this, &ThisClass::OnControlsDone);
+    AddLine(*ControlsColumn, *ControlButtons, 14, HAlign_Right);
+}
+
+void UAelorOpeningMenu::OnControls()
+{
+    bControlsOpen = true;
+    SettingsColumn->SetVisibility(ESlateVisibility::Collapsed);
+    ControlsColumn->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    RefreshControlLabel();
+    ControlAction->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::OnControlsDone()
+{
+    if (ControlAction->IsOpen()) return;
+    bControlsOpen = false;
+    ControlsColumn->SetVisibility(ESlateVisibility::Collapsed);
+    SettingsColumn->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    ControlsButton->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::OnBindControl()
+{
+    bCapturingControl = true;
+    SetUserFocus(GetOwningPlayer());
+    ControlStatus->SetText(LOCTEXT("CaptureControl", "Press a key or mouse button. Escape cancels."));
+}
+
+void UAelorOpeningMenu::OnResetControls()
+{
+    DraftControls = AelorControls::Defaults();
+    RefreshControlLabel();
+}
+
+void UAelorOpeningMenu::OnControlSelected(FString, ESelectInfo::Type)
+{
+    RefreshControlLabel();
+}
+
+void UAelorOpeningMenu::RefreshControlLabel()
+{
+    const int32 Index = ControlAction->GetSelectedIndex();
+    if (DraftControls.IsValidIndex(Index))
+        ControlStatus->SetText(FText::Format(LOCTEXT("CurrentControl", "Current binding  ·  {0}"),
+            DraftControls[Index].GetDisplayName()));
+}
+
+void UAelorOpeningMenu::CaptureControl(const FKey& Key)
+{
+    bCapturingControl = false;
+    BindButton->SetUserFocus(GetOwningPlayer());
+    const int32 Index = ControlAction->GetSelectedIndex();
+    if (Key == EKeys::Escape || !DraftControls.IsValidIndex(Index))
+    {
+        RefreshControlLabel();
+        return;
+    }
+    const auto Bindings = AelorControls::Definitions();
+    if (!AelorControls::IsBindableKey(Bindings[Index], Key))
+    {
+        ControlStatus->SetText(LOCTEXT("UnavailableKey", "That input cannot be assigned to this action."));
+        return;
+    }
+    const int32 Other = DraftControls.IndexOfByKey(Key);
+    if (Other != INDEX_NONE && Other != Index)
+    {
+        ControlStatus->SetText(FText::Format(LOCTEXT("ControlConflict", "{0} is assigned to {1}."),
+            Key.GetDisplayName(), Bindings[Other].Label));
+        return;
+    }
+    DraftControls[Index] = Key;
+    RefreshControlLabel();
 }
 
 UWidget* UAelorOpeningMenu::MakeOptionLabel(FString Option)
@@ -540,6 +676,7 @@ void UAelorOpeningMenu::OnOptions()
     auto* Settings = UGameUserSettings::GetGameUserSettings();
     if (!Settings || bOptionsOpen) return;
     if (!OptionsMenu) BuildOptions();
+    DraftControls = AelorControls::Load();
     MasterVolume->SetValue(SavedMasterVolume());
     OnVolumeChanged(MasterVolume->GetValue());
     DraftResolution = Settings->GetScreenResolution();
@@ -608,6 +745,7 @@ void UAelorOpeningMenu::OnOptionsApply()
     const int32 Mode = DisplayMode->GetSelectedIndex();
     const int32 Size = Resolution->GetSelectedIndex();
     if (!Settings || Mode < 0 || Mode >= UE_ARRAY_COUNT(WindowModes) || !Resolutions.IsValidIndex(Size)) return;
+    AelorControls::Save(DraftControls);
     GConfig->SetFloat(AudioSection, MasterVolumeKey, MasterVolume->GetValue(), GGameUserSettingsIni);
     RestoreAudioPreference(*GetWorld());
     Settings->SetFullscreenMode(WindowModes[Mode]);
@@ -940,9 +1078,9 @@ TSharedRef<SWidget> UAelorSlopeRekindleOverlay::RebuildWidget()
         auto* Panel = WidgetTree->ConstructWidget<UCanvasPanel>();
         WidgetTree->RootWidget = Panel;
         Panel->SetVisibility(ESlateVisibility::HitTestInvisible);
-        auto* Controls = AelorTheme::Text(*WidgetTree, LOCTEXT("SlopeRekindleControls", "P  Pause    ·    E  Skip"),
-            20, AelorTheme::Ivory, false);
-        AelorTheme::At(*Panel, *Controls, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -42));
+        ControlHints = AelorTheme::Text(*WidgetTree, FText::GetEmpty(), 20, AelorTheme::Ivory, false);
+        RefreshControlHints();
+        AelorTheme::At(*Panel, *ControlHints, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -42));
         Caption = Text(*WidgetTree, FText::GetEmpty(), 25.f, Ivory);
         AelorTheme::At(*Panel, *Caption, FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -94));
         Credits = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -953,6 +1091,13 @@ TSharedRef<SWidget> UAelorSlopeRekindleOverlay::RebuildWidget()
         Credits->SetVisibility(ESlateVisibility::Collapsed);
     }
     return Super::RebuildWidget();
+}
+
+void UAelorSlopeRekindleOverlay::RefreshControlHints()
+{
+    if (!ControlHints) return;
+    ControlHints->SetText(FText::Format(LOCTEXT("SlopeRekindleControls", "{0}  Pause    ·    {1}  Skip"),
+        AelorControls::GetKey(EKeys::P).GetDisplayName(), AelorControls::GetKey(EKeys::E).GetDisplayName()));
 }
 
 void UAelorSlopeRekindleOverlay::SetCaption(const FText& InText)

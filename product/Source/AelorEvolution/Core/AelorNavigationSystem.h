@@ -13,5 +13,6 @@ protected:
     virtual void ProcessRegistrationCandidates() override;
 
 private:
+    friend class FAelorExpiredNavRegistrationTest;
     void DiscardExpiredRegistrationCandidates();
 };

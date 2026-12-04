@@ -1,6 +1,7 @@
 #include "UI/AelorInventoryPanel.h"
 #include "UI/AelorTheme.h"
 #include "Chapters/Ch01_Village.h"
+#include "Core/AelorControls.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/ButtonSlot.h"
@@ -108,7 +109,7 @@ TSharedRef<SWidget> UAelorInventoryPanel::KeyboardTarget()
 
 FReply UAelorInventoryPanel::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
-    if (Event.GetKey() == EKeys::Escape || Event.GetKey() == EKeys::I)
+    if (Event.GetKey() == EKeys::Escape || Event.GetKey() == AelorControls::GetKey(EKeys::I))
     {
         // Wait for release inside this modal. Closing on key-down can hand a held
         // Escape/I back to Enhanced Input and immediately open another modal.

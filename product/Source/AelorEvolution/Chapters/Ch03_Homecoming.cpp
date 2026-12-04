@@ -499,7 +499,7 @@ void AAelorOpeningController::FinishVillageEpilogue()
     Completed.Ending = EAelorEnding::Complete;
     if (!SaveVillageEpilogue(Completed))
     {
-        SetFeedback(LOCTEXT("EndingSaveRetry", "Checkpoint unavailable. Press E to save the homecoming again."), 0.f);
+        SetFeedback(WithInteractKey(LOCTEXT("EndingSaveRetry", "Checkpoint unavailable. Press {0} to save the homecoming again.")), 0.f);
         return;
     }
     State = MoveTemp(Completed);

@@ -1,4 +1,5 @@
 #include "Chapters/Ch02_Meadow.h"
+#include "Core/AelorControls.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Chapters/StoneBridgeCaptain.h"
 #include "Chapters/MeadowWyvern.h"
@@ -684,7 +685,8 @@ void AAelorOpeningController::TickRuinsApproach()
     if (!bRuinsClueSeen)
     {
         bRuinsClueSeen = true;
-        SetFeedback(LOCTEXT("ForestClue", "Dark tracks cross the road. F  ·  Reveal with the Old Lamp"), 5.f);
+        SetFeedback(FText::Format(LOCTEXT("ForestClue", "Dark tracks cross the road. {0}  ·  Reveal with the Old Lamp"),
+            AelorControls::GetKey(EKeys::F).GetDisplayName()), 5.f);
     }
     if (RuinsAmbushStarts == 0. && Offset.SizeSquared2D() <= FMath::Square(430.))
     {
@@ -808,7 +810,8 @@ FText AAelorOpeningController::MeadowObjectiveText() const
         : Index == 2 && NeedsRuinsAmbush()
             ? bRuinsSquadActive ? FText::Format(LOCTEXT("ForestCount", "Defeat the forest patrol ({0} left)"),
                 FText::AsNumber(RuinsPatrolRemaining()))
-                : bRuinsClueSeen ? LOCTEXT("ScoutForest", "Follow the tracks · F Reveal with the Old Lamp")
+                : bRuinsClueSeen ? FText::Format(LOCTEXT("ScoutForest", "Follow the tracks · {0} Reveal with the Old Lamp"),
+                    AelorControls::GetKey(EKeys::F).GetDisplayName())
                     : LOCTEXT("ReachForest", "Follow the road to the forest edge")
         : IsMeadowEncounterCleared(Index) ? LOCTEXT("Rekindle", "Rekindle the beacon")
             : Index == 0 ? FText::Format(LOCTEXT("CampCount", "Clear the slope camp ({0} left)"),
@@ -834,14 +837,14 @@ FText AAelorOpeningController::MeadowPrompt() const
 {
     auto* Target = Focus.Get();
     if (!Target) return FText::GetEmpty();
-    if (Target == MeadowPillar.Get()) return LOCTEXT("UsePillar", "E   Cross to Riverside");
+    if (Target == MeadowPillar.Get()) return WithInteractKey(LOCTEXT("UsePillar", "{0}   Cross to Riverside"));
     for (int32 Index = 0; Index < MeadowEncounters.Num(); ++Index)
     {
         const auto& Node = MeadowEncounters[Index];
-        if (Node.Reward.Get() == Target) return LOCTEXT("UseReward", "E   Take healing draught");
+        if (Node.Reward.Get() == Target) return WithInteractKey(LOCTEXT("UseReward", "{0}   Take healing draught"));
         if (Node.Lamp.Get() != Target) continue;
-        if (MeadowLit.Contains(Sites[Index].Beacon)) return LOCTEXT("RetryMeadowSave", "E   Retry checkpoint");
-        return IsMeadowEncounterCleared(Index) ? LOCTEXT("UseLamp", "E   Rekindle with the Old Lamp")
+        if (MeadowLit.Contains(Sites[Index].Beacon)) return WithInteractKey(LOCTEXT("RetryMeadowSave", "{0}   Retry checkpoint"));
+        return IsMeadowEncounterCleared(Index) ? WithInteractKey(LOCTEXT("UseLamp", "{0}   Rekindle with the Old Lamp"))
             : LOCTEXT("BeaconLocked", "The encounter bars this beacon");
     }
     return FText::GetEmpty();
