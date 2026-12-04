@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 34 | 124 | 158 |
+| 32 | 128 | 160 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -41,7 +41,16 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 43 QA summary
+
+**Partial.** Independent PIE verified the four new ability inputs and the Riverside Continue path with all five skills and nine points. Four closures were submitted. The Outpost fence still obscures sword combat at 1080p and the Meadow arrow flight remains indistinct in daylight. Two new HUD defects were submitted. Issue delivery and README acknowledgement are unconfirmed.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/unreal-role-tools.md`
+  - Developer handoffs in cycles 38 through 42 report that the role shell lacked jq. Original cycle 40 through 42 command records each show a successful dev-brief, an exit 127 from using jq to select fields, and a successful Python retry. The existing saved-brief mechanism works. The bootstrap prompt gave the field names and left the extraction command implicit. A ready-to-run command targeting the emitted path should remove the failed retry. Cycle 42 also submitted a named still capture that the Schema-2 preflight rejected. The existing validator and collector support an action-only capture with a step-indexed result. Document that shape at the shared replay entry point.
 
 </details>
 
