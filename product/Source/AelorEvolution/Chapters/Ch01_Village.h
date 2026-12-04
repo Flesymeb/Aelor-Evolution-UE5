@@ -145,8 +145,13 @@ class UAelorPatrolBladeComponent : public UStaticMeshComponent
 public:
     static const FName BladeHeel;
     static const FName BladeTip;
+    static const FName NativeBladeHeel;
+    static const FName NativeBladeTip;
+    void UseNativeBlade(bool bEnabled) { bNativeBlade = bEnabled; }
     virtual FTransform GetSocketTransform(FName SocketName, ERelativeTransformSpace Space = RTS_World) const override;
     virtual bool DoesSocketExist(FName SocketName) const override;
+private:
+    bool bNativeBlade = false;
 };
 
 UCLASS()
@@ -601,7 +606,7 @@ private:
     bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
     bool FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera, double Distance,
-        double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {});
+        double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {}, TConstArrayView<FBox> VisibleObstructions = {});
     bool StartRiversideArrivalReveal();
     void NoteRiversideTravelControl();
     bool BeginMeadowCinematic(ULevel& Level, float FieldOfView);

@@ -541,6 +541,12 @@ void AAelorMeadowGuard::BeginPlay()
     GetMesh()->SetSkeletalMesh(FindLoaded<USkeletalMesh>(GuardMesh));
     Idle = FindLoaded<UAnimSequence>(GuardIdle);
     Jog = FindLoaded<UAnimSequence>(GuardJog);
+    if (IsOutpostGuard())
+        if (auto* Pursuit = FindLoaded<UAnimSequence>(GuardRun); Pursuit && Jog && Pursuit->GetSkeleton() == Jog->GetSkeleton())
+        {
+            Walk = Jog;
+            Jog = Pursuit;
+        }
     Attack = FindLoaded<UAnimSequence>(GuardAttack);
     Flinch = FindLoaded<UAnimSequence>(GuardFlinch);
     Death = FindLoaded<UAnimSequence>(GuardDeath);

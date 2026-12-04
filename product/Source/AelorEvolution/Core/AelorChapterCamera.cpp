@@ -34,11 +34,13 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const AActor* Threat = Controller ? Controller->VillageCameraThreat() : nullptr;
     const FVector Focus = Threat ? FMath::Lerp(Torso, Threat->GetActorLocation() + FVector(0, 0, 30), .48) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
-    const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), -29., 16.);
-    const double YawLimit = Threat ? 85. : 18.;
+    const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), -48., 16.);
+    const double YawLimit = Threat ? 118. : 18.;
     const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, Sight.Yaw), -YawLimit, YawLimit);
-    ClosePitchOffset = FMath::FInterpConstantTo(ClosePitchOffset, Pitch * CloseOffset, DeltaTime, 65.f);
-    CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * CloseOffset, DeltaTime, 65.f);
+    const float FrameWeight = Threat ? FMath::SmoothStep(0.f, .65f, CloseOffset) : CloseOffset;
+    const float FrameTurnRate = Threat ? 150.f : 65.f;
+    ClosePitchOffset = FMath::FInterpConstantTo(ClosePitchOffset, Pitch * FrameWeight, DeltaTime, FrameTurnRate);
+    CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * FrameWeight, DeltaTime, FrameTurnRate);
     if (FMath::IsNearlyZero(ClosePitchOffset, .05f) && FMath::IsNearlyZero(CloseYawOffset, .05f)) return;
 
     const FRotator View(BaseView.Pitch + ClosePitchOffset, BaseView.Yaw + CloseYawOffset, BaseView.Roll);
@@ -235,6 +237,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         const FVector Flank = Origin + FVector::UpVector * (157. * CloseOffset) + Rear * (.55 * CloseOffset);
         Consider(Flank + Lateral);
         Consider(Flank - Lateral);
+        Consider(Flank + Lateral - Rear * (.85 * CloseOffset));
+        Consider(Flank - Lateral - Rear * (.85 * CloseOffset));
     }
 
     if (Threat)
@@ -318,13 +322,16 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
 }
 
 bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera,
-    double Distance, double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus)
+    double Distance, double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus,
+    TConstArrayView<FBox> VisibleObstructions)
 {
     const FVector Forward = TowardCamera.GetSafeNormal2D();
     if (Forward.IsNearlyZero()) return false;
     const FVector Side = FVector::CrossProduct(FVector::UpVector, Forward);
     const auto Clear = [&](const FVector& From, const FVector& To)
     {
+        for (const FBox& Obstruction : VisibleObstructions)
+            if (FMath::LineBoxIntersection(Obstruction, From, To, To - From)) return false;
         const auto Lens = FCollisionShape::MakeSphere(15.f);
         return !GetWorld()->SweepTestByChannel(From, To, FQuat::Identity, ECC_Camera, Lens, Query) &&
             !GetWorld()->SweepTestByChannel(From, To, FQuat::Identity, ECC_Visibility, Lens, Query);
@@ -332,11 +339,13 @@ bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVec
     const APawn* Hero = GetPawn();
     const auto ClearShot = [&](const FVector& Position)
     {
+        if (!VisibleObstructions.IsEmpty() &&
+            FVector::DotProduct((Position - Aim).GetSafeNormal2D(), Forward) < .45) return false;
         if (!Clear(Aim, Position)) return false;
         for (const FVector& Focus : CastFocus)
         {
             if (!Clear(Focus, Position)) return false;
-            if (Hero && FMath::PointDistToSegmentSquared(Hero->GetActorLocation() + FVector(0, 0, 35),
+            if (Hero && VisibleObstructions.IsEmpty() && FMath::PointDistToSegmentSquared(Hero->GetActorLocation() + FVector(0, 0, 35),
                 Focus, Position) < FMath::Square(100.)) return false;
         }
         return true;

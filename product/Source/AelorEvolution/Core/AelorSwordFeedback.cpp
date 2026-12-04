@@ -42,10 +42,11 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
     const FVector& Normal)
 {
     const bool bFlesh = Outcome == EAelorSwordContact::Flesh;
-    const bool bWall = Outcome == EAelorSwordContact::Wall;
+    const bool bTimber = Outcome == EAelorSwordContact::Timber;
+    const bool bWall = bTimber || Outcome == EAelorSwordContact::Wall;
     const bool bParry = Outcome == EAelorSwordContact::Parry;
-    const TCHAR* EffectPath = bFlesh ? AelorSwordAssets::Flesh : bWall ? AelorSwordAssets::Stone : AelorSwordAssets::Metal;
-    const TCHAR* SoundPath = bFlesh ? AelorSwordAssets::FleshSound : bWall ? AelorSwordAssets::StoneSound : AelorSwordAssets::MetalSound;
+    const TCHAR* EffectPath = bFlesh ? AelorSwordAssets::Flesh : bTimber ? AelorSwordAssets::Timber : bWall ? AelorSwordAssets::Stone : AelorSwordAssets::Metal;
+    const TCHAR* SoundPath = bFlesh ? AelorSwordAssets::FleshSound : bTimber ? AelorSwordAssets::TimberSound : bWall ? AelorSwordAssets::StoneSound : AelorSwordAssets::MetalSound;
     auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(EffectPath);
     auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(SoundPath);
     PlaySwordSound(Sound, Point, bParry ? .95f : .72f, bParry ? 1.22f : 1.f);
@@ -61,7 +62,7 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
         }
     }
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword resolved segment=%d outcome=%s target=%s effect=%s sound=%s point=%s normal=%s"),
-        bStriking ? SwordSegment + 1 : 0, bFlesh ? TEXT("flesh") : bWall ? TEXT("wall") :
+        bStriking ? SwordSegment + 1 : 0, bFlesh ? TEXT("flesh") : bTimber ? TEXT("timber") : bWall ? TEXT("wall") :
         bParry ? TEXT("parry") : Outcome == EAelorSwordContact::Block ? TEXT("block") : TEXT("shield"),
         *GetNameSafe(Target), *GetNameSafe(System), *GetNameSafe(Sound), *Point.ToCompactString(), *Normal.ToCompactString());
 

@@ -21,6 +21,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Components/CapsuleComponent.h"
 #include "Particles/ParticleSystem.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Perception/AISense_Hearing.h"
 #include "Sound/SoundBase.h"
@@ -76,6 +77,8 @@ void AddCue(UAnimMontage& Montage, EAelorSwordCue Cue, FName Name, float Fractio
 
 const FName UAelorPatrolBladeComponent::BladeHeel(TEXT("BladeHeel"));
 const FName UAelorPatrolBladeComponent::BladeTip(TEXT("BladeTip"));
+const FName UAelorPatrolBladeComponent::NativeBladeHeel(TEXT("sword_bottom"));
+const FName UAelorPatrolBladeComponent::NativeBladeTip(TEXT("sword_top"));
 
 bool UAelorPatrolBladeComponent::DoesSocketExist(FName SocketName) const
 {
@@ -84,6 +87,16 @@ bool UAelorPatrolBladeComponent::DoesSocketExist(FName SocketName) const
 
 FTransform UAelorPatrolBladeComponent::GetSocketTransform(FName SocketName, ERelativeTransformSpace Space) const
 {
+    if (bNativeBlade && (SocketName == BladeHeel || SocketName == BladeTip) && GetAttachParent())
+    {
+        const FTransform World = GetAttachParent()->GetSocketTransform(
+            SocketName == BladeHeel ? NativeBladeHeel : NativeBladeTip, RTS_World);
+        if (Space == RTS_Component || Space == RTS_ParentBoneSpace)
+            return World.GetRelativeTransform(GetComponentTransform());
+        if (Space == RTS_Actor && GetOwner()) return World.GetRelativeTransform(GetOwner()->GetActorTransform());
+        return World;
+    }
+
     const UStaticMesh* Mesh = GetStaticMesh();
     if (!Mesh || (SocketName != BladeHeel && SocketName != BladeTip))
         return Super::GetSocketTransform(SocketName, Space);
@@ -167,7 +180,8 @@ void AAelorOpeningPawn::PrimeSwordAssets()
     for (const FLightAttack& Attack : Attacks) Paths.Emplace(Attack.Clip);
     for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Trail, AelorSwordAssets::TrailMaterial, AelorSwordAssets::Whoosh,
         AelorSwordAssets::FleshSound, AelorSwordAssets::MetalSound, AelorSwordAssets::StoneSound,
-        AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::LegacyImpact})
+        AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Timber,
+        AelorSwordAssets::TimberSound, AelorSwordAssets::LegacyImpact})
         Paths.Emplace(Path);
     for (const TCHAR* Path : {CleaveClip, WhirlwindClip, AelorSkillEffects::FireReleaseAudio,
         AelorSkillEffects::FireImpactAudio, AelorSkillEffects::FireBurnAudio}) Paths.Emplace(Path);
@@ -539,6 +553,7 @@ void AAelorOpeningPawn::ResolveStrike()
     }
 
     FHitResult Wall;
+    Query.bReturnPhysicalMaterial = true;
     if (!bSolidContact && VisitBlade([&](const FVector& Heel, const FVector& Tip)
     {
         return GetWorld()->SweepSingleByChannel(Wall, Heel, Tip, FQuat::Identity,
@@ -546,7 +561,14 @@ void AAelorOpeningPawn::ResolveStrike()
     }))
     {
         bSolidContact = true;
-        PlaySwordContact(EAelorSwordContact::Wall, Wall.GetActor(), Wall.ImpactPoint, Wall.ImpactNormal);
+        const auto* Component = Cast<UStaticMeshComponent>(Wall.GetComponent());
+        const UStaticMesh* ImpactMesh = Component ? Component->GetStaticMesh() : nullptr;
+        // The Viking Village fence predates physical-surface assignments.
+        const bool bVillageFence = ImpactMesh && ImpactMesh->GetPathName().StartsWith(TEXT("/Game/Viking_Village_Pack/Meshes/SM_Fence_"));
+        const bool bTimber = bVillageFence || GetNameSafe(Wall.PhysMaterial.Get()).Contains(TEXT("Wood")) ||
+            (Wall.GetComponent() && Wall.GetComponent()->ComponentHasTag(TEXT("Timber")));
+        PlaySwordContact(bTimber ? EAelorSwordContact::Timber : EAelorSwordContact::Wall,
+            Wall.GetActor(), Wall.ImpactPoint, Wall.ImpactNormal);
     }
 }
 

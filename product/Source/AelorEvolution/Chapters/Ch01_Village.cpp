@@ -233,7 +233,7 @@ void AAelorOpeningPawn::BeginPlay()
         if (!HeroMesh) HeroMesh = LoadObject<USkeletalMesh>(nullptr, AelorArrivalAssets::Greystone);
         GetMesh()->SetSkeletalMesh(HeroMesh);
         // Paragon's blade/shield are skinned into Greystone, not the PatrolSword component.
-        // Suppress the source gear in every pose; only the equipped prop represents inventory.
+        // Equipped inventory controls whether the source blade is visible.
         for (const FName Bone : {FName(TEXT("sword_top")), FName(TEXT("sword_bottom")),
             FName(TEXT("shield_inner")), FName(TEXT("shield_outer"))})
             if (GetMesh()->GetBoneIndex(Bone) != INDEX_NONE)
@@ -403,12 +403,32 @@ bool AAelorOpeningPawn::IsBusyForInventory() const
     return bStriking || bDrinking || bDodging || HurtMontage || !GetCharacterMovement()->IsMovingOnGround();
 }
 
-void AAelorOpeningPawn::SetSwordVisible(bool bVisible) { Sword->SetVisibility(bVisible); }
+void AAelorOpeningPawn::SetSwordVisible(bool bVisible)
+{
+    const bool bShowNative = bVisible && !Sword->GetStaticMesh();
+    for (const FName Bone : {UAelorPatrolBladeComponent::NativeBladeHeel, UAelorPatrolBladeComponent::NativeBladeTip})
+    {
+        if (bShowNative) GetMesh()->UnHideBoneByName(Bone);
+        else GetMesh()->HideBoneByName(Bone, PBO_None);
+    }
+    Sword->SetVisibility(bVisible);
+}
 
 bool AAelorOpeningPawn::EquipSwordVisual(FName Id)
 {
     if (!GetMesh()->DoesSocketExist(SwordSocket)) return false;
     const bool bRidgeSword = Id == FAelorInventory::RidgeSword;
+    if (!bRidgeSword && GetMesh()->GetBoneIndex(UAelorPatrolBladeComponent::NativeBladeHeel) != INDEX_NONE &&
+        GetMesh()->GetBoneIndex(UAelorPatrolBladeComponent::NativeBladeTip) != INDEX_NONE)
+    {
+        Sword->SetStaticMesh(nullptr);
+        Sword->SetRelativeTransform(FTransform::Identity);
+        Sword->UseNativeBlade(true);
+        SetSwordVisible(!bBowActive);
+        PrimeSwordAssets();
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Patrol Sword uses the Greystone blade bones for grip, contact and trail"));
+        return true;
+    }
     const TCHAR* Path = bRidgeSword ? AelorArrivalAssets::RidgeSword : AelorArrivalAssets::PatrolSword;
     auto* SwordMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(Path);
     if (!SwordMesh) SwordMesh = LoadObject<UStaticMesh>(nullptr, Path);
@@ -430,6 +450,7 @@ bool AAelorOpeningPawn::EquipSwordVisual(FName Id)
         FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, HeelIndex).GetLocation());
     const FVector RigTip = Hand.InverseTransformPosition(
         FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, TipIndex).GetLocation());
+    Sword->UseNativeBlade(false);
     Sword->SetStaticMesh(SwordMesh);
     const FVector Heel = Sword->GetSocketTransform(UAelorPatrolBladeComponent::BladeHeel, RTS_Component).GetLocation();
     const FVector Tip = Sword->GetSocketTransform(UAelorPatrolBladeComponent::BladeTip, RTS_Component).GetLocation();
@@ -439,7 +460,7 @@ bool AAelorOpeningPawn::EquipSwordVisual(FName Id)
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword grip rig=%s hand_heel=%s hand_tip=%s mesh_heel=%s mesh_tip=%s id=%s grip=%s"),
         *Rig->GetName(), *RigHeel.ToCompactString(), *RigTip.ToCompactString(),
         *Heel.ToCompactString(), *Tip.ToCompactString(), *Id.ToString(), *Grip.ToCompactString());
-    Sword->SetVisibility(!bBowActive);
+    SetSwordVisible(!bBowActive);
     PrimeSwordAssets();
     return true;
 }

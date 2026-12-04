@@ -6,6 +6,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Chapters/Ch01_Outpost.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/Level.h"
@@ -49,10 +50,30 @@ void AAelorOpeningController::PresentFirstSwordDraw()
     if (!Hero || !State.Inventory.HasSwordEquipped()) return;
     const FVector Hand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
     FCollisionQueryParams Query(SCENE_QUERY_STAT(FirstSwordDrawCamera), false, Hero);
-    if (!FrameChapterSubject(Hand, Hero->GetActorRightVector() + Hero->GetActorForwardVector() * .7,
-        148., 34., Query) || !BeginMeadowCinematic(*Hero->GetLevel(), 52.f)) return;
+    TArray<FBox, TInlineAllocator<4>> ChestObstructions;
+    const FVector Preferred = Hero->GetActorRightVector() + Hero->GetActorForwardVector() * .7;
+    FVector AwayFromChest = Preferred;
+    if (const auto* Presentation = SwordChestPresentation.Get())
+    {
+        const FVector Away = (Hero->GetActorLocation() - Presentation->GetActorLocation()).GetSafeNormal2D();
+        if (!Away.IsNearlyZero()) AwayFromChest = Away;
+        TInlineComponentArray<UStaticMeshComponent*> Pieces(Presentation);
+        for (const auto* Piece : Pieces)
+            if (Piece->IsVisible() && Piece->GetStaticMesh())
+                ChestObstructions.Add(Piece->Bounds.GetBox().ExpandBy(4.));
+    }
+    const FVector Torso = Hero->GetActorLocation() + FVector(0, 0, 31);
+    const FVector GripSide = Torso + Hero->GetActorRightVector() * 37.;
+    const FVector Subjects[] = {Hand, Torso, GripSide + FVector(0, 0, 35), GripSide - FVector(0, 0, 42)};
+    const FVector Aim = FMath::Lerp(Hand, Torso, .36);
+    // Use the player's side of the open chest, including when kneeling
+    // moves the hand below the lid and off its standing-pose sightline.
+    if (!FrameChapterSubject(Aim, AwayFromChest, 215., 60., Query, Subjects, ChestObstructions) &&
+        !FrameChapterSubject(Aim, AwayFromChest, 175., 105., Query, {}, ChestObstructions) &&
+        !FrameChapterSubject(Aim, Preferred, 185., 135., Query)) return;
+    if (!BeginMeadowCinematic(*Hero->GetLevel(), 58.f)) return;
     bFirstSwordDrawShot = true;
-    FirstSwordDrawAim = Hand;
+    FirstSwordDrawAim = Aim;
     if (!Hero->PlayFirstSwordDraw())
     {
         FinishMeadowCinematic(true);

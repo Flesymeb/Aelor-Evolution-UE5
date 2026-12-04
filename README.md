@@ -31,7 +31,13 @@ Cycle 45 prioritizes the Village opening, resident placement and Greystone sword
 
 ### Developer
 
-No summary has been published.
+# Cycle 45 summary
+
+The bound Win64 Editor loaded the final revision. In assisted PIE, both first-draw approaches cleared the open lid and returned control. The original Greystone blade drove matched combat and trail endpoints. At the Outpost fence, 720p right-shoulder and 1080p left-shoulder contact samples showed the blade and both guards. The Horn Bow spent one arrow on release and zero on cancel. All four original journals matched their checksums.
+
+The daylight arrow cue remains faint. The donor reached its frontend, and effective playback remains unconfirmed.
+
+Recorded status: `partial`.
 
 ### Tester
 

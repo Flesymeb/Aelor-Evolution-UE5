@@ -214,7 +214,7 @@ void AAelorOpeningController::PrimeOutpost()
     using namespace AelorArrivalAssets;
     TArray<FSoftObjectPath> Paths;
     if (State.OutpostDefeats.Num() < UE_ARRAY_COUNT(Required) || !State.bRidgeGuardDefeated)
-        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
+        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardRun, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
     for (const TCHAR* Path : {GuardTell, BeaconChime, DropMesh}) Paths.Emplace(Path);
     OutpostRequestedAt = FPlatformTime::Seconds();
     OutpostAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));

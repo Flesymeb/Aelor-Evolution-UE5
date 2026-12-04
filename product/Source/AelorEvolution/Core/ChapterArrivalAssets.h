@@ -16,6 +16,7 @@ inline constexpr TCHAR BeaconChime[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/D
 inline constexpr TCHAR GuardTell[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/metalClick.metalClick");
 inline constexpr TCHAR GuardMesh[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Meshes/Grux.Grux");
 inline constexpr TCHAR GuardIdle[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Idle.Idle");
+inline constexpr TCHAR GuardRun[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Run_Fwd.Run_Fwd");
 inline constexpr TCHAR GuardJog[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Jog_Fwd.Jog_Fwd");
 inline constexpr TCHAR GuardAttack[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/PrimaryAttack_RA.PrimaryAttack_RA");
 inline constexpr TCHAR GuardParryRecoil[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Grux_Skeleton_Absolute20261105.Hit_Grux_Skeleton_Absolute20261105");
@@ -98,7 +99,7 @@ inline constexpr const TCHAR* Hero[] = {Greystone, TravelAnim, HeroRoll};
 
 inline constexpr const TCHAR* Meadow[] = {
     Greystone, TravelAnim, HeroRoll, PatrolSword, BeaconLantern, LampRekindle, BeaconChime,
-    GuardMesh, GuardIdle, GuardJog, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath, GuardTell,
+    GuardMesh, GuardIdle, GuardJog, GuardRun, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath, GuardTell,
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,
     BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup, BorisDeath, BorisFlinch,
