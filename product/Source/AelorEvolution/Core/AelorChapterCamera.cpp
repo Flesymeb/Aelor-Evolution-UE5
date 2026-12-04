@@ -88,7 +88,12 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double HalfHeight;
     };
     TArray<FCameraBody, TInlineAllocator<4>> NearbyBodies;
-    TArray<FVector, TInlineAllocator<9>> ShoulderSilhouettes;
+    struct FPoseSample
+    {
+        FVector Center;
+        double Radius;
+    };
+    TArray<FPoseSample, TInlineAllocator<24>> GuardSilhouettes;
     if (Threat)
     {
         TArray<FOverlapResult> Overlaps;
@@ -104,9 +109,16 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             NearbyBodies.Add({FVector(Capsule->GetComponentLocation().X, Capsule->GetComponentLocation().Y, MeshBounds.Origin.Z),
                 FMath::Max<double>(Capsule->GetScaledCapsuleRadius(), FMath::Min(MeshBounds.BoxExtent.X, MeshBounds.BoxExtent.Y)),
                 FMath::Max<double>(Capsule->GetScaledCapsuleHalfHeight(), MeshBounds.BoxExtent.Z)});
-            for (const FName Bone : {FName(TEXT("upperarm_l")), FName(TEXT("upperarm_r")), FName(TEXT("head"))})
-                if (NearbyPawn->GetMesh()->DoesSocketExist(Bone))
-                    ShoulderSilhouettes.Add(NearbyPawn->GetMesh()->GetSocketLocation(Bone));
+            // These pose samples cover armor and arms that extend beyond the
+            // collision capsule during windups and reactions.
+            const TPair<FName, double> PosePoints[] = {
+                {TEXT("head"), 24.}, {TEXT("spine_03"), 37.},
+                {TEXT("upperarm_l"), 30.}, {TEXT("upperarm_r"), 30.},
+                {TEXT("lowerarm_l"), 23.}, {TEXT("lowerarm_r"), 23.}
+            };
+            for (const auto& Point : PosePoints)
+                if (NearbyPawn->GetMesh()->DoesSocketExist(Point.Key))
+                    GuardSilhouettes.Add({NearbyPawn->GetMesh()->GetSocketLocation(Point.Key), Point.Value});
             Query.AddIgnoredActor(NearbyPawn);
         }
         Query.AddIgnoredActor(Threat);
@@ -155,17 +167,19 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
                 .20 * Coverage(BladeMid) + .10 * Coverage(BladeTip);
             Amount = FMath::Max(Amount, FMath::Max(.75 * Coverage(HeroCenter), BladeCover));
         }
-        // The live shoulder pose can cover the hand even when the guard's
-        // movement capsule leaves enough room.
-        for (const FVector& Shoulder : ShoulderSilhouettes)
+        for (const FPoseSample& Sample : GuardSilhouettes)
         {
-            const auto ShoulderCover = [&](const FVector& Subject)
+            const auto Coverage = [&](const FVector& Subject)
             {
-                if (FVector::DistSquared(Subject, Shoulder) < FMath::Square(38.)) return 0.;
-                const double Clearance = FMath::PointDistToSegment(Shoulder, LensPosition, Subject);
-                return 1. - FMath::SmoothStep(27., 56., Clearance);
+                // Score foreground occlusion while allowing the blade to
+                // meet the target over the last few centimeters.
+                const FVector ToLens = LensPosition - Subject;
+                const FVector End = Subject + ToLens.GetSafeNormal() * FMath::Min(18., .2 * ToLens.Size());
+                const double Clearance = FMath::PointDistToSegment(Sample.Center, LensPosition, End);
+                return 1. - FMath::SmoothStep(Sample.Radius, Sample.Radius + 19., Clearance);
             };
-            Amount = FMath::Max(Amount, .84 * FMath::Max(ShoulderCover(WeaponHand), ShoulderCover(WeaponRead)));
+            const double MainCover = FMath::Max(Coverage(WeaponHand), Coverage(WeaponRead));
+            Amount = FMath::Max(Amount, .88 * MainCover + .12 * Coverage(BladeMid));
         }
         return Amount;
     };
@@ -229,9 +243,17 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     FVector OpenView = Base;
     const auto ScoreView = [&](const FVector& Position)
     {
-        const double WeaponCover = Threat && GetWorld()->LineTraceTestByChannel(
-            Position, WeaponHand, ECC_Visibility, Query) ? 480. : 0.;
-        return Clearance(Position) - WeaponCover;
+        double Score = Clearance(Position);
+        if (Threat)
+        {
+            const auto IsBehindCover = [&](const FVector& Subject)
+            {
+                return GetWorld()->LineTraceTestByChannel(Position, Subject, ECC_Visibility, Query);
+            };
+            if (IsBehindCover(WeaponHand)) Score -= 680.;
+            if (IsBehindCover(BladeMid)) Score -= 380.;
+        }
+        return Score;
     };
     double BestScore = ScoreView(OpenView);
     const double CurrentObstruction = Threat ? FightObstruction(SweepTo(Base + CameraOffset)) : 0.;
@@ -292,19 +314,18 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             FVector::UpVector * (195. * CloseOffset);
         Consider(FightCenter + Broadside);
         Consider(FightCenter - Broadside);
-        if (BodyCover > .14f)
+        if (FMath::Max(BodyCover, CurrentObstruction) > .14)
         {
-            const FVector WeaponSide = (WeaponHand - HeroCenter).GetSafeNormal2D();
-            const FVector Elevated = Origin + (FVector::UpVector * 350. + Rear * 1.45) * CloseOffset;
-            Consider(Elevated + WeaponSide * (190. * CloseOffset));
-            Consider(Elevated - WeaponSide * (145. * CloseOffset));
-            Consider(Origin + (FVector::UpVector * 405. + Rear + WeaponSide * 150.) * CloseOffset);
+            const FVector Elevated = Origin + (FVector::UpVector * 340. + Rear) * CloseOffset;
+            Consider(Elevated + Broadside * .64);
+            Consider(Elevated - Broadside * .64);
+            Consider(Origin + (FVector::UpVector * 400. + Rear) * CloseOffset);
         }
     }
 
     if (Threat)
         CameraOffset = FMath::VInterpConstantTo(CameraOffset, OpenView - Base, DeltaTime,
-            FMath::Lerp(620.f, 1120.f, static_cast<float>(CurrentObstruction)));
+            FMath::Lerp(620.f, 1550.f, static_cast<float>(CurrentObstruction)));
     else
         CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 11.f);
     const FVector Smoothed = SweepTo(Base + CameraOffset);

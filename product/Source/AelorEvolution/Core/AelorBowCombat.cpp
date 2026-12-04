@@ -29,6 +29,7 @@
 #include "NiagaraSystem.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Particles/ParticleEmitter.h"
 #include "Particles/ParticleSystem.h"
 #include "Particles/ParticleSystemComponent.h"
 #include "Perception/AISense_Hearing.h"
@@ -48,8 +49,7 @@ constexpr TCHAR Draw[] = TEXT(BOW_ANIM "Draw.GS_HumanBowRigRanged_Bow_Draw");
 constexpr TCHAR Release[] = TEXT(BOW_ANIM "Release.GS_HumanBowRigRanged_Bow_Release");
 constexpr TCHAR DrawEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/DrawABead/FX/P_Sparrow_RMB.P_Sparrow_RMB");
 constexpr TCHAR FlightEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/Primary/FX/P_Sparrow_PrimaryAttack.P_Sparrow_PrimaryAttack");
-constexpr TCHAR FlightGlintMaterial[] = TEXT("/Game/Evolution/FX/M_ArrowFlightDaylight.M_ArrowFlightDaylight");
-constexpr TCHAR FlightGlintMesh[] = TEXT("/Engine/BasicShapes/Plane.Plane");
+constexpr TCHAR FlightRibbonMaterial[] = TEXT("/Game/Evolution/FX/M_ArrowFlightRibbon.M_ArrowFlightRibbon");
 constexpr TCHAR DrawSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowDraw.SW_PatrolBowDraw");
 constexpr TCHAR ReleaseSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowRelease.SW_PatrolBowRelease");
 constexpr float ReleaseTime = .32f;
@@ -122,44 +122,28 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
     if (auto* Effect = Loaded<UParticleSystem>(FlightEffect))
     {
         FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
-            FRotator::ZeroRotator, FVector(bPierce ? 1.1 : 1.), EAttachLocation::KeepRelativeOffset, false);
+            FRotator::ZeroRotator, FVector(bPierce ? 2.15 : 1.85), EAttachLocation::KeepRelativeOffset, false);
         if (FlightTrail)
         {
             FlightTrail->SetAbsolute(false, true, false);
             FlightTrail->SetWorldRotation(InitialVelocity.Rotation());
+            // Sparrow's primary effect also contains large launch flares and refraction.
+            // The ribbon follows the swept projectile and inherits its lifetime.
+            for (UParticleEmitter* Emitter : Effect->Emitters)
+                if (Emitter && Emitter->GetEmitterName() != TEXT("RibbonTrail"))
+                    FlightTrail->SetEmitterEnable(Emitter->GetEmitterName(), false);
+            if (UMaterialInterface* Ribbon = Loaded<UMaterialInterface>(FlightRibbonMaterial))
+            {
+                // Retain the authored trail geometry. This material gives the
+                // ribbon a darker edge against sky and a warm core against terrain.
+                for (int32 Index = 0; Index < FlightTrail->GetNumMaterials(); ++Index)
+                {
+                    const UMaterialInterface* Existing = FlightTrail->GetMaterial(Index);
+                    if (Existing && Existing->GetFName() == TEXT("M_SparrowPrimaryTrails"))
+                        FlightTrail->SetMaterial(Index, Ribbon);
+                }
+            }
         }
-    }
-    // Adapt the donor's crossed, depth-tested glint. Its axis follows the
-    // flight vector independently of the visual arrow mesh's local axes.
-    auto* GlintMaterial = Loaded<UMaterialInterface>(FlightGlintMaterial);
-    auto* GlintMesh = Loaded<UStaticMesh>(FlightGlintMesh);
-    if (!GlintMaterial || !GlintMesh) return;
-    for (int32 Index = 0; Index < 2; ++Index)
-    {
-        auto* Glint = NewObject<UStaticMeshComponent>(this);
-        Glint->SetupAttachment(GetRootComponent());
-        Glint->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-        Glint->SetCanEverAffectNavigation(false);
-        Glint->SetCastShadow(false);
-        Glint->SetStaticMesh(GlintMesh);
-        Glint->SetMaterial(0, GlintMaterial);
-        Glint->SetWorldScale3D(FVector(bPierce ? 4. : 3.6, bPierce ? .60 : .50, 1.));
-        AddInstanceComponent(Glint);
-        Glint->RegisterComponent();
-        FlightGlint.Add(Glint);
-    }
-    UpdateFlightGlint(GetActorLocation());
-    UE_LOG(LogTemp, Display, TEXT("Aelor: exposure-aware arrow glint attached pierce=%d"), bPierce);
-}
-
-void AAelorFieldArrow::UpdateFlightGlint(const FVector& Position)
-{
-    const FVector Direction = FlightVelocity.GetSafeNormal();
-    for (int32 Index = 0; Index < FlightGlint.Num(); ++Index)
-    {
-        FRotator Rotation = Direction.Rotation();
-        Rotation.Roll = 90.f * Index;
-        FlightGlint[Index]->SetWorldLocationAndRotation(Position - Direction * (bPierce ? 203. : 183.), Rotation);
     }
 }
 
@@ -221,7 +205,6 @@ void AAelorFieldArrow::Tick(float Delta)
         FlightVelocity += Acceleration * Step;
         SetActorLocationAndRotation(End, ArrowOrientation(*ArrowMesh->GetStaticMesh(), FlightVelocity));
         if (FlightTrail) FlightTrail->SetWorldRotation(FlightVelocity.Rotation());
-        UpdateFlightGlint(End);
         Interval -= Step;
     }
     if (RemainingFlight <= 0.f)
@@ -287,7 +270,7 @@ void AAelorOpeningPawn::PrimeBowAssets()
     TArray<FSoftObjectPath> Paths;
     for (const FName Id : {FAelorInventory::PatrolBow, FAelorInventory::CaptainBow})
         Paths.Emplace(FAelorInventory::Find(Id)->BowMeshPath);
-    for (const TCHAR* Path : {ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, FlightGlintMaterial, FlightGlintMesh, DrawSound, ReleaseSound,
+    for (const TCHAR* Path : {ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, FlightRibbonMaterial, DrawSound, ReleaseSound,
         AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Whoosh,
         AelorSwordAssets::MetalSound, AelorSwordAssets::FleshSound}) Paths.Emplace(Path);
     BowAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
@@ -731,7 +714,7 @@ void AAelorOpeningPawn::TickBow(float Delta)
         if (BowChargeEffect)
         {
             const float Charge = BowCharge();
-            BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.16f, 1.02f, Charge * Charge)));
+            BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.06f, .38f, Charge * Charge)));
         }
     }
     if (BowReleaseEnds > 0. && GetWorld()->GetTimeSeconds() >= BowReleaseEnds) FinishBowRelease();

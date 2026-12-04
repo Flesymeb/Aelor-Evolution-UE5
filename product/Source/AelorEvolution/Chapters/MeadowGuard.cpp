@@ -1035,6 +1035,9 @@ bool AAelorMeadowGuard::ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Dam
         ++Staggers;
         RecoveryEnd = GetWorld()->GetTimeSeconds() + .44;
         PlayClip(Flinch, false);
+        if (IsOutpostGuard() && Flinch)
+            UE_LOG(LogTemp, Display, TEXT("Aelor: %s flinch=%s additive=%d"),
+                *OutpostId.ToString(), *Flinch->GetName(), Flinch->IsValidAdditive());
     }
     return true;
 }
@@ -1064,7 +1067,7 @@ bool AAelorMeadowGuard::RecoilFromParry(const AAelorOpeningPawn& Defender)
     AttackAfter = FMath::Max(AttackAfter, RecoveryEnd + .25);
     ++Staggers;
     PlayingClip = nullptr;
-    UAnimSequence* Recoil = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::GuardParryRecoil);
+    UAnimSequence* Recoil = AelorArrivalAssets::FindLoaded<UAnimSequence>(AelorArrivalAssets::GuardFlinch);
     const USkeletalMesh* RecoilRig = GetMesh()->GetSkeletalMeshAsset();
     if (!Recoil || !RecoilRig || Recoil->GetSkeleton() != RecoilRig->GetSkeleton() || Recoil->IsValidAdditive())
         Recoil = Flinch && !Flinch->IsValidAdditive() ? Flinch : Idle;

@@ -216,7 +216,7 @@ void AAelorOpeningController::PrimeOutpost()
     using namespace AelorArrivalAssets;
     TArray<FSoftObjectPath> Paths;
     if (!HasClearedOutpost(State) || !State.bRidgeGuardDefeated)
-        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardPatrolWalk, GuardRun, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
+        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardPatrolWalk, GuardRun, GuardAttack, GuardFlinch, GuardDeath}) Paths.Emplace(Path);
     if (!HasClearedOutpost(State))
         for (const TCHAR* Path : {WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath, FlankQuery})
             Paths.Emplace(Path);
