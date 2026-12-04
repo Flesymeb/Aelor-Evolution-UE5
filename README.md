@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 50</summary>
+
+
+### Planner
+
+Cycle 50 prioritizes the two rejected retests for Outpost sword framing and daylight Horn Bow flight, and adds Outpost death recovery and quickslot readiness. The proposed independent route goes from fresh New Game through a legal first Patrol Bow shot in one session. Cycle 49 verified Hound nameplate clearance and an assisted route through Continue. The continuous route and matched live donor footage remain outstanding.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 49</summary>
 
 
