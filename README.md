@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 47</summary>
+
+
+### Planner
+
+Cycle 47 prioritizes readable Outpost sword contact, stable patrols, the Chandler's civilian presentation, and daylight bow cues. Cycle 46 Tester verified the market route, retreat labels, and three-enemy gate, with the sword clear and bow pickup tested from assisted positions.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 46</summary>
 
 
