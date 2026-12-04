@@ -31,7 +31,11 @@ Cycle 52 pairs a fresh New Game through the first legal Patrol Bow shot with cle
 
 ### Developer
 
-No summary has been published.
+# Cycle 52 summary
+
+Win64 Editor build and module load verified. Fresh opening and first draw ran on watched and skipped paths. Watch, Reaver and Hound read as distinct rigs, the Horn Bow wake is visible in measured 1080p daylight captures, and both inventory captions and filters passed focused Developer checks at 720p and 1080p. Five repairs are pending independent verification. The continuous first-shot route and crowded fence camera remain outstanding.
+
+Recorded status: `partial`.
 
 ### Tester
 

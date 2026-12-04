@@ -296,12 +296,17 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
         auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(ResidentRole.Mesh);
         if (!Mesh) continue;
         const double Sign = Index % 2 == 0 ? 1. : -1.;
+        // Keep the opening Chandler beside the market rather than on the
+        // last approach to the commission. The reunion uses its own blocking.
+        const bool bMarketChandler = bOpening && Index == 2;
         const FVector AlongRoad = Index < 2 ? FVector::ZeroVector : Forward * (Index == 2 ? 435. : 660.);
+        const double LateralSetback = bMarketChandler ? 115. : 0.;
         for (const FVector& Offset : {AlongRoad + Side * Sign * 280. - Forward * 225.,
             AlongRoad + Side * Sign * 290. + Forward * 120., AlongRoad + Side * Sign * 360. - Forward * 55.,
             AlongRoad + Side * Sign * 230. + Forward * 255., AlongRoad + Side * -Sign * 300.})
         {
-            const FVector Site = Anchor + Offset;
+            const FVector Site = Anchor + Offset + FMath::Sign(FVector::DotProduct(Offset, Side)) * Side * LateralSetback;
+            if (bMarketChandler && FVector::DotProduct(Offset, Forward) > 260.) continue;
             if (FVector::Dist2D(Site, Hero.GetActorLocation()) < 205. ||
                 (bOpening && Supply && FVector::Dist2D(Site, Supply->GetActorLocation()) < 205.) ||
                 (Oren && FVector::Dist2D(Site, Oren->GetActorLocation()) < 205.)) continue;
@@ -400,6 +405,12 @@ void AAelorOpeningController::TickVillageWelcome()
         if (!Resident || VillageGreetingsHeard.Contains(Index) ||
             FVector::DistSquared(Hero->GetActorLocation(), Resident->GetActorLocation()) > FMath::Square(360.))
             continue;
+        if (State.Step == EOpeningStep::FindIsha && Index == 2)
+        {
+            const auto* Host = Isha.Get();
+            if (Host && FVector::DistSquared2D(Hero->GetActorLocation(), Host->GetActorLocation()) < FMath::Square(350.))
+                continue;
+        }
         VillageGreetingsHeard.Add(Index);
         GreetVillageResident(Index, *Hero);
         FText Line = WelcomeRoles[Index].Line;

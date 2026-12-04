@@ -227,7 +227,7 @@ void AAelorFieldArrow::Tick(float Delta)
             Wake->SetAutoActivate(false);
             Wake->SetAsset(Effect);
             Wake->SetSystemFixedBounds(FBox(FVector(-3800.), FVector(3800.)));
-            Wake->SetCustomTimeDilation(.65f);
+            Wake->SetCustomTimeDilation(.32f);
             Wake->RegisterComponent();
             Wake->Activate();
         }
@@ -722,7 +722,7 @@ void AAelorOpeningPawn::TickBow(float Delta)
 
     const bool bCloseVillageFight = !bBowAiming && PC && PC->VillageCameraThreat();
     const float MeleeWide = bCloseVillageFight ? 1.f - FMath::SmoothStep(210.f, 400.f,
-        static_cast<float>(FVector::Distance(View->GetComponentLocation(), GetActorLocation()))) : 0.f;
+        static_cast<float>(FVector::Dist2D(View->GetComponentLocation(), GetActorLocation()))) : 0.f;
     View->PostProcessSettings.bOverride_MotionBlurAmount = bCloseVillageFight || bBowAiming;
     View->PostProcessSettings.MotionBlurAmount = bBowAiming ? .02f : .045f;
     const float FieldOfView = bBowAiming ? 64.f : FMath::Lerp(82.f, 96.f, MeleeWide);

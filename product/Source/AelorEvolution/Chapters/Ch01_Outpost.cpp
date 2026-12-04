@@ -220,6 +220,10 @@ void AAelorOpeningController::PrimeOutpost()
     if (!HasClearedOutpost(State))
         for (const TCHAR* Path : {WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath, FlankQuery})
             Paths.Emplace(Path);
+    if (!State.OutpostDefeats.Contains(Required[0]))
+        for (const TCHAR* Path : {BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup,
+            BorisFlinch, BorisDeath, MeadowShield})
+            Paths.Emplace(Path);
     for (const TCHAR* Path : {GuardTell, BeaconChime, DropMesh}) Paths.Emplace(Path);
     OutpostRequestedAt = FPlatformTime::Seconds();
     OutpostAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
@@ -345,6 +349,7 @@ void AAelorOpeningController::RestoreOutpostActors()
         if (!Sentry) { bReady = false; continue; }
         Sentry->OutpostId = Id;
         if (bHound) Sentry->Role = EMeadowTacticalRole::Hound;
+        else if (Id == Required[0]) Sentry->Role = EMeadowTacticalRole::Shield;
         Sentry->OutpostPatrolEnd = RouteLength >= 145.f ? PatrolProjected.Location : Projected.Location;
         Sentry->Tags.Add(Id);
         OutpostGuards.Add(Id, Sentry);

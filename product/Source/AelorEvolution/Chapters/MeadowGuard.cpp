@@ -629,7 +629,12 @@ void AAelorMeadowGuard::BeginPlay()
         ChargeWindup = FindLoaded<UAnimSequence>(BorisChargeWindup);
         Flinch = FindLoaded<UAnimSequence>(BorisFlinch);
         Death = FindLoaded<UAnimSequence>(BorisDeath);
-        SetStartingHealth(136);
+        if (IsOutpostGuard())
+        {
+            // Keep the opening encounter's health budget while adopting the shield moves.
+            Walk = nullptr;
+        }
+        else SetStartingHealth(136);
         // Component-space left hand sampled from the deployed Boris rig in PIE.
         EquipMeasuredShield(FQuat(.462344, .794699, -.344950, .188948), .90f);
     }

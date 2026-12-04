@@ -34,7 +34,7 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const auto* Controller = Cast<AAelorOpeningController>(Hero->GetController());
     const AActor* Threat = Controller ? Controller->VillageCameraThreat() : nullptr;
     const FVector WeaponHand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
-    const FVector HeroFocus = FMath::Lerp(Torso, WeaponHand, .14);
+    const FVector HeroFocus = FMath::Lerp(Torso, WeaponHand, .31);
     const FVector Focus = Threat
         ? FMath::Lerp(HeroFocus, Threat->GetActorLocation() + FVector(0, 0, 28), .43) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
@@ -222,8 +222,14 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         return GetWorld()->LineTraceTestByChannel(LensPosition, Subject, ECC_Visibility, Query);
     };
     const float BodyCover = Threat ? static_cast<float>(FightObstruction(Base)) : 0.f;
-    const bool bTimberBlocksHero = Threat && BehindTimber(Base, HeroCenter);
-    const float GripCover = Threat && (bTimberBlocksHero || BehindTimber(Base, WeaponHand)) ? 1.f : BodyCover;
+    const auto SceneObstruction = [&](const FVector& LensPosition)
+    {
+        return (BehindTimber(LensPosition, HeroCenter) ? 2. : 0.) +
+            (BehindTimber(LensPosition, WeaponHand) ? 2. : 0.) +
+            (BehindTimber(LensPosition, BladeMid) ? 1. : 0.) +
+            (BehindTimber(LensPosition, ThreatCenter) ? 2. : 0.);
+    };
+    const float GripCover = Threat && SceneObstruction(Base) > 0. ? 1.f : BodyCover;
     const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground), GripCover);
     CloseOffset = FMath::FInterpTo(CloseOffset, Reframe, DeltaTime, 12.f);
     if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
@@ -298,14 +304,16 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double Score = Clearance(Position);
         if (Threat)
         {
-            if (BehindTimber(Position, HeroCenter)) Score -= 1350.;
-            if (BehindTimber(Position, WeaponHand)) Score -= 1050.;
-            if (BehindTimber(Position, BladeMid)) Score -= 510.;
+            Score -= 650. * SceneObstruction(Position);
+            const double GripGap = FMath::PointDistToSegment(WeaponHand, Position, HeroCenter);
+            Score += 360. * FMath::SmoothStep(18., 65., GripGap);
         }
         return Score;
     };
     double BestScore = ScoreView(OpenView);
-    const double CurrentObstruction = Threat ? FightObstruction(SweepTo(Base + CameraOffset)) : 0.;
+    const FVector CurrentView = SweepTo(Base + CameraOffset);
+    const double CurrentObstruction = Threat
+        ? FMath::Max(FightObstruction(CurrentView), FMath::Min(1., SceneObstruction(CurrentView) * .5)) : 0.;
     const double PreviousSide = FVector::DotProduct(CameraOffset, Side);
     const auto Consider = [&](const FVector& Candidate)
     {
@@ -366,6 +374,9 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         Consider(FightCenter - Broadside);
         if (FMath::Max(BodyCover, CurrentObstruction) > .14)
         {
+            const FVector AboveFight = FightCenter + FVector::UpVector * (96. * CloseOffset);
+            Consider(AboveFight + Broadside * .87);
+            Consider(AboveFight - Broadside * .87);
             const FVector Elevated = Origin + (FVector::UpVector * 340. + Rear) * CloseOffset;
             Consider(Elevated + Broadside * .64);
             Consider(Elevated - Broadside * .64);

@@ -70,10 +70,14 @@ void Style(UButton& Button, bool bGrid, bool bSelected = false)
 
 void PutLabel(UButton& Button, UTextBlock& Label)
 {
-    auto* LabelSlot = CastChecked<UButtonSlot>(Button.AddChild(&Label));
-    LabelSlot->SetPadding(FMargin(6, 0));
-    LabelSlot->SetHorizontalAlignment(HAlign_Center);
-    LabelSlot->SetVerticalAlignment(VAlign_Center);
+    auto* Scale = NewObject<UScaleBox>(&Button);
+    Scale->SetStretch(EStretch::ScaleToFit);
+    Scale->SetStretchDirection(EStretchDirection::DownOnly);
+    Scale->AddChild(&Label);
+    auto* LabelSlot = CastChecked<UButtonSlot>(Button.AddChild(Scale));
+    LabelSlot->SetPadding(FMargin(19, 11, 19, 13));
+    LabelSlot->SetHorizontalAlignment(HAlign_Fill);
+    LabelSlot->SetVerticalAlignment(VAlign_Fill);
     Label.SetJustification(ETextJustify::Center);
 }
 
@@ -147,7 +151,7 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     Scale->AddChild(Fit(Tree, *Surface, 1120, 704));
     Surface->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(1120, 704)));
     auto* Body = Tree.ConstructWidget<UVerticalBox>();
-    Surface->AddChildToOverlay(Body)->SetPadding(FMargin(46, 35, 46, 32));
+    Surface->AddChildToOverlay(Body)->SetPadding(FMargin(46, 35, 46, 38));
 
     auto NewButton = [&](FName Id, FSimpleDelegate Action, bool bGrid = false)
     {
@@ -171,7 +175,7 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     Header->AddChildToHorizontalBox(Title)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Back = ButtonWithLabel(TEXT("InventoryClose"), LOCTEXT("Close", "Close   Esc"),
         FSimpleDelegate::CreateUObject(this, &ThisClass::Close));
-    Column(*Header, *Fit(Tree, *Back, 142, 39));
+    Column(*Header, *Fit(Tree, *Back, 142, 49));
     Row(*Body, *Header);
     Row(*Body, *Label(LOCTEXT("Subheading", "Aelor’s travelling kit"), 19, Brass), 0);
 
@@ -190,7 +194,7 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
         auto* Tab = ButtonWithLabel(FilterNames[Index], FilterText[Index],
             FSimpleDelegate::CreateUObject(this, &ThisClass::ChangeFilter, static_cast<EFilter>(Index)));
         Tabs.Add(Tab);
-        Column(*Filters, *Fit(Tree, *Tab, TabWidths[Index], 38), Index ? 6.f : 0.f);
+        Column(*Filters, *Fit(Tree, *Tab, TabWidths[Index], 54), Index ? 6.f : 0.f);
     }
     CapacityText = Label(FText::GetEmpty(), 17, Muted);
     Row(*BagColumn, *CapacityText, 8);
@@ -248,26 +252,26 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     Column(*Columns, *Fit(Tree, *Portrait, 250, 0), 23);
     Row(*Portrait, *Label(LOCTEXT("Aelor", "Aelor"), 25, Ivory, true));
     auto* PortraitFrame = Tree.ConstructWidget<UOverlay>();
-    PortraitFrame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(250, 282)));
+    PortraitFrame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(250, 258)));
     HeroImage = Tree.ConstructWidget<UImage>();
     auto* HeroPlace = PortraitFrame->AddChildToOverlay(HeroImage);
     HeroPlace->SetPadding(FMargin(12));
-    Row(*Portrait, *Fit(Tree, *PortraitFrame, 250, 282), 6);
+    Row(*Portrait, *Fit(Tree, *PortraitFrame, 250, 258), 6);
     MeleeButton = NewButton(TEXT("PackMeleeSlot"),
         FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Melee));
     MeleeText = Label(FText::GetEmpty(), 17);
     PutLabel(*MeleeButton, *MeleeText);
-    Row(*Portrait, *Fit(Tree, *MeleeButton, 250, 40), 9);
+    Row(*Portrait, *Fit(Tree, *MeleeButton, 250, 49), 9);
     RangedButton = NewButton(TEXT("PackRangedSlot"),
         FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Ranged));
     RangedText = Label(FText::GetEmpty(), 17);
     PutLabel(*RangedButton, *RangedText);
-    Row(*Portrait, *Fit(Tree, *RangedButton, 250, 40), 5);
+    Row(*Portrait, *Fit(Tree, *RangedButton, 250, 49), 5);
     ArmorButton = NewButton(TEXT("PackArmorSlot"),
         FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Armor));
     ArmorText = Label(FText::GetEmpty(), 17);
     PutLabel(*ArmorButton, *ArmorText);
-    Row(*Portrait, *Fit(Tree, *ArmorButton, 250, 40), 5);
+    Row(*Portrait, *Fit(Tree, *ArmorButton, 250, 49), 5);
 
     PackQuickText = Label(FText::GetEmpty(), 15, Brass);
     PackQuickText->SetAutoWrapText(true);
@@ -288,7 +292,7 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     SwordAction = NewButton(TEXT("PackEquip"), FSimpleDelegate::CreateUObject(this, &ThisClass::ChangeEquipment));
     SwordActionText = Label(FText::GetEmpty(), 18);
     PutLabel(*SwordAction, *SwordActionText);
-    Row(*Details, *Fit(Tree, *SwordAction, 262, 44), 14);
+    Row(*Details, *Fit(Tree, *SwordAction, 262, 54), 14);
     QuickAction = NewButton(TEXT("PackQuickSlot"), FSimpleDelegate::CreateUObject(this, &ThisClass::ChangeQuickItem));
     QuickActionText = Label(FText::GetEmpty(), 17);
     PutLabel(*QuickAction, *QuickActionText);
