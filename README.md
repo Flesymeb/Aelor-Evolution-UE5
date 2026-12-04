@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 30 | 133 | 163 |
+| 30 | 135 | 165 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -41,7 +41,14 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 45 is partial. Independent PIE verified the first-draw chest framing and the timber impact dispatch. Foreground guards still obscure the sword in some Outpost contact frames. Two guard nameplates overlap during retreat, and the Market waypoint directs players through a timber rack near Isha. The Watch held a steady heading during stationary search. The Horn Bow canceled without ammo loss at 720p, but the flight trail remained faint against daylight. Earned Meadow gear survived Pillar travel. The four original journals were restored.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_native_game_loop_optimizations.py`
+  - Cycle 44 Developer recovered from a rejected WSL checkpoint by preserving the Native source projection. Default WSL sync deliberately switched away from that projection whenever a checkpoint was pending. The offline fixture reproduced the same rejection using that default route. Keep Native inspection on capable WSL bindings during recovery and document the explicit same-binding command that worked in the original run.
 
 </details>
 
