@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 41 QA is blocked. Win64 linking failed because a separate Unreal Editor (PID 31536) still held the candidate DLL. The bound Editor could not load the revision, so the bow, resupply, camera, HUD, Pierce, and Gate travel require live retest. Tester submitted one source-confirmed defect for the fixed arrow launch origin, which bypasses the equipped bow’s socket or nock. No issues were closed. GitHub and README acknowledgement remain unconfirmed.
+
+Recorded status: `blocked`.
 
 </details>
 
