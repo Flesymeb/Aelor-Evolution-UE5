@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 32 | 128 | 160 |
+| 30 | 133 | 163 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,18 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 44 summary
+
+Partial. Independent PIE verified both Meadow rewards, the second bow, safe Meadow inventory, distinct sword-technique icons and the relocated locked notices. New Game watch and skip reached the same exterior spawn. Pillar travel carried both equipped upgrades into Riverside.
+
+Outpost sword occlusion and daylight arrow readability remain open. Filed three gear and opening presentation defects. Donor playback and matched Greystone footage remain pending.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_live_probe.py`
+  - Cycle 43 obtained a settled live world snapshot. The combined wrapper emitted no JSON while the follow-on project scan was in progress. The Developer recovered the original MCP result, terminated the wrapper and then stopped PIE. The live-only path removes the synchronous scan from this use case. The earlier DrvFS startup-brief patch addressed a separate scanner. The current command defaults and manual MCP request-emission route remain available.
 
 </details>
 
