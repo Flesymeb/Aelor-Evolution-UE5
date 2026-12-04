@@ -921,7 +921,7 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         SetFeedback(!bMeadowCheckpointWritten ? LOCTEXT("MeadowSaveError", "The beacon is lit. Try saving again here.")
             : MeadowLit.Num() == BeaconTotal ? LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar.")
             : LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f,
-            Index == 0 && bMeadowCheckpointWritten);
+            Index == 0 && bMeadowCheckpointWritten ? EFeedbackLane::SlopeCheckpoint : EFeedbackLane::Status);
         UpdateFocus();
         return;
     }
@@ -1311,7 +1311,7 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
         if (bFinal) SetFeedback(LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar."), 4.f);
         if (bSlope)
         {
-            SetFeedback(LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f, true);
+            SetFeedback(LOCTEXT("MeadowSaved", "Beacon rekindled. Checkpoint saved."), 4.f, EFeedbackLane::SlopeCheckpoint);
             UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle handback elapsed=%.2f"), MeadowShotElapsed);
         }
     }

@@ -57,6 +57,8 @@ FText AAelorOpeningPawn::QuickUseGlyph() const
 
 void AAelorOpeningPawn::RebuildGameplayMappings()
 {
+    StopSprint();
+    StopSprintMovement();
     const auto Definitions = AelorControls::Definitions();
     const TArray<FKey> Settings = AelorControls::Load();
     const int32 Count = Mapping->GetMappings().Num();

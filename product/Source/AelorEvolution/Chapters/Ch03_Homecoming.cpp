@@ -407,7 +407,7 @@ void AAelorOpeningController::TickVillageWelcome()
                     : LOCTEXT("ScoutOpening", "Scout: They took the outpost. Clear the guards and you can reach the bow chest.");
             else Line = WelcomeRoles[Index].OpeningLine;
         }
-        SetFeedback(Line, 5.f);
+        SetFeedback(Line, 5.f, EFeedbackLane::Dialogue);
         return;
     }
 }

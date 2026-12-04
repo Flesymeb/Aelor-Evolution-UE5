@@ -213,6 +213,7 @@ void AAelorOpeningController::OpenSkills()
     SkillPanel = Panel;
     Panel->AddToViewport(10);
     Panel->Refresh();
+    Hero->StopSprint();
     FlushPressedKeys();
     bShowMouseCursor = true;
     FInputModeUIOnly Input;

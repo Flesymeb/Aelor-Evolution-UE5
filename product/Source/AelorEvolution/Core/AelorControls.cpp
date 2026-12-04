@@ -27,7 +27,9 @@ TConstArrayView<AelorControls::FBinding> AelorControls::Definitions()
         {TEXT("QuickItem"), LOCTEXT("QuickItem", "Use quick item"), EKeys::Four},
         {TEXT("Inventory"), LOCTEXT("Inventory", "Pack"), EKeys::I, false},
         {TEXT("Skills"), LOCTEXT("Skills", "Skills"), EKeys::K, false},
-        {TEXT("Pause"), LOCTEXT("Pause", "Pause"), EKeys::P, false}
+        {TEXT("Pause"), LOCTEXT("Pause", "Pause"), EKeys::P, false},
+        {TEXT("Sprint"), LOCTEXT("Sprint", "Sprint"), EKeys::LeftShift},
+        {TEXT("SwitchShoulder"), LOCTEXT("SwitchShoulder", "Switch shoulder"), EKeys::C}
     };
     return MakeArrayView(Bindings);
 }
@@ -50,14 +52,36 @@ TArray<FKey> AelorControls::Defaults()
 
 TArray<FKey> AelorControls::Load()
 {
+    const auto Bindings = Definitions();
     TArray<FKey> Keys;
-    for (const FBinding& Binding : Definitions())
+    Keys.SetNum(Bindings.Num());
+    // Reserve saved bindings before filling in defaults for actions added in an update.
+    for (int32 Index = 0; Index < Bindings.Num(); ++Index)
     {
         FString Saved;
-        GConfig->GetString(Section, Binding.ConfigName, Saved, GGameUserSettingsIni);
-        const FKey Key = Saved.IsEmpty() ? Binding.DefaultKey : FKey(FName(*Saved));
-        if (!IsBindableKey(Binding, Key) || Keys.Contains(Key)) return Defaults();
-        Keys.Add(Key);
+        GConfig->GetString(Section, Bindings[Index].ConfigName, Saved, GGameUserSettingsIni);
+        if (Saved.IsEmpty()) continue;
+        const FKey Key{FName(*Saved)};
+        if (IsBindableKey(Bindings[Index], Key) && !Keys.Contains(Key)) Keys[Index] = Key;
+    }
+    for (int32 Index = 0; Index < Bindings.Num(); ++Index)
+    {
+        const FKey Default = Bindings[Index].DefaultKey;
+        if (!Keys[Index].IsValid() && !Keys.Contains(Default)) Keys[Index] = Default;
+    }
+    for (int32 Index = 0; Index < Bindings.Num(); ++Index)
+    {
+        if (Keys[Index].IsValid()) continue;
+        TArray<FKey> Available;
+        EKeys::GetAllKeys(Available);
+        Available.Sort([](const FKey& A, const FKey& B) { return A.GetFName().LexicalLess(B.GetFName()); });
+        if (const FKey* Free = Available.FindByPredicate([&](const FKey& Candidate)
+            { const FString Name = Candidate.GetFName().ToString();
+                return Name.Len() == 1 && Name[0] >= TEXT('A') && Name[0] <= TEXT('Z') &&
+                    IsBindableKey(Bindings[Index], Candidate) && !Keys.Contains(Candidate); }))
+        {
+            Keys[Index] = *Free;
+        }
     }
     return Keys;
 }

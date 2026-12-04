@@ -156,7 +156,7 @@ void AAelorOpeningController::AddressIsha(bool bCommission)
             : State.Step < EOpeningStep::EquipSword
                 ? NSLOCTEXT("AelorOpening", "IshaSupplies", "Isha: Take the patrol sword and the draughts. The old road is dangerous now.")
                 : NSLOCTEXT("AelorOpening", "IshaRoad", "Isha: Follow the old road past the outpost. The lamp will show you where he went.");
-    SetFeedback(Line, bCommission ? 9.f : 5.f);
+    SetFeedback(Line, bCommission ? 9.f : 5.f, EFeedbackLane::Dialogue);
 }
 
 void AAelorOpeningController::PresentVillageRaid()

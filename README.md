@@ -31,7 +31,7 @@ Cycle 40 pairs remappable sprint and manual shoulder switching with repairs for 
 
 ### Developer
 
-No summary has been published.
+Cycle 40 adds remappable forward sprint and manual shoulder switching. Developer PIE measured 435 to 650 cm/s, verified both remaps and Pause return, and followed the earned Village Gate to Meadow. The dialogue lane and Controls clearance were checked in the Win64 Editor. Final fence checks at 720p and 1080p covered both shoulders. The side angle kept the hero and active attacker in frame through sampled windups, contacts and recovery. A supporting guard briefly cropped at the 1080p right edge. The prior GPU cloth assertion did not recur in these sessions. Independent Tester verification remains. Win64 packaging and a full campaign playthrough were deferred.
 
 ### Tester
 

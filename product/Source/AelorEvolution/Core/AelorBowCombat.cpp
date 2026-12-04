@@ -312,10 +312,9 @@ void AAelorOpeningPawn::StartBowAim()
         return;
     }
     bBowAiming = true;
-    UnaimedSpeed = GetCharacterMovement()->MaxWalkSpeed;
+    UpdateGait();
     bAimUsedOrientToMovement = GetCharacterMovement()->bOrientRotationToMovement;
     bAimUsedControllerYaw = bUseControllerRotationYaw;
-    GetCharacterMovement()->MaxWalkSpeed = 182.f;
     GetCharacterMovement()->bOrientRotationToMovement = false;
     bUseControllerRotationYaw = true;
     SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
@@ -510,7 +509,7 @@ void AAelorOpeningPawn::CancelBow()
     if (bBowAiming)
     {
         bBowAiming = false;
-        GetCharacterMovement()->MaxWalkSpeed = UnaimedSpeed;
+        UpdateGait();
         GetCharacterMovement()->bOrientRotationToMovement = bAimUsedOrientToMovement;
         bUseControllerRotationYaw = bAimUsedControllerYaw;
     }
@@ -561,6 +560,7 @@ void AAelorOpeningPawn::TickBow(float Delta)
     const float FieldOfView = bBowAiming ? 64.f : FMath::Lerp(82.f, 96.f, MeleeWide);
     View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView, FieldOfView, Delta, 10.f));
     Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bBowAiming ? 250.f : 355.f, Delta, 12.f);
+    Boom->SocketOffset.Y = FMath::FInterpTo(Boom->SocketOffset.Y, 46.f * ShoulderSign, Delta, 12.f);
     if (bBowDrawing && NockedArrow->GetStaticMesh())
     {
         const FVector ToBow = Bow->GetComponentLocation() - NockedArrow->GetComponentLocation();

@@ -199,6 +199,7 @@ public:
     void CancelDodge();
     bool IsDodgeInvulnerable() const;
     void RebuildGameplayMappings();
+    void StopSprint();
     void CancelDraught();
     void PrimeDraughtAssets();
     FText QuickUseGlyph() const;
@@ -214,6 +215,10 @@ public:
 private:
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
+    void StartSprint();
+    void StopSprintMovement();
+    void UpdateGait();
+    void SwitchShoulder();
     void Interact();
     void RevealWithLamp();
     void Strike();
@@ -275,6 +280,11 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> PierceAction;
     UPROPERTY() TObjectPtr<UInputAction> JumpAction;
     UPROPERTY() TObjectPtr<UInputAction> DodgeAction;
+    UPROPERTY() TObjectPtr<UInputAction> SprintAction;
+    UPROPERTY() TObjectPtr<UInputAction> ShoulderAction;
+    bool bSprintHeld = false;
+    bool bSprintForward = false;
+    float ShoulderSign = 1.f;
     FVector DodgeDirection = FVector::ZeroVector;
     float DodgeElapsed = 0.f;
     bool bDodging = false;
@@ -291,7 +301,7 @@ private:
     double BowReleaseEnds = 0.;
     double PierceReadyAt = 0.;
     bool bPierceDrawing = false;
-    float UnaimedSpeed = 435.f;
+
     bool bAimUsedControllerYaw = false;
     bool bAimUsedOrientToMovement = true;
     bool bSavedHeroMorphDisabled = false;
@@ -429,7 +439,8 @@ public:
     const AActor* VillageCameraThreat() const;
     static FText WithInteractKey(const FText& Pattern);
     FText FeedbackText() const { return Feedback; }
-    bool IsSlopeCheckpointFeedback() const { return bSlopeCheckpointFeedback; }
+    bool IsSlopeCheckpointFeedback() const { return FeedbackLane == EFeedbackLane::SlopeCheckpoint; }
+    bool IsDialogueFeedback() const { return FeedbackLane == EFeedbackLane::Dialogue; }
     bool IsPlaying() const { return Mode == EMode::Playing && !bMeadowCinematic; }
     FSimpleMulticastDelegate OnStateChanged;
     DECLARE_MULTICAST_DELEGATE_TwoParams(FProgressionAward, int32, int32);
@@ -443,7 +454,8 @@ private:
     bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();
-    void SetFeedback(FText Text, float Seconds, bool bSlopeCheckpoint = false);
+    enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue };
+    void SetFeedback(FText Text, float Seconds, EFeedbackLane Lane = EFeedbackLane::Status);
     void AwardExperience(int32 Amount);
     void BindGameInput();
     void UpdateFocus();
@@ -748,7 +760,7 @@ private:
     EMode Mode = EMode::Title;
     EMode ModeBeforeArrival = EMode::Title;
     FText Feedback;
-    bool bSlopeCheckpointFeedback = false;
+    EFeedbackLane FeedbackLane = EFeedbackLane::Status;
     double FeedbackExpires = 0;
     bool bCheckpointWritten = false;
     bool bContinueRequested = false;

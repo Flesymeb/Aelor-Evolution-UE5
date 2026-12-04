@@ -141,6 +141,7 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> QuickKey;
     UPROPERTY() TObjectPtr<UTextBlock> QuickCount;
     UPROPERTY() TObjectPtr<UCanvasPanelSlot> MarkerSlot;
+    UPROPERTY() TObjectPtr<UCanvasPanelSlot> QuickSlotPosition;
     FDelegateHandle StateSubscription;
     float ActualFraction = 1.f;
     float DamageHold = 0.f;

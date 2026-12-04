@@ -340,6 +340,7 @@ bool AAelorOpeningPawn::DefendAgainst(AActor& Attacker, int32& Damage, bool bBlo
 void AAelorOpeningPawn::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    UpdateGait();
     TickDodge(DeltaSeconds);
     TickDraught();
     TickBow(DeltaSeconds);

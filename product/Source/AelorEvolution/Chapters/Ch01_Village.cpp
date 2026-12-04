@@ -169,6 +169,10 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     DodgeAction = CreateDefaultSubobject<UInputAction>(TEXT("Dodge"));
     Mapping->MapKey(DodgeAction, EKeys::LeftAlt);
     Mapping->MapKey(DodgeAction, EKeys::Gamepad_FaceButton_Right);
+    SprintAction = CreateDefaultSubobject<UInputAction>(TEXT("Sprint"));
+    Mapping->MapKey(SprintAction, EKeys::LeftShift);
+    ShoulderAction = CreateDefaultSubobject<UInputAction>(TEXT("SwitchShoulder"));
+    Mapping->MapKey(ShoulderAction, EKeys::C);
     Mapping->MapKey(InteractAction, EKeys::E);
     LampRevealAction = CreateDefaultSubobject<UInputAction>(TEXT("RevealWithOldLamp"));
     Mapping->MapKey(LampRevealAction, EKeys::F);
@@ -247,6 +251,8 @@ void AAelorOpeningPawn::UnPossessed()
     if (auto* Manager = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(MappingOwner.Get()))
         Manager->RemoveMappingContext(Mapping);
     MappingOwner.Reset();
+    StopSprint();
+    StopSprintMovement();
     CancelDodge();
     CancelStrike();
     CancelDraught();
@@ -261,6 +267,12 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
     if (auto* Input = Cast<UEnhancedInputComponent>(Component))
     {
         Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AAelorOpeningPawn::Move);
+        Input->BindAction(MoveAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopSprintMovement);
+        Input->BindAction(MoveAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::StopSprintMovement);
+        Input->BindAction(SprintAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartSprint);
+        Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopSprint);
+        Input->BindAction(SprintAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::StopSprint);
+        Input->BindAction(ShoulderAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::SwitchShoulder);
         Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AAelorOpeningPawn::Look);
         Input->BindAction(DodgeAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartDodge);
         Input->BindAction(JumpAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::JumpPressed);
@@ -289,10 +301,51 @@ void AAelorOpeningPawn::Move(const FInputActionValue& Value)
 {
     if (bStriking || bDrinking || bDodging || GuardMontage || HurtMontage || !Controller || !CastChecked<AAelorOpeningController>(Controller)->IsPlaying()) return;
     const FVector2D Axis = Value.Get<FVector2D>().GetClampedToMaxSize(1.f);
+    bSprintForward = Axis.Y >= .6f;
+    UpdateGait();
     const FRotationMatrix Yaw(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     if (!Axis.IsNearlyZero()) CastChecked<AAelorOpeningController>(Controller)->NoteArrivalMoveInput();
     AddMovementInput(Yaw.GetUnitAxis(EAxis::X), Axis.Y);
     AddMovementInput(Yaw.GetUnitAxis(EAxis::Y), Axis.X);
+}
+
+void AAelorOpeningPawn::StartSprint()
+{
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    bSprintHeld = PC && PC->IsPlaying() && FPlatformTime::Seconds() >= GameplayInputResumedAt;
+    UpdateGait();
+}
+
+void AAelorOpeningPawn::StopSprint()
+{
+    bSprintHeld = false;
+    UpdateGait();
+}
+
+void AAelorOpeningPawn::StopSprintMovement()
+{
+    bSprintForward = false;
+    UpdateGait();
+}
+
+void AAelorOpeningPawn::UpdateGait()
+{
+    auto* Movement = GetCharacterMovement();
+    const auto* PC = Cast<AAelorOpeningController>(Controller);
+    const bool bSprint = bSprintHeld && bSprintForward && PC && PC->IsPlaying() &&
+        PC->GetOpeningState().CurrentHealth > 0 && Movement->IsMovingOnGround() &&
+        !bStriking && !bDrinking && !bDodging && !GuardMontage && !HurtMontage && !bBowAiming;
+    Movement->MaxWalkSpeed = bBowAiming ? 182.f : bSprint ? 650.f : 435.f;
+}
+
+void AAelorOpeningPawn::SwitchShoulder()
+{
+    if (const auto* PC = Cast<AAelorOpeningController>(Controller);
+        PC && PC->IsPlaying() && PC->GetOpeningState().CurrentHealth > 0 &&
+        FPlatformTime::Seconds() >= GameplayInputResumedAt)
+    {
+        ShoulderSign *= -1.f;
+    }
 }
 
 void AAelorOpeningPawn::Look(const FInputActionValue& Value)
@@ -671,6 +724,7 @@ void AAelorOpeningController::BeginArrival(FName ChapterId, double RequestTime, 
     if (Mode != EMode::Title) bContinueRequested = false;
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
+        Hero->StopSprint();
         Hero->CancelDodge();
         Hero->CancelStrike();
         Hero->CancelDraught();
@@ -905,6 +959,8 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     bFirstEquipPending = false;
     bFirstSwordDrawQueued = false;
     Feedback = FText::GetEmpty();
+    FeedbackLane = EFeedbackLane::Status;
+    FeedbackExpires = 0.;
     Focus.Reset();
     Mode = EMode::Playing;
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
@@ -927,7 +983,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         ClearRidge(true);
         if (MeadowLit.Num() >= 2) Director()->PrefetchRiverside();
         if (MeadowLit.IsEmpty())
-            SetFeedback(LOCTEXT("MeadowArrival", "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."), 10.f);
+            SetFeedback(LOCTEXT("MeadowArrival", "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."), 10.f, EFeedbackLane::Dialogue);
         UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=%d direct=%d defeated=%d beacons=%d/3 xp=%d"),
             bMeadowEntrySeeded, bDirect, MeadowDefeated.Num(), MeadowLit.Num(), State.XP);
         return;
@@ -1006,6 +1062,7 @@ void AAelorOpeningController::TogglePause()
     if (Mode != EMode::Playing || !SetPause(true)) return;
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
+        Hero->StopSprint();
         Hero->CancelDodge();
         Hero->CancelStrike();
         Hero->CancelDraught();
@@ -1045,6 +1102,7 @@ void AAelorOpeningController::ToggleInventory()
     auto* Panel = CreateWidget<UAelorInventoryPanel>(this, UAelorInventoryPanel::StaticClass());
     if (!Panel || !SetPause(true)) return;
     Mode = EMode::Inventory;
+    Hero->StopSprint();
     Hero->CancelStrike();
     Hero->CancelBow();
     Hero->StopJumping();
@@ -1248,9 +1306,9 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
         SetFeedback(FText::GetEmpty(), 0);
 }
 
-void AAelorOpeningController::SetFeedback(FText Text, float Seconds, bool bSlopeCheckpoint)
+void AAelorOpeningController::SetFeedback(FText Text, float Seconds, EFeedbackLane Lane)
 {
-    bSlopeCheckpointFeedback = bSlopeCheckpoint;
+    FeedbackLane = Lane;
     Feedback = MoveTemp(Text);
     FeedbackExpires = Seconds > 0 ? FPlatformTime::Seconds() + Seconds : 0;
     OnStateChanged.Broadcast();

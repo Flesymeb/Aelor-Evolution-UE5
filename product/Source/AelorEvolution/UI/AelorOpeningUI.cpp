@@ -578,7 +578,7 @@ void UAelorOpeningMenu::BuildOptions()
     {
         auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
         StyleMenuButton(*WidgetTree, *Button, Label);
-        ControlButtons->AddChildToHorizontalBox(Fit(*WidgetTree, *Button, Width, 64))->SetPadding(FMargin(0, 0, 10, 0));
+        ControlButtons->AddChildToHorizontalBox(Fit(*WidgetTree, *Button, Width, 82))->SetPadding(FMargin(0, 0, 10, 0));
         return Button;
     };
     BindButton = AddControlButton(TEXT("BindControl"), LOCTEXT("BindControl", "Rebind"), 164);
@@ -890,7 +890,7 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         KeyBadge->SetHorizontalAlignment(HAlign_Right);
         KeyBadge->SetVerticalAlignment(VAlign_Bottom);
         KeyBadge->SetPadding(FMargin(0, 0, 7, 5));
-        At(*Panel, *Fit(*WidgetTree, *QuickUse, 64, 64), FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -36));
+        QuickSlotPosition = At(*Panel, *Fit(*WidgetTree, *QuickUse, 64, 64), FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -36));
         Prompt = Text(*WidgetTree, FText::GetEmpty(), 22.f, Gold);
         At(*Panel, *Prompt, FVector2D(.5, .76), FVector2D(.5, .5), FVector2D::ZeroVector);
         Message = Text(*WidgetTree, FText::GetEmpty(), 21.f);
@@ -965,17 +965,19 @@ void UAelorOpeningHUD::RefreshState()
         PromptSlot->SetPosition(bMeadow ? FVector2D::ZeroVector : FVector2D(-37, 133));
     }
     Message->SetText(PC->FeedbackText());
+    const bool bDialogue = PC->IsDialogueFeedback() && !PC->FeedbackText().IsEmpty();
+    QuickSlotPosition->SetPosition(FVector2D(0, bDialogue ? -14 : -36));
     if (auto* MessageFrame = Cast<USizeBox>(Message->GetParent()))
         if (auto* MessageSlot = Cast<UCanvasPanelSlot>(MessageFrame->Slot))
         {
             const bool bRiverside = PC->IsRiverside();
             const bool bSlopeCheckpoint = PC->IsMeadow() && PC->IsSlopeCheckpointFeedback();
-            const bool bSideMessage = bRiverside || bSlopeCheckpoint;
-            MessageFrame->SetWidthOverride(bSideMessage ? 320.f : 590.f);
+            const bool bSideMessage = !bDialogue && (bRiverside || bSlopeCheckpoint);
+            MessageFrame->SetWidthOverride(bSideMessage ? 320.f : bDialogue ? 1180.f : 590.f);
             Message->SetJustification(bSideMessage ? ETextJustify::Right : ETextJustify::Center);
             MessageSlot->SetAnchors(bSideMessage ? FAnchors(1.f, 0.f) : FAnchors(.5f, 1.f));
             MessageSlot->SetAlignment(bSideMessage ? FVector2D(1, 0) : FVector2D(.5, 1));
-            MessageSlot->SetPosition(bSideMessage ? FVector2D(-37, bRiverside ? 192 : 168) : FVector2D(0, -116));
+            MessageSlot->SetPosition(bSideMessage ? FVector2D(-37, bRiverside ? 192 : 168) : FVector2D(0, bDialogue ? -86 : -116));
         }
     const auto& State = PC->GetOpeningState();
     if (State.XP < DisplayedXP)
