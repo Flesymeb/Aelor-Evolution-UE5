@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 41 | 114 | 155 |
+| 37 | 119 | 156 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -35,7 +35,14 @@ Cycle 40 adds remappable forward sprint and manual shoulder switching. Developer
 
 ### Tester
 
-No summary has been published.
+Cycle 40 is partial. Independent Win64 Editor PIE verified sprint, manual shoulder switching, dialogue placement and Controls spacing. Remaps persisted into fresh PIE and Defaults restored Shift/C. Earned Gate copies reached Meadow at Lamps 0/3. Residual left-shoulder fence occlusion remains open. A new 720p defect places the Gate waypoint over the healing quickslot. The nested Escape route returned to movement. A live Pierce release verified the icon and radial cooldown.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `skills/game-playtest/SKILL.md`
+  - Cycle 39 Developer and Tester both observed owned PIE previews drift after an initial size match. Ten of 22 initial-route PNGs were off-size. All 20 subsequent PNGs from probes with per-capture checks matched their targets, including runs where the probe detected drift and restored the target before capturing. The role-facing Player capture already reports the raw PNG size. The existing viewport setup records preferences and observed viewport geometry. Custom probes need to sample geometry at the capture point and confirm the actual file size. The staged skill records that workflow and the shared guide points to it.
 
 </details>
 
