@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 43</summary>
+
+
+### Planner
+
+Cycle 43 targets earned sword techniques, Fire I and Lightning I from Meadow into Riverside. It also assigns the rejected Outpost fence and daylight arrow trail retests and the Skills shortcut repair. The bound Editor and Player contract are ready at intake, and Tester will independently verify the next build.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 42</summary>
 
 
