@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 26 | 143 | 169 |
+| 25 | 144 | 169 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 49 is partial. Independent PIE closed the Rift Hound quickslot overlap. Timber and foreground guards still obscure sword framing, and the Horn Bow trail loses definition against bright sky at 45.7 m. Fresh play defeated two guards before checkpoint recovery and reached its time cap. A separate position-assisted clear verified the chest, pickup, equip and first shot through Continue. The shot reduced arrows from 12 to 11. A second earned journal retained 11 arrows and all three defeats on reload. PIE stopped and all four original save journals were restored. GitHub acknowledgement and matched live donor footage remain outstanding.
+
+Recorded status: `partial`.
 
 </details>
 
