@@ -848,12 +848,15 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
     const bool bHound = Role == EMeadowTacticalRole::Hound;
     const float Windup = bCommittedWindup ? (bHound ? .39f : .67f) : bArcher ? .72f : .56f;
     const float Duration = bCommittedWindup ? Windup + .56f : bArcher ? 1.42f : 1.18f;
-    AttackAfter = Now + (bArcher ? 2.35 : 1.75);
-    RecoveryEnd = Now + Duration;
+    // The Watch is the first sustained melee test. After its committed swing,
+    // leave time to release guard and close the gap for a full blade contact window.
+    const double WatchReset = OutpostId == TEXT("Village_Outpost_Watch") ? .40 : 0.;
+    AttackAfter = Now + (bArcher ? 2.35 : 1.75) + WatchReset;
+    RecoveryEnd = Now + Duration + WatchReset;
     AttackTarget = &Target;
     UE_LOG(LogTemp, Display, TEXT("Aelor: %s tell reach_cm=%.1f windup_s=%.2f recovery_end_s=%.2f"),
         IsOutpostGuard() ? *OutpostId.ToString() : *MeadowId.ToString(),
-        FVector::Dist2D(Target.GetActorLocation(), GetActorLocation()), Windup, Duration);
+        FVector::Dist2D(Target.GetActorLocation(), GetActorLocation()), Windup, Duration + WatchReset);
     PlayingClip = nullptr;
     UAnimSequence* WindupClip = bCommittedWindup && !bHound ? ChargeWindup.Get() : Attack.Get();
     PlayClip(WindupClip, false);
@@ -988,7 +991,8 @@ void AAelorMeadowGuard::FinishCommittedAttack(const TCHAR* Result)
     RecoveryEnd = GetWorld()->GetTimeSeconds() + (Role == EMeadowTacticalRole::Hound ? .70 : 1.);
     AttackAfter = RecoveryEnd + .40;
     if (Role == EMeadowTacticalRole::Shield) PlayClip(Idle, true);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: %s %s result=%s"), *MeadowId.ToString(),
+    UE_LOG(LogTemp, Display, TEXT("Aelor: %s %s result=%s"),
+        IsOutpostGuard() ? *OutpostId.ToString() : *MeadowId.ToString(),
         Role == EMeadowTacticalRole::Hound ? TEXT("pounce") : TEXT("shield charge"), Result);
 }
 

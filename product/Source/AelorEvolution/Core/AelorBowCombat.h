@@ -32,6 +32,6 @@ private:
     float RemainingFlight = 2.2f;
     TArray<TWeakObjectPtr<AActor>, TInlineAllocator<4>> PiercedTargets;
     bool bPierce = false;
-    bool bHornRibbon = false;
+    bool bPendingHornWake = false;
     bool bFinished = false;
 };

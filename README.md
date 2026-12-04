@@ -31,7 +31,11 @@ Cycle 51 targets one continuous New Game through the three Outpost defeats and f
 
 ### Developer
 
-No summary has been published.
+# Cycle 51 summary
+
+A fresh New Game reached the first Patrol Bow shot after all three Outpost defeats, two checkpoint retries and separate chest, pickup and equip actions. Continue retained the clear, equipped bow and 11 arrows. The final camera captures still show timber or guard occlusion, and the Horn Bow trail remains faint at 46 m. Both issues remain with Tester for independent review.
+
+Recorded status: `partial`.
 
 ### Tester
 

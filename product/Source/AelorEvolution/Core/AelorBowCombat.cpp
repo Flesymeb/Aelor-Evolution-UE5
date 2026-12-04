@@ -25,6 +25,7 @@
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
+#include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundAttenuation.h"
@@ -49,6 +50,7 @@ constexpr TCHAR Draw[] = TEXT(BOW_ANIM "Draw.GS_HumanBowRigRanged_Bow_Draw");
 constexpr TCHAR Release[] = TEXT(BOW_ANIM "Release.GS_HumanBowRigRanged_Bow_Release");
 constexpr TCHAR DrawEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/DrawABead/FX/P_Sparrow_RMB.P_Sparrow_RMB");
 constexpr TCHAR FlightEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/Primary/FX/P_Sparrow_PrimaryAttack.P_Sparrow_PrimaryAttack");
+constexpr TCHAR HornFlightEffect[] = TEXT("/Game/NiagaraExamples/FX_Weapons/Trails/NS_SimpleRibbonTrail.NS_SimpleRibbonTrail");
 constexpr TCHAR FlightRibbonMaterial[] = TEXT("/Game/Evolution/FX/M_ArrowFlightRibbon.M_ArrowFlightRibbon");
 constexpr TCHAR DrawSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowDraw.SW_PatrolBowDraw");
 constexpr TCHAR ReleaseSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowRelease.SW_PatrolBowRelease");
@@ -119,11 +121,14 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
     // Keep the visible nocked pose at launch. The first flight step turns the
     // arrow onto its trajectory after camera convergence has supplied velocity.
     InitializeFlight(Mesh, InitialVelocity, InDamage);
+    LaunchLocation = GetActorLocation();
+    bPendingHornWake = !bPierce && Shooter.CurrentBow().Id == FAelorInventory::CaptainBow &&
+        Loaded<UNiagaraSystem>(HornFlightEffect);
+    if (bPendingHornWake) return;
+
     if (auto* Effect = Loaded<UParticleSystem>(FlightEffect))
     {
-        bHornRibbon = !bPierce && Shooter.CurrentBow().Id == FAelorInventory::CaptainBow;
-        const double TrailScale = bPierce ? 2.15 : (bHornRibbon ? 3.4 : 1.85);
-        LaunchLocation = GetActorLocation();
+        const double TrailScale = bPierce ? 2.15 : 1.85;
         FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
             FRotator::ZeroRotator, FVector(TrailScale), EAttachLocation::KeepRelativeOffset, false);
         if (FlightTrail)
@@ -210,13 +215,22 @@ void AAelorFieldArrow::Tick(float Delta)
         if (FlightTrail) FlightTrail->SetWorldRotation(FlightVelocity.Rotation());
         Interval -= Step;
     }
-    if (bHornRibbon && FlightTrail)
+    // Start the distance-sampled wake beyond the first-person-sized release footprint.
+    // The arrow root still follows the swept ballistic path and owns the emitter lifetime.
+    if (bPendingHornWake && FVector::DistSquared(LaunchLocation, GetActorLocation()) >= FMath::Square(380.))
     {
-        // Keep the release footprint small and compensate for foreshortening
-        // as the authored ribbon recedes toward the aiming point.
-        const double Distance = FVector::Distance(LaunchLocation, GetActorLocation());
-        const double Scale = FMath::Lerp(3.4, 8.8, FMath::SmoothStep(1000., 4600., Distance));
-        FlightTrail->SetWorldScale3D(FVector(Scale));
+        bPendingHornWake = false;
+        if (UNiagaraSystem* Effect = Loaded<UNiagaraSystem>(HornFlightEffect))
+        {
+            UNiagaraComponent* Wake = NewObject<UNiagaraComponent>(this);
+            Wake->SetupAttachment(GetRootComponent());
+            Wake->SetAutoActivate(false);
+            Wake->SetAsset(Effect);
+            Wake->SetSystemFixedBounds(FBox(FVector(-3800.), FVector(3800.)));
+            Wake->SetCustomTimeDilation(.65f);
+            Wake->RegisterComponent();
+            Wake->Activate();
+        }
     }
     if (RemainingFlight <= 0.f)
     {
@@ -281,7 +295,7 @@ void AAelorOpeningPawn::PrimeBowAssets()
     TArray<FSoftObjectPath> Paths;
     for (const FName Id : {FAelorInventory::PatrolBow, FAelorInventory::CaptainBow})
         Paths.Emplace(FAelorInventory::Find(Id)->BowMeshPath);
-    for (const TCHAR* Path : {ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, FlightRibbonMaterial, DrawSound, ReleaseSound,
+    for (const TCHAR* Path : {ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, HornFlightEffect, FlightRibbonMaterial, DrawSound, ReleaseSound,
         AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Whoosh,
         AelorSwordAssets::MetalSound, AelorSwordAssets::FleshSound}) Paths.Emplace(Path);
     BowAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));

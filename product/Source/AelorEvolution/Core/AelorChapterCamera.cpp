@@ -34,7 +34,7 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const auto* Controller = Cast<AAelorOpeningController>(Hero->GetController());
     const AActor* Threat = Controller ? Controller->VillageCameraThreat() : nullptr;
     const FVector WeaponHand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
-    const FVector HeroFocus = FMath::Lerp(Torso, WeaponHand, .22);
+    const FVector HeroFocus = FMath::Lerp(Torso, WeaponHand, .14);
     const FVector Focus = Threat
         ? FMath::Lerp(HeroFocus, Threat->GetActorLocation() + FVector(0, 0, 28), .43) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
@@ -48,7 +48,17 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * FrameWeight, DeltaTime, FrameTurnRate);
     if (FMath::IsNearlyZero(ClosePitchOffset, .05f) && FMath::IsNearlyZero(CloseYawOffset, .05f)) return;
 
-    const FRotator View(BaseView.Pitch + ClosePitchOffset, BaseView.Yaw + CloseYawOffset, BaseView.Roll);
+    FRotator View(BaseView.Pitch + ClosePitchOffset, BaseView.Yaw + CloseYawOffset, BaseView.Roll);
+    if (Threat)
+    {
+        // A rapid retreat or a shoulder change can leave the interpolated look
+        // direction behind the lens position. Keep the hero inside the framing.
+        const FRotator HeroSight = (Torso - Camera.GetLocation()).Rotation();
+        const double HeroYaw = FMath::FindDeltaAngleDegrees(View.Yaw, HeroSight.Yaw);
+        View.Yaw += HeroYaw - FMath::Clamp(HeroYaw, -28., 28.);
+        const double HeroPitch = FMath::FindDeltaAngleDegrees(View.Pitch, HeroSight.Pitch);
+        View.Pitch += HeroPitch - FMath::Clamp(HeroPitch, -19., 19.);
+    }
     RelativeSocketRotation = GetComponentTransform().GetRotation().Inverse() * View.Quaternion();
     UpdateChildTransforms();
 }
@@ -212,7 +222,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         return GetWorld()->LineTraceTestByChannel(LensPosition, Subject, ECC_Visibility, Query);
     };
     const float BodyCover = Threat ? static_cast<float>(FightObstruction(Base)) : 0.f;
-    const float GripCover = Threat && BehindTimber(Base, WeaponHand) ? 1.f : BodyCover;
+    const bool bTimberBlocksHero = Threat && BehindTimber(Base, HeroCenter);
+    const float GripCover = Threat && (bTimberBlocksHero || BehindTimber(Base, WeaponHand)) ? 1.f : BodyCover;
     const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground), GripCover);
     CloseOffset = FMath::FInterpTo(CloseOffset, Reframe, DeltaTime, 12.f);
     if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
@@ -287,7 +298,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double Score = Clearance(Position);
         if (Threat)
         {
-            if (BehindTimber(Position, WeaponHand)) Score -= 950.;
+            if (BehindTimber(Position, HeroCenter)) Score -= 1350.;
+            if (BehindTimber(Position, WeaponHand)) Score -= 1050.;
             if (BehindTimber(Position, BladeMid)) Score -= 510.;
         }
         return Score;
