@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 38 | 119 | 157 |
+| 34 | 124 | 158 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,16 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 42 Tester summary
+
+Partial. The Win64 Editor recovered. Independent PIE verified nock-based normal and Pierce releases, audible draw and release cues, transactional eight-arrow resupply, enemy edge labels, and Gate marker clearance. Earned Continue and ordinary Gate use reached Meadow at Lamps 0/3 with 2,760 XP. The left-shoulder fence occlusion and flight-trail readability remain open. Five closures and one deferred second-bow gap were submitted through the Tester lifecycle. Remote acknowledgement is pending.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`, `src/hoh/e2e/unreal_editor_build.py`, `tests/contracts/test_unreal_editor_build.py`
+  - One settled cycle 41 link failure left a synced candidate without a verified build. Developer and Tester separately repeated DLL mapping checks because the original build report contained LNK1104 and a generic host diagnostic. The current Editor status intentionally lists only the bound process. A bounded, read-only mapping sample attached to the original failure can reduce repeated Windows calls. This evidence supports better diagnostics for this failure, while the recurrence rate and cause of the later status delay are unknown.
 
 </details>
 
