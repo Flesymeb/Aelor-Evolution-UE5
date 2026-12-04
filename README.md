@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 37 | 119 | 156 |
+| 38 | 119 | 157 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -31,7 +31,9 @@ Cycle 42 prioritizes restoring the bound Win64 Editor after Cycle 41's DLL lock.
 
 ### Developer
 
-No summary has been published.
+The bound Win64 Editor linked and loaded. In PIE, normal shots and Precision Pierce launched from the calibrated nock, and ordinary input crossed the restored Gate into Meadow at Lamps 0/3 with 2,760 XP and 16 arrows. The cleared chest refilled six arrows to eight after saving. A forced write failure kept six, a repeat kept eight, and Title Continue restored eight. Draw and release cues were identified in the foreground recording. Submitted 5 repairs for independent verification.
+
+Recorded status: `partial`.
 
 ### Tester
 

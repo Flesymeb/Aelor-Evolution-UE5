@@ -9,6 +9,7 @@
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/AssetManager.h"
@@ -69,19 +70,20 @@ FQuat ArrowOrientation(const UStaticMesh& Mesh, const FVector& Direction)
     return FQuat::FindBetweenNormals(ArrowLocalAxis(Mesh), Direction.GetSafeNormal());
 }
 
-FVector ArrowTip(const UStaticMesh& Mesh)
+FVector ArrowEnd(const UStaticMesh& Mesh, double Side)
 {
     const FBoxSphereBounds Bounds = Mesh.GetBounds();
     const FVector Axis = ArrowLocalAxis(Mesh);
-    return Bounds.Origin + Axis * FVector::DotProduct(Bounds.BoxExtent, Axis);
+    return Bounds.Origin + Axis * (Side * FVector::DotProduct(Bounds.BoxExtent, Axis));
 }
 }
 
 AAelorFieldArrow::AAelorFieldArrow()
 {
     PrimaryActorTick.bCanEverTick = true;
+    SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("FlightRoot")));
     ArrowMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlightMesh"));
-    SetRootComponent(ArrowMesh);
+    ArrowMesh->SetupAttachment(GetRootComponent());
     ArrowMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     ArrowMesh->SetCanEverAffectNavigation(false);
 }
@@ -91,10 +93,12 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
 {
     SourcePawn = &Shooter;
     bPierce = bInPierce;
+    // Keep the visible nocked pose at launch. The first flight step turns the
+    // arrow onto its trajectory after camera convergence has supplied velocity.
     InitializeFlight(Mesh, InitialVelocity, InDamage);
     if (auto* Effect = Loaded<UParticleSystem>(FlightEffect))
     {
-        FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, ArrowMesh, NAME_None, FVector::ZeroVector,
+        FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
             FRotator::ZeroRotator, FVector(bPierce ? .75 : .48), EAttachLocation::KeepRelativeOffset, false);
         if (FlightTrail)
         {
@@ -109,14 +113,15 @@ void AAelorFieldArrow::LaunchEnemy(AAelorMeadowGuard& Shooter, UStaticMesh& Mesh
 {
     EnemySource = &Shooter;
     InitializeFlight(Mesh, InitialVelocity, InDamage);
+    SetActorRotation(ArrowOrientation(Mesh, InitialVelocity));
 }
 
 void AAelorFieldArrow::InitializeFlight(UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage)
 {
     ArrowMesh->SetStaticMesh(&Mesh);
+    ArrowMesh->SetRelativeLocation(-ArrowEnd(Mesh, -1.));
     FlightVelocity = InitialVelocity;
     Damage = InDamage;
-    SetActorRotation(ArrowOrientation(Mesh, InitialVelocity));
 }
 
 void AAelorFieldArrow::Tick(float Delta)
@@ -275,7 +280,11 @@ void AAelorOpeningPawn::SetBowActive(bool bActive)
         Bow->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, LeftHand);
         Bow->SetRelativeLocationAndRotation(FVector(1, 0, 0), FRotator(0, 0, 90));
         Bow->SetVisibility(true);
-        NockedArrow->SetStaticMesh(Loaded<UStaticMesh>(ArrowMeshPath));
+        UStaticMesh* ArrowAsset = Loaded<UStaticMesh>(ArrowMeshPath);
+        NockedArrow->SetStaticMesh(ArrowAsset);
+        // The imported Patrol Arrow mesh has a baked-in longitudinal pivot
+        // offset. Keep the rendered tail at the gameplay nock.
+        NockedArrow->SetRelativeLocation(-ArrowEnd(*ArrowAsset, -1.));
         HideSwordVisual();
     }
     else
@@ -429,7 +438,7 @@ void AAelorOpeningPawn::BeginBowDraw(bool bPierce)
     if (const UStaticMesh* NockedMeshAsset = NockedArrow->GetStaticMesh())
         if (auto* Effect = Loaded<UParticleSystem>(DrawEffect))
             BowChargeEffect = UGameplayStatics::SpawnEmitterAttached(Effect, NockedArrow, NAME_None,
-                ArrowTip(*NockedMeshAsset), FRotator::ZeroRotator, FVector(.06), EAttachLocation::KeepRelativeOffset, false);
+                ArrowEnd(*NockedMeshAsset, 1.), FRotator::ZeroRotator, FVector(.06), EAttachLocation::KeepRelativeOffset, false);
     if (auto* Sound = Loaded<USoundBase>(DrawSound))
     {
         if (!SwordAttenuation)
@@ -474,6 +483,7 @@ void AAelorOpeningPawn::ReleaseBowShot()
 {
     const bool bPierce = bPierceDrawing;
     const float Charge = BowCharge();
+    const FTransform Nock = BowNock->GetComponentTransform();
     bBowDrawing = bPierceDrawing = false;
     ClearBowDrawPresentation();
     auto* PC = Cast<AAelorOpeningController>(Controller);
@@ -487,7 +497,7 @@ void AAelorOpeningPawn::ReleaseBowShot()
     }
 
     const FVector Forward = View->GetForwardVector();
-    const FVector Muzzle = Bow->GetComponentLocation() + GetActorForwardVector() * 22.f;
+    const FVector Muzzle = Nock.GetLocation();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorArrowAim), false, this);
     FHitResult AimedAt;
     const FVector SightEnd = View->GetComponentLocation() + Forward * 6600.f;
@@ -500,7 +510,7 @@ void AAelorOpeningPawn::ReleaseBowShot()
     Spawn.Owner = this;
     Spawn.Instigator = this;
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-    auto* Arrow = GetWorld()->SpawnActor<AAelorFieldArrow>(Muzzle, Direction.Rotation(), Spawn);
+    auto* Arrow = GetWorld()->SpawnActor<AAelorFieldArrow>(AAelorFieldArrow::StaticClass(), Nock, Spawn);
     if (!Arrow || !PC->CommitBowArrow(*this))
     {
         if (Arrow) Arrow->Destroy();
@@ -526,16 +536,21 @@ void AAelorOpeningPawn::ReleaseBowShot()
     BowReleaseEnds = GetWorld()->GetTimeSeconds() + ReleaseTime;
     if (auto* Clip = Loaded<UAnimSequence>(Release)) PlayBowPose(Clip, false, Clip->GetPlayLength() / ReleaseTime);
     CSV_EVENT_GLOBAL(TEXT("AelorBowShot"));
-    UE_LOG(LogTemp, Display, TEXT("Aelor: field arrow launched arrows=%d charge=%.2f damage=%d muzzle=%s"),
-        PC->GetOpeningState().Inventory.Count(FAelorInventory::FieldArrow), Charge, Damage, *Muzzle.ToCompactString());
+    UE_LOG(LogTemp, Display,
+        TEXT("Aelor: field arrow launched arrows=%d charge=%.2f damage=%d muzzle=%s nock_rotation=%s flight_start=%s"),
+        PC->GetOpeningState().Inventory.Count(FAelorInventory::FieldArrow), Charge, Damage,
+        *Muzzle.ToCompactString(), *Nock.GetRotation().Rotator().ToCompactString(), *Arrow->GetActorLocation().ToCompactString());
     UAISense_Hearing::ReportNoiseEvent(this, Muzzle, .55f, this, 550.f);
 
     // An over-shoulder view can see past a corner even while the hand is still
-    // behind it. The path from the body to the weapon must also be clear.
+    // behind it. Sweep from the shooter to the nock and over the exposed
+    // shaft so neither the spawn point nor the visible arrow can skip cover.
     FHitResult Block;
     const FVector Body = GetActorLocation() + FVector(0, 0, 35);
-    if (GetWorld()->SweepSingleByChannel(Block, Body, Muzzle, FQuat::Identity, ECC_Visibility,
-        FCollisionShape::MakeSphere(SweepRadius), Query))
+    const FVector Tip = NockedArrow->GetComponentTransform().TransformPosition(ArrowEnd(*ArrowAsset, 1.));
+    const FCollisionShape Shape = FCollisionShape::MakeSphere(SweepRadius);
+    if (GetWorld()->SweepSingleByChannel(Block, Body, Muzzle, FQuat::Identity, ECC_Visibility, Shape, Query) ||
+        GetWorld()->SweepSingleByChannel(Block, Muzzle, Tip, FQuat::Identity, ECC_Visibility, Shape, Query))
         Arrow->Impact(Block);
 }
 
@@ -621,8 +636,8 @@ void AAelorOpeningPawn::TickBow(float Delta)
     Boom->SocketOffset.Y = FMath::FInterpTo(Boom->SocketOffset.Y, 46.f * ShoulderSign, Delta, 12.f);
     if (bBowDrawing && NockedArrow->GetStaticMesh())
     {
-        const FVector ToBow = Bow->GetComponentLocation() - NockedArrow->GetComponentLocation();
-        NockedArrow->SetWorldRotation(ArrowOrientation(*NockedArrow->GetStaticMesh(),
+        const FVector ToBow = Bow->GetComponentLocation() - BowNock->GetComponentLocation();
+        BowNock->SetWorldRotation(ArrowOrientation(*NockedArrow->GetStaticMesh(),
             ToBow.SizeSquared() > 9. ? ToBow : View->GetForwardVector()));
         if (BowChargeEffect) BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.06f, .19f, BowCharge())));
     }

@@ -295,6 +295,7 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> AimBowAction;
     UPROPERTY() TObjectPtr<UInputAction> WeaponSwapAction;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> Bow;
+    UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> BowNock;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> NockedArrow;
     UPROPERTY() TObjectPtr<UParticleSystemComponent> BowChargeEffect;
     TWeakObjectPtr<UAudioComponent> BowDrawAudio;

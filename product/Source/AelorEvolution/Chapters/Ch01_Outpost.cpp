@@ -632,8 +632,10 @@ AAelorOpeningLandmark* AAelorOpeningController::FindOutpostFocus() const
             if (Distance < Best) { Best = Distance; Nearest = Drop; }
         }
     if (Nearest) return Nearest;
-    if (auto* Crate = BowChest.Get(); State.bBowChestClaimed && Crate && CanUse(*Crate)) return Crate;
+    // Bow resupply and the Gate can share an interaction range. Give the
+    // available chapter objective priority so the optional refill cannot capture Enter.
     if (auto* Gate = RidgeMarker.Get(); Gate && CanUseVillagePortal(State) && CanUse(*Gate)) return Gate;
+    if (auto* Crate = BowChest.Get(); State.bBowChestClaimed && Crate && CanUse(*Crate)) return Crate;
     if (auto* First = Chest.Get(); !bCheckpointWritten && !VillageCombatUncommitted() && First && CanUse(*First))
         return First;
     return nullptr;

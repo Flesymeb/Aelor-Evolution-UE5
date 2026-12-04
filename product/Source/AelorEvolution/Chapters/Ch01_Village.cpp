@@ -14,6 +14,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SceneComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -191,9 +192,11 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     Bow->SetCanEverAffectNavigation(false);
     Bow->bDisableMorphTarget = true;
     Bow->SetVisibility(false);
+    BowNock = CreateDefaultSubobject<USceneComponent>(TEXT("BowNock"));
+    BowNock->SetupAttachment(GetMesh(), TEXT("hand_r"));
+    BowNock->SetAbsolute(false, true, false);
     NockedArrow = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("NockedFieldArrow"));
-    NockedArrow->SetupAttachment(GetMesh(), TEXT("hand_r"));
-    NockedArrow->SetAbsolute(false, true, false);
+    NockedArrow->SetupAttachment(BowNock);
     NockedArrow->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     NockedArrow->SetCanEverAffectNavigation(false);
     NockedArrow->SetVisibility(false);
