@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 29 | 138 | 167 |
+| 27 | 141 | 168 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 47 QA summary
+
+The Win64 Editor loaded five modules and passed the patrol, Grux gait and Chandler retests. The Outpost camera still loses the sword behind guards. Both bows spent one arrow on release and zero on cancellation. Their first flight frame obscures Aelor, and the Horn Bow trail remains faint against bright sky. The fresh route reached Outpost combat. Its third defeat and first bow shot remain unverified.
+
+Recorded status: `partial`.
 
 </details>
 
