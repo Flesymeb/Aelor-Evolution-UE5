@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 40</summary>
+
+
+### Planner
+
+Cycle 40 pairs remappable sprint and manual shoulder switching with repairs for Outpost camera obstruction, dialogue overlap and tight Controls buttons. Cycle 39 verified five repairs, while the fence camera failed at both resolutions and Pause Controls remained inconclusive. The proposed verification runs on the bound Win64 Editor through earned Village and Meadow checkpoints.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 39</summary>
 
 
