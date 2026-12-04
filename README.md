@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 51</summary>
+
+
+### Planner
+
+Cycle 51 targets one continuous New Game through the three Outpost defeats and first Patrol Bow shot. It assigns the two rejected retests for sword framing and daylight Horn Bow flight, investigates the earlier cloth crashes, and proposes checking Continue with the newly earned save.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 50</summary>
 
 
