@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 23 | 146 | 169 |
+| 25 | 146 | 171 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,15 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 51 Tester summary
+
+Partial. Two independent fresh New Game runs each reached two of three Outpost defeats in their best attempt. A separate earned pickup equipped the Patrol Bow, spent one arrow on a terrain-blocked shot, and reloaded with the bow, 11 arrows and a cleared Outpost.
+
+Both pending repairs remain unresolved. The fence fight obscures the sword grip or nearest enemy at 720p and 1080p. The Horn Bow wake is faint beside the reticle at 46.50 m. Two new findings concern the shared Watch/Reaver silhouette and the Chandler obscuring Aelor on the Isha approach.
+
+CG01 watch, pause, resume and skip returned control outside the Village. Warm and post-restart first-draw tests ran without the earlier cloth assertion. PIE stopped and all four original journals matched. The standard build-result query rejected later asset and notice inputs. An independent Windows process check matched all five loaded modules to the compile receipt. Matched live donor and packaged gameplay remain unverified.
+
+Recorded status: `partial`.
 
 </details>
 
