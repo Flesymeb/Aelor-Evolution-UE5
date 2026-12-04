@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 27 | 141 | 168 |
+| 26 | 143 | 169 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 48 is partial. Independent PIE verified supported Watch and Reaver flinches and clean releases on both bows. Clustered fence combat still obscured the sword hand, and the Horn trail was hard to read against bright sky. A reviewed same-build 720p frame showed the Rift Hound nameplate crossing the healing quickslot. From a position-assisted clear, separate pickup yielded one Patrol Bow and 12 arrows. After Continue and equip, the first shot left 11. The fresh route defeated one guard before recovery and reached its test cap. PIE stopped and all four original save checksums matched.
+
+Recorded status: `partial`.
 
 </details>
 
