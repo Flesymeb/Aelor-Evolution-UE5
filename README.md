@@ -31,7 +31,13 @@ Cycle 46 pairs the reference-aligned Village opening and Isha approach with a co
 
 ### Developer
 
-No summary has been published.
+# Cycle 46 summary
+
+The compiled, loaded Win64 Editor candidate adds a Rift Hound to fresh Outpost runs and preserves earned two-guard clears. PIE observed three required enemies, a locked bow chest, both melee tokens and EQS flanks. New Game watch and skip returned control outside the Village. The market route reached Isha and advanced to the sword chest. Two sampled fence retreats showed separate guard nameplates.
+
+The sword-only replay did not clear the camp. Close-contact blade occlusion, Grux patrol animation, daylight bow readability and live reference comparisons remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 
@@ -45,7 +51,7 @@ No summary has been published.
 
 ### Planner
 
-Cycle 45 prioritizes the Village opening, resident placement and Greystone sword alignment against the operator’s reference. It targets the blocked first-draw shot, Outpost camera and guard readability, distinct timber impacts, and the faint daylight arrow trail.
+Cycle 45 prioritizes the Village opening, resident placement and Greystone sword alignment. It targets the blocked first-draw shot, Outpost camera and guard readability, distinct timber impacts, and the faint daylight arrow trail.
 
 ### Developer
 
@@ -62,11 +68,6 @@ Recorded status: `partial`.
 Cycle 45 is partial. Independent PIE verified the first-draw chest framing and the timber impact dispatch. Foreground guards still obscure the sword in some Outpost contact frames. Two guard nameplates overlap during retreat, and the Market waypoint directs players through a timber rack near Isha. The Watch held a steady heading during stationary search. The Horn Bow canceled without ammo loss at 720p, but the flight trail remained faint against daylight. Earned Meadow gear survived Pillar travel. The four original journals were restored.
 
 Recorded status: `partial`.
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_native_game_loop_optimizations.py`
-  - Cycle 44 Developer recovered from a rejected WSL checkpoint by preserving the Native source projection. Default WSL sync deliberately switched away from that projection whenever a checkpoint was pending. The offline fixture reproduced the same rejection using that default route. Keep Native inspection on capable WSL bindings during recovery and document the explicit same-binding command that worked in the original run.
 
 </details>
 
@@ -96,11 +97,6 @@ Outpost sword occlusion and daylight arrow readability remain open. Filed three 
 
 Recorded status: `partial`.
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_live_probe.py`
-  - Cycle 43 obtained a settled live world snapshot. The combined wrapper emitted no JSON while the follow-on project scan was in progress. The Developer recovered the original MCP result, terminated the wrapper and then stopped PIE. The live-only path removes the synchronous scan from this use case. The earlier DrvFS startup-brief patch addressed a separate scanner. The current command defaults and manual MCP request-emission route remain available.
-
 </details>
 
 <details>
@@ -129,11 +125,6 @@ Recorded status: `partial`.
 
 Recorded status: `partial`.
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/unreal-role-tools.md`
-  - Developer handoffs in cycles 38 through 42 report that the role shell lacked jq. Original cycle 40 through 42 command records each show a successful dev-brief, an exit 127 from using jq to select fields, and a successful Python retry. The existing saved-brief mechanism works. The bootstrap prompt gave the field names and left the extraction command implicit. A ready-to-run command targeting the emitted path should remove the failed retry. Cycle 42 also submitted a named still capture that the Schema-2 preflight rejected. The existing validator and collector support an action-only capture with a step-indexed result. Document that shape at the shared replay entry point.
-
 </details>
 
 <details>
@@ -157,11 +148,6 @@ Recorded status: `partial`.
 Partial. The Win64 Editor recovered. Independent PIE verified nock-based normal and Pierce releases, audible draw and release cues, transactional eight-arrow resupply, enemy edge labels, and Gate marker clearance. Earned Continue and ordinary Gate use reached Meadow at Lamps 0/3 with 2,760 XP. The left-shoulder fence occlusion and flight-trail readability remain open. Five closures and one deferred second-bow gap were submitted through the Tester lifecycle. Remote acknowledgement is pending.
 
 Recorded status: `partial`.
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`, `src/hoh/e2e/unreal_editor_build.py`, `tests/contracts/test_unreal_editor_build.py`
-  - One settled cycle 41 link failure left a synced candidate without a verified build. Developer and Tester separately repeated DLL mapping checks because the original build report contained LNK1104 and a generic host diagnostic. The current Editor status intentionally lists only the bound process. A bounded, read-only mapping sample attached to the original failure can reduce repeated Windows calls. This evidence supports better diagnostics for this failure, while the recurrence rate and cause of the later status delay are unknown.
 
 </details>
 
@@ -205,11 +191,6 @@ Cycle 40 is partial. Independent Win64 Editor PIE verified sprint, manual should
 
 Recorded status: `partial`.
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `skills/game-playtest/SKILL.md`
-  - Cycle 39 Developer and Tester both observed owned PIE previews drift after an initial size match. Ten of 22 initial-route PNGs were off-size. All 20 subsequent PNGs from probes with per-capture checks matched their targets, including runs where the probe detected drift and restored the target before capturing. The role-facing Player capture already reports the raw PNG size. The existing viewport setup records preferences and observed viewport geometry. Custom probes need to sample geometry at the capture point and confirm the actual file size. The staged skill records that workflow and the shared guide points to it.
-
 </details>
 
 <details>
@@ -231,11 +212,6 @@ Recorded status: `partial`.
 Cycle 39 is partial. Independent PIE verified keyboard Continue, corrupt-peer recovery, persistent gameplay remapping, warm Outpost navigation, and Meadow Gate crossing. Sustained fence melee still obscures the fight at 720p and 1080p. Four new issues cover dialogue placement, Controls button clearance, sprint and shoulder switch. The Pause Controls retry was inconclusive.
 
 Recorded status: `partial`.
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
-  - Cycle 36 Developer and Cycle 38 Tester submitted fixed waits above the existing five-second limit. Both were rejected locally after save fixtures had been installed. The shared guide at the current baseline shows an execution command and a state-wait example but omits the fixed-wait limit and the local preflight available on the same command. Put both at the point of use so invalid recipes can be corrected before fixture setup. Retain the state-wait example for observed readiness.
 
 </details>
 
@@ -265,11 +241,6 @@ Partial. Five repairs verified in the bound Win64 Editor, including fresh mouse 
 
 Recorded status: `partial`.
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`
-  - Cycle 37 Tester observed a running iterate job, then issued same-binding startup checks before and during collection. Two Player status calls hit workspace lock contention and the early build-result call found five modules unloaded. The original job settled with exit 0 and its native report verified all five loaded modules. Cycle 35 recorded the same Player status lock error followed by successful retry. Current tooling already supports strict same-job collection and protects workspace operations with a lock. The Tester prompt previously assumed a warm Editor was available. The staged guidance makes recovery and probe ordering explicit at that entry point.
-
 </details>
 
 <details>
@@ -289,11 +260,6 @@ No summary has been published.
 Cycle 37 QA is partial. The compiled candidate crossed from an earned Meadow save, supported a natural Rampage retry and victory, and ran rescue, reunion and skippable credits. Completed Village movement worked in the ending PIE session. Fresh PIE Continue stayed on Title with the earned completed journals. Riverside lighting passed. Cold prefetch, the CG05 seam, navigation repair activation and the fence camera remain open.
 
 Recorded status: `partial`.
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `src/hoh/e2e/unreal_cli.py`, `src/hoh/e2e/unreal_editor_build.py`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tests/contracts/test_unreal_build_source.py`
-  - Cycle 36 refresh and loaded-build failures lost information already available inside their existing checks. Retain the refresh status phase and original transport uncertainty. Report bounded differences from the already-compared build manifests while keeping the result blocked.
 
 </details>
 
@@ -319,11 +285,6 @@ Cycle 36 is partial. Verified Forest Edge handback, patrol guidance and checkpoi
 
 Recorded status: `partial`.
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
-  - Cycle 35 Developer and Tester each sent ordinary input before Continue finished returning control. The Tester retry waited for a distinctive gameplay HUD label and delivered W through the viewport. Schema-2 already exposes a bounded read-only state wait over the Player UI response. A compact example in the shared Unreal guide lets roles express the observed recovery through the existing replay surface.
-
 </details>
 
 <details>
@@ -345,11 +306,6 @@ Recorded status: `partial`.
 Cycle 35 is partial. Independent PIE verified the Village lighting repair, cold-steel Patrol Sword trails, the earned Ridgewarden pickup and saved equipment, and the first Riverside entry repair. Ridgewarden hit for 44 HP versus Patrol Sword’s 34 HP in assisted contact tests. The original Outpost camera failure still hides the guard during the fight. A new inventory portrait defect makes the hero and equipped sword nearly black. Distinct Rampage pounce and quake cues also passed after Editor recovery.
 
 Recorded status: `partial`.
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_editor_build.py`, `src/hoh/e2e/unreal_editor_recovery.py`, `src/hoh/e2e/unreal_editor_session.py`, `tests/contracts/test_unreal_editor_exit_reconciliation.py`
-  - Two cycle 34 managed iterate jobs failed after the worker had reconciled an owned Editor exit. The original restart path rejected the resulting zero scheduler exit even though the worker already had a receipt and the build path knew how to authenticate it. Reuse that validation for explicit or managed restart and preserve launch generation, request settlement, and unknown exit-cause reporting.
 
 </details>
 
@@ -374,11 +330,6 @@ Cycle 34 is partial. Independent PIE on the bound standard Editor module verifie
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_parallel_qa.py`
-  - The Cycle 33 offscreen launcher ran two sequential 24-second slots. Both logs recorded a target map load request before forced cleanup, while both receipts exposed only an empty observed_worlds list. The later custom launches reached the handback marker in both maps. The current bounded log scanner also returns zero errors for a separate archived Cycle 33 device-removal log that contains an explicit DXGI error. The tool can report both signals through its existing receipt. The Tester prompt can point to the existing duration and serial launch options.
-
 </details>
 
 <details>
@@ -401,11 +352,6 @@ Cycle 33 compiled, linked and ran the opening in save-isolated Windows standalon
 Cycle 33 is partial. Independent Win64 standalone testing verified New Game from outside Viking Village through Isha and the first sword draw, plus earned and completed Continue. Three repairs verified and four issue openings submitted. Shared PIE was blocked by two Editors on the same project. Two CG06 skips reached Riverside control in 3.82 s and 4.43 s. Shared saves were preserved.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_parallel_qa.py`
-  - The standalone smoke tool always requested a windowed swap chain. Cycle 32's settled windowed run failed before the map loaded, and Tester recovered map startup evidence from two manually launched save-isolated offscreen slots. The same DXGI error appears in an older isolated Editor run. Expose Unreal's offscreen option in the existing launcher and surface the diagnostics omitted by its log scan.
 
 </details>
 
@@ -434,11 +380,6 @@ PIE verification was blocked by a second Editor using the project. The final Win
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`, `src/hoh/e2e/unreal_mcp.py`, `src/hoh/e2e/unreal_mcp_recovery.py`, `tests/contracts/test_unreal_mcp_recovery.py`
-  - Cycles 29 and 31 each recorded a read-only execute_python rejection as an unknown outcome and each collected the original invocation before using an authorized ordinary Python probe. The allowlist checks the full batch before opening the MCP transport. The recovery journal caught that explicit rejection in the same exception handler as potentially dispatched operations. Record this specific rejection as a terminal, unexecuted result and explain the tool mode in the shared role prompt.
-
 </details>
 
 <details>
@@ -462,11 +403,6 @@ Cycle 31 is partial. Verified four repairs for closure. Precision Pierce spent t
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/cycle_workspace.py`
-  - Both cycle 30 roles reported that startup briefs exceeded their usable console excerpts. Their original successful command records retained 141,856 and 134,307 bytes of JSON. Three additional archived briefs from cycles 28 and 29 confirm that output of this size recurs. Saving the full generated brief in the cycle directory gives each role a stable source for focused reads.
-
 </details>
 
 <details>
@@ -489,11 +425,6 @@ Meadow’s assisted run earned levels 15, 20, and 25. Timed Rampage claws dealt 
 Cycle 30 is partial. Independent PIE verified the three Meadow XP milestones, the Wyvern and Ruins patrol awards, and zero-damage Rampage timed parries. Standard combat inputs from an earned checkpoint defeated Rampage and reached the completed Village after a rescue interruption. Meadow positioning and health were assisted. Pillar-to-movement took 18.72 s cold and 5.96 s on repeat against 5.5 s. Two new findings cover the missing K skill panel and the Bridge marker overlapping the level-up toast. Per-cue listener audio remains unverified.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `skills/unreal-audio-vfx/SKILL.md`, `tools/native_loop/reference_game_harvester.py`
-  - Independent Developer and Tester captures in cycle 29 repeated the silent-first-capture pattern already observed by Tester in cycle 28. Owned-preview foregrounding accompanied each useful retry. The existing active-foreground guidance leaves focus verification and a short signal check implicit, and instructs the reader to compare duration with cue timing without requiring a verified clock mapping. Make those steps explicit in the shared skill and existing harvester audio preset.
 
 </details>
 
@@ -521,10 +452,6 @@ The rebuilt candidate separates distant ruins detail from the arrival level, app
 Five Win64 Editor modules loaded. Guard and collectible loot verified. Confirmed Riverside movement took 17.15 s cold and 5.66 s on repeat against the 5.5 s target. Ordinary inputs reached phase two. The completed victory used assisted position and health. CG09, voluntary Homeward entry, CG10, credits skip and fresh completed Village Continue worked. Copied rescue, reunion and credits checkpoints resumed successfully. Diagnostic travel preserved both campaign journals. PIE stopped, the Editor remained ready, and both original saves matched byte for byte.
 
 
-
-### Meta
-
-No Meta observation recorded for this round.
 
 </details>
 
@@ -557,13 +484,6 @@ Filed two findings for Rampage's claw bypassing a raised sword guard and missing
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/cycle_workspace.py`, `tools/native_loop/unreal_qa_harness.py`
-  - Restore two previously tested tool behaviors that are missing from the current live files. The named DrvFS mount falls through to Linux file enumeration in the shared startup scanner, and the multiview tool reports pass for a hash-verified set with blank and severely overexposed views. The native scanner and the image warnings can be restored while retaining later role and capture changes.
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/role_hoh_job.py`
-  - A cycle 27 dependent shell chain continued after a bounded wait observed an active Editor iterate job, and its Player readiness call hit the workspace lock. The launcher already provides authenticated receipts and same-job recovery. An opt-in exit status lets those chains stop pending dependent commands while retaining the original job and receipt. Both roles also repeated the same UE Python trace API error and used the existing recovery route. Document the working trace and Slate input interfaces and the existing replay lifecycle constraints.
-
 </details>
 
 <details>
@@ -586,10 +506,6 @@ Cycle 27 delivered the montage-driven Patrol Sword combo, frontal guard and time
 Cycle 27 QA independently verified six Patrol Sword repairs and the earned bow checkpoint. The slice is partial. Finishing blows skip timed impact feedback, wood plays masonry cues, and basic blade trails are missing. First Riverside entry still took 17.27 s on the copied-save route. Phase-two Rampage cues and listener audio remain unverified.
 
 
-
-### Meta
-
-No Meta observation recorded for this round.
 
 </details>
 
@@ -615,11 +531,6 @@ Adapted the CommonUI frontend and added persistent Options. The Village outpost 
 Cycle 26 verified the adapted Title and Pause screens, Options Apply and Cancel, both exact viewport sizes, and the Village level-up through earned Continue and death rollback. Three closures and the new two-guard outpost gap were submitted. Control remapping remains open. A 17.15 s first Riverside handback and unverified phase-two Rampage audio leave the verdict partial.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`
-  - Cycle 25 Developer and Tester both received an Editor launch acknowledgement and then separately hit the same Player identity discovery error on the first PIE start. The Tester recovery script then ran four process observations whose readiness predicate could never succeed. The shared role prompt now points both roles to the existing read-only Player status command for bridge readiness and preserves settlement of ambiguous launches and PIE writes.
 
 </details>
 
@@ -647,11 +558,6 @@ Focused runs covered Rampage pounce and roll, CG05 grip and skip, CG09 rescue pa
 Cycle 25 QA is partial. Verified Rampage pounce and roll, the CG05 grip, CG09 release framing, and the CG10 welcome with completed Title Continue. Cold 1080p Riverside input returned in 15.11 seconds with a 2.11-second peak tick gap. The continuous rescue victory and live phase-two audio remain unverified. Filed one new Scout animation defect.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/tester.md`, `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_replay.py`, `tests/contracts/test_unreal_motion.py`, `tests/contracts/test_unreal_replay.py`
-  - Cycle 24 Tester shortened a valid wait before discovering that the retreat replay exceeded its image budget. Both attempts returned the same message listing the time and image limits. The staged validator identifies which budget was exceeded and how much each capture type contributed. The role guidance makes the existing limits and local preflight visible and addresses the measured intrusion of still captures into timed live play.
 
 </details>
 
@@ -681,11 +587,6 @@ Cycle 24 received a partial QA verdict. The bound Win64 Editor loaded five modul
 Three ordinary-input combat attempts died in phase one. The best reduced Rampage from 510 to 272 HP. Cold Continue to the lookout took 31.39 s, with a 2.01 s peak frame gap. The viewport reverted before Meadow handback, leaving the matched 1080p comparison open. Tester recorded pounce range and late CG09 framing defects.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `tests/contracts/test_cycle_workspace_drvfs.py`, `tools/native_loop/cycle_workspace.py`
-  - The Developer and Tester startup briefs share a tree scan that cannot select the existing Windows-native scanner on the run’s named DrvFS mount. Tester was observed waiting on 9p RPC in two settled cycles. Enabling the native route with Unix millisecond timestamps avoids that traversal while preserving comparisons with saved metadata.
 
 </details>
 
@@ -718,11 +619,6 @@ Cold Continue reached the lookout in 27.30 s with a 2.56 s frame gap. CG09 hid O
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `skills/unreal-reference-migration/SKILL.md`, `tests/contracts/test_unreal_asset_scout_budget.py`, `tools/native_loop/unreal_asset_scout.py`
-  - Cycle 20 and 22 Developer previews each exited 2 when given --max-seconds. The staged baseline and live scout matched byte for byte and reproduced the rejection. Stage-closure already delegates discovery and candidate comparison to closure, and it now exposes the same cooperative scan budget. A scan that expires even during its last filesystem step returns partial JSON with executed false before reaching the copy path.
-
 </details>
 
 <details>
@@ -749,11 +645,6 @@ Cold Pillar skip fell from 19.75 s to 6.05 s at 1274×658 and 1.0×. The largest
 Cycle 22 QA is partial. Independent PIE verified the fantasy core, restored Village sky and removal of the original multi-second Meadow Gate stall. The shorter Riverside skip shifted most of the cold wait to late-Meadow Continue. One ordinary-input CG07 run crashed and a later run reached handback. Submitted three closures, two new defects and one Options gap. The assisted rescue reached completed Continue with preserved progress. PIE stopped and both original saves matched.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/role_hoh_job.py`
-  - Cycle 21 has a confirmed incoming UE 5.8.4 Python command framing failure and a same-job wait flag rejection. Stage a short, hash-checked file-backed probe recipe for users of the existing MCP command and give role_hoh_job wait the timeout alias already supported by start.
 
 </details>
 
@@ -782,11 +673,6 @@ Independent Win64 PIE verified the three visual repairs and completed the rescue
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`
-  - Independent UE 5.8 Developer builds repeated MSVC C3535 and C2440 when a raw auto* declaration was initialized from a TObjectPtr<APawn>. The installed 5.8.4 Controller.h signature and the successful Cycle 20 correction establish the cause and the applicable fix. The Developer prompt already covers pre-build batching and UE-specific pitfalls. One line in its pre-build section places the getter check before the first compile.
-
 </details>
 
 <details>
@@ -813,10 +699,6 @@ The Cycle 20 candidate built and loaded in UE 5.8.4 on the bound Windows workspa
 Partial. The voluntary Homeward Gate and completed Continue work after assisted Rampage combat and saved CG09. Three verified closures, two new defects and one existing-issue follow-up were submitted. Direct-return CG10 is nearly black, CG06 still leaves the core and arena unclear, and CG07 initially shows fallback shading. Fresh Riverside skip took 45.3 seconds to handoff. Full-resolution timing remains open.
 
 
-
-### Meta
-
-No Meta observation recorded for this round.
 
 </details>
 
@@ -847,11 +729,6 @@ The loaded UE 5.8.4 build verified Title input, the Village-to-Meadow gate, chap
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/common.md`, `src/hoh/e2e/unreal_desktop_session.py`, `src/hoh/e2e/unreal_editor_recovery.py`, `src/hoh/e2e/unreal_editor_session.py`, `tests/contracts/test_unreal_desktop_session.py`, `tests/contracts/test_unreal_editor_reconfigure.py`
-  - The current Editor reconfiguration path reproduces the stale ownership marker previously reconciled in Cycle 15. The managed Cycle 18 startup stopped on a separate missing-task observation. The patch releases an exactly matched owner after acknowledged retirement, preserves unresolved launches, and identifies the missing task and owner. A replay of both timed-out Cycle 18 reference queries also verified a fast existing option that the shared role prompt now documents.
-
 </details>
 
 <details>
@@ -877,11 +754,6 @@ Cycle 18 QA is blocked at playable input. The isolated UE 5.8.4 build matched ca
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `src/hoh/e2e/unreal_build_source.py`, `src/hoh/e2e/unreal_remote_workspace.py`, `tests/contracts/test_unreal_editor_build.py`
-  - The stale connection pin prevented managed iterate dispatch in Cycles 15–17. The supported fresh-binding route reached the worker twice in Cycle 17, then rejected the source preimage. Both archived controller manifests contain all nine generated outputs from the settled Cycle 16 Editor build. Existing Windows adoption reads the worker build projection. Shared prepare now uses that same authenticated projection when the worker session is available through the owned mount.
-
 </details>
 
 <details>
@@ -906,11 +778,6 @@ UE 5.8.4 compiled and linked the Riverside changes. The updated module loaded in
 Cycle 17 gameplay QA is blocked. The isolated UE 5.8.4 build receipt matches current C++ inputs. Tester launches stopped before current-candidate gameplay, so the Riverside route and three pending Meadow repairs remain unverified. Submitted seven source-backed findings and one existing timing follow-up. Updated 13 scenario records and closed zero issues.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `skills/unreal-reference-migration/SKILL.md`, `tests/contracts/test_unreal_asset_scout_budget.py`, `tools/native_loop/unreal_asset_scout.py`
-  - Both cycle 16 roles timed out on the same donor encounter closure. The original CLI emits JSON only after traversal and candidate comparison finish. Offline replay shows that a cooperative budget preserves discovered paths within the tested outer timeout. The existing quick reference also exceeded its byte cap and failed the maintenance contract, so the staged guide is condensed under that cap.
 
 </details>
 
@@ -939,10 +806,6 @@ Cycle 16 gameplay QA was blocked after an independent Win64 Editor build. Seven 
 
 
 
-### Meta
-
-No Meta observation recorded for this round.
-
 </details>
 
 <details>
@@ -967,13 +830,6 @@ Bridge-to-Ruins play reached 3/3 and 550 XP in developer PIE. The Old Lamp revea
 Cycle 15 QA is partial. All five UE 5.8.4 Editor modules verified against saved source. A fresh Windows CookList confirmed Riverside inclusion, and the closure is submitted. Six Final Ruins findings cover XP, navigation, the ambush camera, checkpoint failure feedback and enemy labels. The shared Editor bridge was unresponsive, and isolated Meadow entry did not reach gameplay within the test window. Runtime repairs remain pending.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/tester.md`
-  - Cycles 13 and 14 report two first-attempt uses of viewport input to resume a focused pause menu, with successful Slate recovery in both roles. The current replay and player support already expose the Slate path. The role prompts omit the routing distinction, and Tester independently hit one recipe rejection because its save-policy hint omits the field location. Put both corrections at the point of use in the relevant prompts.
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_parallel_qa.py`
-  - Cycle 15 standalone smoke exited with code 3 before the target world was observed. The engine logged a failed generated-header rename in a WSL UNC UserDir and then a missing shader include. The current launcher derives UserDir from the evidence location, and its bounded summary omitted the actionable missing-header lines. Give roles an opt-in Windows drive location for runtime data and surface the original diagnostic.
 
 </details>
 
@@ -1000,11 +856,6 @@ Independent QA verified the playable Stone Bridge aerial encounter and progressi
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
-  - Two settled Meadow captures on different targets exported all four verified PNGs, but the same three angles were near black in both. The adopted warning already reports this as partial. The current harness fixes the render source to final lit color. Add a separate, explicitly requested base-color diagnostic for opaque geometry on deferred rendering, with the existing lit output as the default.
-
 </details>
 
 <details>
@@ -1030,11 +881,6 @@ Cycle 13 QA is partial. Four repairs closed for the Slope hound, shield guard, a
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
-  - Five archived ordinary MCP invocations in cycles 6, 8, 9 and 12 returned the same known pre-dispatch disconnect. Three matching requests later passed on the same owned Editor processes. The current framework already supports a read-only exact-project readiness probe. The role quick reference covers build loading and PIE recovery but does not show how to check the ordinary MCP endpoint before authoring. Add that recipe to the role’s cold Editor workflow.
-
 </details>
 
 <details>
@@ -1057,11 +903,6 @@ Cycle 12 built and loaded the four-member Meadow Slope Camp, Captain shield coun
 Cycle 12 QA is partial. Six repairs were independently verified, including the four-enemy Slope gate, group alert, hurt recovery, Captain encounter and both health-bar repairs. Assisted combat reached 2/3 and 300 XP, and a reload preserved the Captain reward. Fresh Meadow took 47.21 s to return movement against a 10.31 s target. Warm 1080p took 6.15 s. Seven new findings and eight follow-ups were submitted for Tester App transport. Both original saves passed checksum verification.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
-  - Independent Tester reports in cycles 2 and 11 identified dark Meadow views after successful export. The live and baseline harness already flags uniform images and mostly near-white images. Baseline replay still returns pass for both Meadow sets despite three views in each having over 96% of pixels at RGB 32 or below in every channel. The reproducible gap is in local image reporting. The staged change adds a conservative near-black warning and retains the existing capture, transport, ownership and Tester review paths.
 
 </details>
 
@@ -1086,11 +927,6 @@ Cycle 11 QA is partial. The UE 5.8.4 Editor build loaded. Normal inputs with see
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `not_applied` · **Targets:** `src/hoh/e2e/meta_health_digest.py`, `tests/contracts/test_professional_skills_tools_and_meta.py`
-  - The cycle 10 developer receipt records provider quota exhaustion before handoff. The independent source-bound build subsequently reached UBT link and failed on seven unresolved symbols. These two failures have direct evidence. The same investigation reproduced a separate framework defect across settled cycles. The health digest recognized literal tool paths but missed the exported command forms that roles are instructed to use. Its status-check counts and unused-tool labels therefore contradicted authentic command records.
-
 </details>
 
 <details>
@@ -1111,11 +947,6 @@ This role did not complete. No summary has been published.
 Cycle 10 QA is blocked. Seven missing Stone Bridge Captain symbols prevent the editor from linking, so both loading repairs remain unverified. Submitted four issue operations covering the build failure, the missing playable Captain encounter, the unbound boss health bar, and the six-lamp counter that remains under the three-beacon scope. Updated seven source-audited scenarios. Both original saves matched their starting checksums. GitHub and README delivery await Tester App acknowledgment.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_player.py`, `src/hoh/e2e/unreal_replay.py`, `tests/contracts/test_unreal_player.py`, `tests/contracts/test_unreal_replay.py`
-  - Cycle 9 Tester replay step 5 received an affirmative viewport hold reply but the worker reported a known failure, dropped the numeric client exit code, and did not retain structured conflicting evidence. The bound worker preimage reproduces that reporting defect with the archived reply and a synthetic nonzero exit. Keep the operation blocked, report the conflicting tool outcome as unknown, and retain enough original evidence for a role to inspect the same owned Editor without reissuing the input.
 
 </details>
 
@@ -1140,11 +971,6 @@ Verified the normal Village sword-to-bow route and the base Patrol Bow aim, draw
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_replay.py`, `src/hoh/e2e/unreal_state_checks.py`, `tests/contracts/test_unreal_replay.py`
-  - Cycle 7 and 8 Developer replay attempts independently failed local validation before input, on 75 s and 80 s state waits against an existing 60 s per-step limit. Corrected recipes passed local validation, and the cycle 8 replay ran. The guide did not show the wait bounds and the validator did not identify the failing step or distinguish which bound was exceeded. Improve authoring guidance and the first error. These pre-dispatch rejections do not establish why the Editor or chapters were slow.
-
 </details>
 
 <details>
@@ -1167,11 +993,6 @@ Cycle 8 added the Village outpost and protected bow claim. Normal-input PIE clea
 Cycle 8 partial. Verified the Village sword-to-bow route, two drops, 110 XP and 720p Continue without guard respawns. All three native inventory tests passed. Cold retests missed their targets. Village movement >126.1 (timed out)/44.19 s (target ≤10 s). Meadow handback was 19.94 s in B (target ≤10.31 s). A never reached Meadow. The first outpost spawn was delayed 59.85 s. Original saves were restored.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/unreal_log_digest.py`
-  - Across six archived Cycle 6 and 7 Editor logs, observed ZenLocal failures and local filesystem cache use were absent from the existing bounded digest even though it read each full log. This is a repeatable diagnostic gap. Surface it in the existing role-invoked CLI so cache conditions can be cited without raw-log scans. The data do not isolate the cause of slow chapter readiness or ambiguous transport and do not justify changing cache, engine, or timeout policy.
 
 </details>
 
@@ -1198,11 +1019,6 @@ Partial. Village v4 Continue and the seeded Meadow draught loop worked. Cold Vil
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
-  - Cycle 6 Tester rejected the Riverside four-view images as visual evidence even though the tool reported pass and all four PNGs matched the original receipt. Offline replay reproduced the reporting gap: the top view is uniform white, and 89.083% of side-view pixels have all three RGB channels at 250 or above. This is a local evidence-reporting defect, distinct from earlier transport truncation. Enrich the role-invoked tool report without changing how the engine captures, how MCP settles, or who owns QA.
-
 </details>
 
 <details>
@@ -1225,13 +1041,6 @@ Village inventory now supports inspecting the opening items, equipping or unequi
 Cycle 6 partial. Independently verified the Village inventory, equip/unequip and v3 Continue, and submitted ISSUE-0024 for closure. Both cold loading repairs remain unresolved. Filed three defects and five feature gaps. Meadow death recovery and the streamed Riverside clue worked. PIE stopped and both original saves were unchanged. GitHub and README delivery for this batch are not yet acknowledged.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/vendor/unreal_mcp/official-python-bridge.py`, `tests/contracts/test_unreal_bridge_discovery.py`
-  - Cycle 5 Tester recovered the complete survey from the same owned Editor log after its ordinary MCP call failed to deserialize a partial reply. The installed helper matches Stage HEAD and ends a TCP reply at the first short read. Synthetic streams reproduce that framing defect even when all bytes are delivered. Fix framing in the helper and make the existing Saved-file pattern discoverable for bulk results. Leave product state, ownership, invocation settlement, deadlines and QA authority unchanged.
-- **Decision:** `keep` · **Adoption:** `not_applied`
-  - The alert correctly flagged stdout silence, but a bounded review found the preceding Unreal commands completed and the same foreground producer subsequently emitted another completed command without a Meta retry or restart. No repeatable tool or framework failure was established by this alert.
 
 </details>
 
@@ -1256,11 +1065,6 @@ Cycle 5 is partial. Riverside reopened, streamed and supported a normal lookout 
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `src/hoh/e2e/unreal_replay.py`, `tests/contracts/test_unreal_replay.py`
-  - Cycle 4 produced two deterministic pre-dispatch replay validation failures and two PIE starts with lost Remote Control replies. The developer never observed a ready play world. The Tester engine reached PIE 27.262 s after start and normal play continued from a separate recipe without resending start. The framework already preserves invocation identity, rejects a restart inside one recipe, and can collect the original journal and observe current PIE. The supported improvements are clearer local diagnostics and a safer, discoverable path after an ambiguous start. No runtime deadline or authority changes are justified by this evidence.
-
 </details>
 
 <details>
@@ -1284,11 +1088,6 @@ Cycle 4 is partial. The current build loaded and accepted normal player input. T
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/developer.md`, `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/unreal_log_digest.py`
-  - Cycle 3 produced a settled build failure without a confirmed product compiler diagnostic. The native roles retried with detouring disabled, but the local executor banner persisted, and six direct MSVC actions also timed out. The cause of the compiler stalls is unknown. Two narrower framework defects are verified: the quick reference misstates UE 5.8 executor and configuration behavior, and the role-invoked log digest hides useful progress and timeout lines when there is no compiler diagnostic. Correct those surfaces without changing build defaults, execution, ownership, settlement, or QA.
-
 </details>
 
 <details>
@@ -1311,11 +1110,6 @@ Cycle 3 source is saved and checkpointed. The Riverside reference is staged, but
 Cycle 3 QA is blocked by an unloaded native build and the missing canonical Riverside map. Both Meadow repairs remain untested. Static QA submitted four new findings and one follow-up, with no closures. Original saves are unchanged. GitHub delivery is not yet acknowledged.
 
 
-
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `tests/contracts/test_native_game_loop_optimizations.py`, `tools/native_loop/cycle_workspace.py`
-  - Both settled cycle 2 startup briefs completed but lost the handoff binding. The same recorded binding still reproduces the miss under the original reader. The brief applies a 256 KiB navigation cap to a controller document carrying a source manifest, while the controller already supports 32 MiB. Match that cap only for explicitly referenced binding files and retain the smaller heuristic scan, existing containment, and native operation checks.
 
 </details>
 
@@ -1342,11 +1136,6 @@ Partial. Independent PIE verified both Village fixes and Meadow’s first camp, 
 
 
 
-### Meta
-
-- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`, `tests/contracts/test_professional_skills_tools_and_meta.py`, `tools/native_loop/unreal_qa_harness.py`
-  - Cycle 1 exposed two deterministic faults in a role-invoked QA tool. The existing owned MCP route can run the capture, but its inline PNG output overwhelmed the UE remote Python response. An independent retry using shared Saved recovered the PNGs and isolated a separate invalid HitResult property access. The scoped change uses that existing shared path and the installed engine’s named native-break fields. No product or Host behavior is changed.
-
 </details>
 
 <details>
@@ -1369,9 +1158,5 @@ UE 5.8 compiled and loaded the Viking Village opening. Normal input reached the 
 Cycle 1 is partial. Independent PIE verified New Game through the first sword checkpoint, Continue, direct Village boot, Pause/Resume and Quit. Six issue operations were submitted locally. An unearned sword is visible during the fresh jump. 1080p/fullscreen and standalone Quit remain unverified.
 
 
-
-### Meta
-
-No Meta observation recorded for this round.
 
 </details>

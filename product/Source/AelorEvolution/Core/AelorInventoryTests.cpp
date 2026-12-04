@@ -154,6 +154,7 @@ bool FAelorBowStockSaveTest::RunTest(const FString&)
     TestTrue(TEXT("Equip ranged without replacing melee"), P.Inventory.TrySetEquipment(Bow, Range, true));
     TestFalse(TEXT("Version 5 rejects ranged equip"), Save->ResolveProgress(1, Decoded));
     P.bLegacyOutpostAward = Decoded.bLegacyOutpostAward;
+    P.bTwoGuardOutpost = Decoded.bTwoGuardOutpost;
     Save->Version = UAelorOpeningSave::CurrentVersion;
     TestTrue(TEXT("One legal debit"), P.Inventory.TrySpendFieldArrow());
     ++P.FieldArrowsSpent;

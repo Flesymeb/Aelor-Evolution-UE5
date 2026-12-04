@@ -448,7 +448,7 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
                     }
                     else RequestCombatPosition();
                 }
-                else if (!G->IsOutpostGuard() && !PC->MeadowAttackBudgetAvailable())
+                else if (!PC->MeadowAttackBudgetAvailable())
                 {
                     RequestCombatPosition();
                 }
@@ -643,7 +643,14 @@ FText AAelorMeadowGuard::EncounterLabel() const
 {
     if (IsOutpostGuard() && OutpostId == TEXT("Village_WatchRidgeGuard"))
         return NSLOCTEXT("AelorGuard", "RidgeSentry", "Watch Ridge Sentry · Lv 3");
-    if (IsOutpostGuard()) return NSLOCTEXT("AelorGuard", "OutpostGuard", "Outpost Guard · Lv 1");
+    if (IsOutpostGuard())
+    {
+        if (Role == EMeadowTacticalRole::Hound)
+            return NSLOCTEXT("AelorGuard", "OutpostHound", "Outpost Rift Hound");
+        if (OutpostId == TEXT("Village_Outpost_Reaver"))
+            return NSLOCTEXT("AelorGuard", "OutpostReaver", "Outpost Reaver");
+        return NSLOCTEXT("AelorGuard", "OutpostWatch", "Outpost Watch");
+    }
     switch (Role)
     {
         case EMeadowTacticalRole::Hound: return NSLOCTEXT("AelorGuard", "RiftHound", "Rift Hound · Lv 9");
@@ -655,32 +662,72 @@ FText AAelorMeadowGuard::EncounterLabel() const
     }
 }
 
+bool AAelorMeadowGuard::CanShowHealth(const AAelorOpeningController& PC, const APawn& Player) const
+{
+    return !IsDefeated() && !bRetired && PC.IsRouteGuardActive(*this) &&
+        (GetWorld()->GetTimeSeconds() < ShowHealthUntil ||
+            (GetSquaredDistanceTo(&Player) <= FMath::Square(1500.) && ClearSight(*this, Player)));
+}
+
 void AAelorMeadowGuard::UpdateHealthWidget()
 {
     auto* PC = LocalController(*this);
     const APawn* Player = PC ? PC->GetPawn<APawn>() : nullptr;
-    bool bVisible = Player && !IsDefeated() && !bRetired && PC->IsRouteGuardActive(*this) &&
-        (GetWorld()->GetTimeSeconds() < ShowHealthUntil ||
-            (FVector::DistSquared(Player->GetActorLocation(), GetActorLocation()) <= FMath::Square(1500.) &&
-                ClearSight(*this, *Player)));
+    bool bVisible = Player && CanShowHealth(*PC, *Player);
+    FVector2D Offset = FVector2D::ZeroVector;
     if (bVisible)
     {
-        FVector2D Anchor = FVector2D::ZeroVector;
         const double Scale = FMath::Max(.01, static_cast<double>(UWidgetLayoutLibrary::GetViewportScale(this)));
         const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportSize(this) / Scale;
-        const FVector2D DrawSize = FVector2D(EnemyHealthWidget->GetDrawSize()) / FMath::Min(1., Scale);
-        bVisible = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
-            PC, EnemyHealthWidget->GetComponentLocation(), Anchor, true);
-        const FVector2D TopLeft = Anchor - DrawSize * EnemyHealthWidget->GetPivot();
-        const FVector2D BottomRight = TopLeft + DrawSize;
         constexpr double Inset = 8.;
-        bVisible = bVisible && TopLeft.X >= Inset && TopLeft.Y >= Inset &&
-            BottomRight.X <= Viewport.X - Inset && BottomRight.Y <= Viewport.Y - Inset;
+        const auto Place = [&](const AAelorMeadowGuard& Guard, TConstArrayView<FBox2D> Occupied, FVector2D& Translation)
+            -> TOptional<FBox2D>
+        {
+            const auto* Component = Guard.EnemyHealthWidget.Get();
+            FVector2D Anchor;
+            if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Component->GetComponentLocation(), Anchor, true))
+                return {};
+            const FVector2D Size = FVector2D(Component->GetDrawSize()) / FMath::Min(1., Scale);
+            const FVector2D Origin = Anchor - Size * Component->GetPivot();
+            for (const double Row : {0., -1., 1., -2.})
+            {
+                const FVector2D Position = Origin + FVector2D(0., Row * (Size.Y + 5.));
+                const FBox2D Box(Position, Position + Size);
+                if (Box.Min.X < Inset || Box.Min.Y < Inset || Box.Max.X > Viewport.X - Inset ||
+                    Box.Max.Y > Viewport.Y - Inset) continue;
+                bool bOverlap = false;
+                for (const auto& Other : Occupied) bOverlap |= Other.Intersect(Box);
+                if (bOverlap) continue;
+                Translation = Position - Origin;
+                return Box;
+            }
+            return {};
+        };
+
+        TArray<FBox2D, TInlineAllocator<3>> Occupied;
+        if (PC->OutpostGuards.FindRef(OutpostId).Get() == this)
+        {
+            TArray<const AAelorMeadowGuard*, TInlineAllocator<3>> Earlier;
+            for (const auto& Pair : PC->OutpostGuards)
+                if (const auto* Other = Pair.Value.Get(); Other && Pair.Key.LexicalLess(OutpostId) &&
+                    Other->CanShowHealth(*PC, *Player)) Earlier.Add(Other);
+            Earlier.Sort([](const AAelorMeadowGuard& A, const AAelorMeadowGuard& B)
+                { return A.OutpostId.LexicalLess(B.OutpostId); });
+            for (const auto* Guard : Earlier)
+            {
+                FVector2D OtherOffset;
+                if (const auto Box = Place(*Guard, Occupied, OtherOffset)) Occupied.Add(Box.GetValue());
+            }
+        }
+        bVisible = Place(*this, Occupied, Offset).IsSet();
     }
     if (EnemyHealthWidget->IsVisible() != bVisible) EnemyHealthWidget->SetVisibility(bVisible);
     if (bVisible)
         if (auto* Widget = Cast<UAelorRouteHealthWidget>(EnemyHealthWidget->GetUserWidgetObject()))
+        {
+            Widget->SetRenderTranslation(Offset);
             Widget->SetStatus(EncounterLabel(), HealthFraction());
+        }
 }
 
 bool AAelorMeadowGuard::IsRecovering() const
@@ -745,15 +792,10 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
     bCommittedWindup = (Role == EMeadowTacticalRole::Hound && Attack) ||
         (Role == EMeadowTacticalRole::Shield && ChargeWindup && Jog && Distance > AttackReach() - 8.f);
     const bool bArcher = Role == EMeadowTacticalRole::Archer;
-    if (!bArcher && !IsOutpostGuard())
+    if (!bArcher)
     {
         auto* PC = LocalController(*this);
         if (!PC || !PC->ReserveMeadowAttack(*this)) return false;
-    }
-    if (IsOutpostGuard())
-    {
-        auto* PC = LocalController(*this);
-        if (!PC || !PC->ReserveOutpostAttack(*this)) return false;
     }
     SetActorRotation(FRotator(0, (Target.GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0));
     GetCharacterMovement()->StopMovementImmediately();

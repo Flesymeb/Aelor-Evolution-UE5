@@ -26,6 +26,7 @@
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "BrainComponent.h"
 #include "Algo/Count.h"
+#include "Algo/Find.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
@@ -35,7 +36,8 @@ static constexpr int32 ArrowResupplyFloor = 8;
 
 namespace
 {
-const FName Required[] = {TEXT("Village_Outpost_Watch"), TEXT("Village_Outpost_Reaver")};
+const FName HoundId(TEXT("Village_Outpost_Hound"));
+const FName Required[] = {TEXT("Village_Outpost_Watch"), TEXT("Village_Outpost_Reaver"), HoundId};
 const FName Patrol[] = {TEXT("Village_Outpost_WatchPatrol"), TEXT("Village_Outpost_ReaverPatrol")};
 const FName SafeTag(TEXT("Ch01_OutpostCheckpoint"));
 constexpr int32 LegacyGuardXP = 55;
@@ -157,7 +159,7 @@ bool AAelorOpeningController::BindOutpost(ULevel& Level)
             if (Start->PlayerStartTag == SafeTag) OutpostCheckpoint = Start;
             if (Start->PlayerStartTag == TEXT("Ch01_SwordCheckpoint")) VillageSwordCheckpoint = Start;
         }
-    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Required); ++Index)
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Patrol); ++Index)
     {
         OutpostSites.Add(Required[Index], UniqueTagged<ATargetPoint>(Level, Required[Index]));
         OutpostPatrol.Add(Required[Index], UniqueTagged<ATargetPoint>(Level, Patrol[Index]));
@@ -190,8 +192,8 @@ void AAelorOpeningController::ClearOutpostRuntime(bool bClearSites)
         if (auto* Drop = Pair.Value.Get()) Drop->Destroy();
     OutpostGuards.Reset();
     OutpostDrops.Reset();
-    OutpostAttackOwner.Reset();
-    OutpostAttackUntil = NextOutpostAttempt = 0.;
+    MeadowAttackOwners.Reset();
+    NextOutpostAttempt = 0.;
     bOutpostEngaged = bOutpostActorsRestored = false;
     if (bClearSites)
     {
@@ -210,11 +212,14 @@ void AAelorOpeningController::ClearOutpostRuntime(bool bClearSites)
 void AAelorOpeningController::PrimeOutpost()
 {
     if (!BowChest.IsValid() || OutpostAssets || ActiveChapter != UChapterDirectorSubsystem::VillageId ||
-        (State.bBowChestClaimed && State.bRidgeGuardDefeated && State.OutpostCollected.Num() == UE_ARRAY_COUNT(Required))) return;
+        (State.bBowChestClaimed && State.bRidgeGuardDefeated && State.OutpostCollected.Num() == State.OutpostDefeats.Num())) return;
     using namespace AelorArrivalAssets;
     TArray<FSoftObjectPath> Paths;
-    if (State.OutpostDefeats.Num() < UE_ARRAY_COUNT(Required) || !State.bRidgeGuardDefeated)
+    if (!HasClearedOutpost(State) || !State.bRidgeGuardDefeated)
         for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardRun, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
+    if (!HasClearedOutpost(State))
+        for (const TCHAR* Path : {WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath, FlankQuery})
+            Paths.Emplace(Path);
     for (const TCHAR* Path : {GuardTell, BeaconChime, DropMesh}) Paths.Emplace(Path);
     OutpostRequestedAt = FPlatformTime::Seconds();
     OutpostAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
@@ -253,9 +258,8 @@ void AAelorOpeningController::RestoreOutpostActors()
     bool bAllNavReady = true;
     for (const FName Id : Required)
     {
-        auto* Site = OutpostSites.FindRef(Id).Get();
-        auto* PatrolEnd = OutpostPatrol.FindRef(Id).Get();
-        if (!Site || !PatrolEnd) return;
+        const bool bHound = Id == HoundId;
+        if (bHound && HasClearedOutpost(State) && !State.OutpostDefeats.Contains(Id)) continue;
         if (const FVector* Location = State.OutpostDefeats.Find(Id))
         {
             if (!State.OutpostCollected.Contains(Id) && !OutpostDrops.FindRef(Id).IsValid())
@@ -273,14 +277,52 @@ void AAelorOpeningController::RestoreOutpostActors()
             continue;
         }
         if (OutpostGuards.FindRef(Id).IsValid()) continue;
+        const auto* Site = OutpostSites.FindRef(bHound ? Required[0] : Id).Get();
+        const auto* PatrolEnd = OutpostPatrol.FindRef(bHound ? Required[0] : Id).Get();
+        if (!Site || !PatrolEnd) return;
         FNavLocation Projected, PatrolProjected;
-        if (!Nav || !Nav->ProjectPointToNavigation(Site->GetActorLocation(), Projected, FVector(100, 100, 250)) ||
-            !Nav->ProjectPointToNavigation(PatrolEnd->GetActorLocation(), PatrolProjected, FVector(100, 100, 250)))
+        const auto Project = [&](const FVector& Start, const FVector& End)
+        {
+            return Nav && Nav->ProjectPointToNavigation(Start, Projected, FVector(95, 95, 180)) &&
+                Nav->ProjectPointToNavigation(End, PatrolProjected, FVector(95, 95, 180));
+        };
+        bool bRouteReady = false;
+        if (bHound)
+        {
+            const auto* Other = OutpostSites.FindRef(Required[1]).Get();
+            if (!Other) return;
+            const FVector Watch = Site->GetActorLocation();
+            const FVector Center = (Watch + Other->GetActorLocation()) * .5;
+            const FVector Along = (Watch - Center).GetSafeNormal2D();
+            const FVector Across = FVector::CrossProduct(FVector::UpVector, Along);
+            // Place the hound on an open flank of the authored patrols, on the same nav island.
+            const auto* NavData = Nav ? Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
+            for (double Offset : {235., -235., 360., -360.})
+            {
+                const FVector Start = Center + Across * Offset - Along * 116.;
+                const FVector End = Start + Along * 250.;
+                if (!NavData || !Project(Start, End) || FVector::DistSquared2D(Projected.Location,
+                    PatrolProjected.Location) < FMath::Square(170.)) continue;
+                FPathFindingQuery Path(this, *NavData, Projected.Location, PatrolProjected.Location);
+                Path.SetAllowPartialPaths(false);
+                FPathFindingQuery CampPath(this, *NavData, Projected.Location, Watch);
+                CampPath.SetAllowPartialPaths(false);
+                if (Nav->TestPathSync(Path) && Nav->TestPathSync(CampPath))
+                {
+                    bRouteReady = true;
+                    break;
+                }
+            }
+        }
+        else bRouteReady = Project(Site->GetActorLocation(), PatrolEnd->GetActorLocation());
+        if (!bRouteReady)
         {
             bReady = bAllNavReady = false;
             continue;
         }
-        if (!FindLoaded<USkeletalMesh>(GuardMesh) || !FindLoaded<UAnimSequence>(GuardIdle) ||
+        if (bHound ? !FindLoaded<USkeletalMesh>(WolfMesh) || !FindLoaded<UAnimSequence>(WolfWalk) ||
+            !FindLoaded<UAnimSequence>(WolfRun) || !FindLoaded<UAnimSequence>(WolfBite) :
+            !FindLoaded<USkeletalMesh>(GuardMesh) || !FindLoaded<UAnimSequence>(GuardIdle) ||
             !FindLoaded<UAnimSequence>(GuardJog) || !FindLoaded<UAnimSequence>(GuardAttack) ||
             !FindLoaded<UAnimSequence>(GuardFlinch) || !FindLoaded<UAnimSequence>(GuardDeath))
         {
@@ -289,10 +331,12 @@ void AAelorOpeningController::RestoreOutpostActors()
         }
         FTransform Pose = Site->GetActorTransform();
         Pose.SetLocation(Projected.Location + FVector(0, 0, 94));
+        if (bHound) Pose.SetRotation((PatrolProjected.Location - Projected.Location).GetSafeNormal2D().Rotation().Quaternion());
         auto* Sentry = GetWorld()->SpawnActorDeferred<AAelorOutpostGuard>(AAelorOutpostGuard::StaticClass(),
             Pose, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding);
         if (!Sentry) { bReady = false; continue; }
         Sentry->OutpostId = Id;
+        if (bHound) Sentry->Role = EMeadowTacticalRole::Hound;
         Sentry->OutpostPatrolEnd = PatrolProjected.Location;
         Sentry->Tags.Add(Id);
         OutpostGuards.Add(Id, Sentry);
@@ -332,19 +376,6 @@ bool AAelorOpeningController::IsRouteGuardActive(const AAelorMeadowGuard& GuardA
         !State.OutpostDefeats.Contains(GuardActor.OutpostId);
 }
 
-bool AAelorOpeningController::ReserveOutpostAttack(AAelorMeadowGuard& GuardActor)
-{
-    if (!IsRouteGuardActive(GuardActor)) return false;
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (OutpostAttackOwner.IsValid() && OutpostAttackOwner.Get() != &GuardActor &&
-        !OutpostAttackOwner->IsDefeated() && Now < OutpostAttackUntil) return false;
-    OutpostAttackOwner = &GuardActor;
-    OutpostAttackUntil = Now + 1.18;
-    if (GuardActor.OutpostId == RidgeId) bRidgeEngaged = true;
-    else bOutpostEngaged = true;
-    return true;
-}
-
 const AActor* AAelorOpeningController::VillageCameraThreat() const
 {
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || !IsPlaying()) return nullptr;
@@ -363,16 +394,13 @@ const AActor* AAelorOpeningController::VillageCameraThreat() const
     if (bRidgeEngaged) Consider(RidgeGuard.Get());
     if (bOutpostEngaged)
         for (const auto& Guard : OutpostGuards) Consider(Guard.Value.Get());
-    if (const auto* Attacker = OutpostAttackOwner.Get(); Attacker && !Attacker->IsDefeated() &&
-        Attacker->GetSquaredDistanceTo(Hero) < FMath::Square(440.))
-        return Attacker;
     return Threat;
 }
 
 bool AAelorOpeningController::VillageCombatUncommitted() const
 {
     return ActiveChapter == UChapterDirectorSubsystem::VillageId &&
-        ((State.OutpostDefeats.Num() < UE_ARRAY_COUNT(Required) &&
+        ((!HasClearedOutpost(State) &&
           (bOutpostEngaged || !State.OutpostDefeats.IsEmpty())) ||
          (bRidgeEngaged && !State.bRidgeGuardDefeated));
 }
@@ -426,7 +454,7 @@ void AAelorOpeningController::RestoreOutpostCheckpoint()
     FName SavedChapter;
     if (!ReadCheckpoint(Saved, SavedChapter) || SavedChapter != UChapterDirectorSubsystem::VillageId ||
         !VillageSwordCheckpoint.IsValid()) return;
-    auto* Anchor = Saved.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required) && OutpostCheckpoint.IsValid()
+    auto* Anchor = HasClearedOutpost(Saved) && OutpostCheckpoint.IsValid()
         ? OutpostCheckpoint.Get() : VillageSwordCheckpoint.Get();
     Saved.CurrentHealth = Saved.MaxHealth;
     if (!SpawnAt(*Anchor, Saved, BowChest.Get(), Chest.Get())) return;
@@ -439,7 +467,7 @@ void AAelorOpeningController::RestoreOutpostCheckpoint()
     if (State.bBowChestClaimed)
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
     if (auto* Crate = BowChest.Get())
-        Crate->PresentChest(State.OutpostDefeats.Num() != UE_ARRAY_COUNT(Required),
+        Crate->PresentChest(!HasClearedOutpost(State),
             State.bBowChestOpened, State.bBowChestClaimed, false);
     if (!State.Inventory.QuickItem.IsNone())
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
@@ -453,19 +481,18 @@ void AAelorOpeningController::OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor
     if (GuardActor.OutpostId == RidgeId) { FinishRidge(GuardActor); return; }
     if (!IsRouteGuardActive(GuardActor) || !GuardActor.IsDefeated()) return;
     const auto* Site = OutpostSites.FindRef(GuardActor.OutpostId).Get();
-    if (!Site) return;
     const FVector Center = GuardActor.GetActorLocation();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(OutpostLootGround), false, &GuardActor);
     if (GetPawn()) Query.AddIgnoredActor(GetPawn());
     FHitResult Hit;
-    FVector Location = Site->GetActorLocation();
+    FVector Location = Site ? Site->GetActorLocation() : Center - FVector(0, 0, 52);
     if (GetWorld()->LineTraceSingleByChannel(Hit, Center, Center - FVector(0, 0, 160), ECC_Visibility, Query) &&
         Hit.ImpactNormal.Z > .72f && !Hit.bStartPenetrating && !Cast<APawn>(Hit.GetActor()))
         Location = Hit.ImpactPoint + FVector(0, 0, 5);
     State.OutpostDefeats.Add(GuardActor.OutpostId, Location);
     bOutpostActorsRestored = false;
     NextOutpostAttempt = 0.;
-    const bool bClear = State.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required);
+    const bool bClear = HasClearedOutpost(State);
     AwardExperience(GuardXP + (bClear ? OutpostClearXP : 0));
     if (bClear)
     {
@@ -476,7 +503,8 @@ void AAelorOpeningController::OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor
             ? LOCTEXT("Clear", "Outpost clear. The bow chest is unlocked.")
             : LOCTEXT("ClearUnsaved", "Bow chest unlocked. Checkpoint not saved."), 5.f);
     }
-    else SetFeedback(LOCTEXT("GuardDown", "One outpost guard remains."), 4.f);
+    else SetFeedback(FText::Format(LOCTEXT("GuardsRemaining", "Outpost guards remaining: {0}."),
+        UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num()), 4.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: outpost defeated id=%s count=%d xp=%d checkpoint=%d"),
         *GuardActor.OutpostId.ToString(), State.OutpostDefeats.Num(), State.XP, bClear && bCheckpointWritten);
 }
@@ -487,9 +515,7 @@ bool AAelorOpeningController::CanUseVillagePortal(const FOpeningState& Progress)
         !Progress.bRidgeGuardDefeated || Progress.Inventory.Count(FAelorInventory::OldLamp) != 1 ||
         Progress.Inventory.Count(FAelorInventory::PatrolSword) != 1 ||
         Progress.Inventory.Count(FAelorInventory::PatrolBow) != 1) return false;
-    for (const FName Id : Required)
-        if (!Progress.OutpostDefeats.Contains(Id)) return false;
-    return true;
+    return HasClearedOutpost(Progress);
 }
 
 void AAelorOpeningController::UseVillagePortal()
@@ -592,7 +618,7 @@ void AAelorOpeningController::PresentVillageGate()
 AAelorOpeningLandmark* AAelorOpeningController::OutpostObjective() const
 {
     if (State.bBowChestClaimed) return RidgeMarker.Get();
-    if (State.OutpostDefeats.Num() == UE_ARRAY_COUNT(Required)) return BowChest.Get();
+    if (HasClearedOutpost(State)) return BowChest.Get();
     return OutpostMarker.Get();
 }
 
@@ -609,7 +635,7 @@ FText AAelorOpeningController::OutpostObjectiveText() const
         if (!State.Inventory.HasBowEquipped()) return LOCTEXT("EquipBow", "Equip the patrol bow in your pack");
         return LOCTEXT("ReachRidge", "Secure Watch Ridge");
     }
-    const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
+    const int32 Remaining = HasClearedOutpost(State) ? 0 : UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
     if (Remaining > 0)
     {
         const bool bPatrolPresent = State.OutpostDefeats.Num() +
@@ -658,7 +684,7 @@ FText AAelorOpeningController::OutpostPrompt(const AAelorOpeningLandmark& Target
         if (VillageCombatUncommitted()) return LOCTEXT("ResupplyCombatPrompt", "Resupply available after combat");
         return WithInteractKey(LOCTEXT("ResupplyPrompt", "{0}   Replenish field arrows"));
     }
-    const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
+    const int32 Remaining = HasClearedOutpost(State) ? 0 : UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
     if (Remaining > 0) return FText::Format(LOCTEXT("Locked", "Bow chest locked  ·  {0} remaining"), Remaining);
     return State.bBowChestOpened ? WithInteractKey(LOCTEXT("Claim", "{0}   Take bow and arrows")) : WithInteractKey(LOCTEXT("Open", "{0}   Open bow chest"));
 }
@@ -749,7 +775,7 @@ void AAelorOpeningController::UseOutpostTarget(AAelorOpeningLandmark& Target)
     }
     else if (&Target == BowChest.Get())
     {
-        if (State.OutpostDefeats.Num() != UE_ARRAY_COUNT(Required))
+        if (!HasClearedOutpost(State))
         {
             SetFeedback(OutpostPrompt(Target), 3.f);
             return;
@@ -778,17 +804,25 @@ void AAelorOpeningController::UseOutpostTarget(AAelorOpeningLandmark& Target)
     UpdateFocus();
 }
 
+bool AAelorOpeningController::HasClearedOutpost(const FOpeningState& Progress)
+{
+    const auto& Defeats = Progress.OutpostDefeats;
+    return Defeats.Contains(Required[0]) && Defeats.Contains(Required[1]) &&
+        (Defeats.Contains(HoundId) || Progress.bTwoGuardOutpost);
+}
+
 bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progress)
 {
     for (const auto& Pair : Progress.OutpostDefeats)
-        if ((Pair.Key != Required[0] && Pair.Key != Required[1]) || Pair.Value.ContainsNaN()) return false;
+        if (!Algo::Find(Required, Pair.Key) || Pair.Value.ContainsNaN()) return false;
     for (const auto Id : Progress.OutpostCollected)
         if (!Progress.OutpostDefeats.Contains(Id)) return false;
     // A checkpoint never commits one defeat from a still-active fight.
     const int32 Count = Progress.OutpostDefeats.Num();
     const int32 ArrowGrant = Progress.OutpostCollected.Num() * DropArrows +
         (Progress.bBowChestClaimed ? FAelorInventory::BowChestArrows : 0);
-    const bool bCleared = Count == UE_ARRAY_COUNT(Required);
+    const bool bCleared = HasClearedOutpost(Progress);
+    if (Progress.bTwoGuardOutpost && (!bCleared || Count != UE_ARRAY_COUNT(Patrol))) return false;
     const int32 OutpostXP = Progress.bLegacyOutpostAward ? Count * LegacyGuardXP
         : Count * GuardXP + (bCleared ? OutpostClearXP : 0);
     const int32 RidgeAward = Progress.XP - OutpostXP;
@@ -800,7 +834,7 @@ bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progr
         (!Progress.bRidgeGuardDefeated || Progress.bBowChestClaimed) &&
         Progress.FieldArrowsSpent >= 0 && Progress.FieldArrowsSpent <= ArrowGrant &&
         (Progress.bBowChestClaimed || Progress.FieldArrowsSpent == 0) &&
-        (!Progress.bBowChestOpened || Count == UE_ARRAY_COUNT(Required)) &&
+        (!Progress.bBowChestOpened || bCleared) &&
         (!Progress.bBowChestClaimed || Progress.bBowChestOpened) &&
         Progress.Inventory.Count(FAelorInventory::PatrolBow) == static_cast<int32>(Progress.bBowChestClaimed) &&
         Progress.Inventory.Count(FAelorInventory::FieldArrow) == ArrowGrant - Progress.FieldArrowsSpent;

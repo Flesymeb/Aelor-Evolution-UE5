@@ -515,7 +515,7 @@ void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 
 bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
 {
-    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != 9 && Version != CurrentVersion) return false;
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != 9 && Version != 10 && Version != CurrentVersion) return false;
     FOpeningState Decoded = Progress;
     if (Version == LegacyVersion)
     {
@@ -548,6 +548,10 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
         Decoded.bLegacyOutpostAward = !Decoded.OutpostDefeats.IsEmpty();
         Decoded.RecalculateProgression();
     }
+    if (Version < 11)
+        Decoded.bTwoGuardOutpost = Decoded.OutpostDefeats.Num() == 2 &&
+            Decoded.OutpostDefeats.Contains(TEXT("Village_Outpost_Watch")) &&
+            Decoded.OutpostDefeats.Contains(TEXT("Village_Outpost_Reaver"));
     if (!Decoded.HasValidProgression() ||
         (LegacyVersion == 1 && !AAelorOpeningController::ValidateOutpostProgress(Decoded))) return false;
     Decoded.Medicine = 0;
@@ -1031,7 +1035,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     if (auto* Host = Isha.Get())
         if (const APawn* Hero = GetPawn()) StageVillageWelcome(*Host, *Hero, nullptr, true);
     if (auto* Crate = BowChest.Get())
-        Crate->PresentChest(State.OutpostDefeats.Num() < 2, State.bBowChestOpened, State.bBowChestClaimed, false);
+        Crate->PresentChest(!HasClearedOutpost(State), State.bBowChestOpened, State.bBowChestClaimed, false);
     if (State.Step == EOpeningStep::Checkpoint) PrimeOutpost();
     if (!bDirect && !bContinueRequested && State.Step == EOpeningStep::FindIsha)
         PresentVillageRaid();
@@ -1208,6 +1212,7 @@ AActor* AAelorOpeningController::ObjectiveTarget() const
 
 FVector AAelorOpeningController::ObjectivePoint() const
 {
+    if (const auto Detour = FindVillageMarketDetour()) return Detour.GetValue();
     if (const auto* Waypoint = VillageApproachWaypoint())
         return Waypoint->GetActorLocation() + FVector(0, 0, 115);
     if (const auto* Target = Cast<AAelorOpeningLandmark>(ObjectiveTarget())) return Target->GetMarkerPoint();
@@ -1222,8 +1227,9 @@ FText AAelorOpeningController::ObjectiveName() const
     if (State.Ending != EAelorEnding::None) return FText::GetEmpty();
     if (State.Step == EOpeningStep::Checkpoint)
         return CanUseVillagePortal(State) && RidgeMarker.IsValid() ? LOCTEXT("PortalName", "Meadow Gate") :
-            State.OutpostDefeats.Num() < 2 ? LOCTEXT("OutpostName", "Abandoned Outpost") :
+            !HasClearedOutpost(State) ? LOCTEXT("OutpostName", "Abandoned Outpost") :
             State.bBowChestClaimed ? LOCTEXT("RidgeName", "Watch Ridge") : LOCTEXT("BowChestName", "Bow Chest");
+    if (FindVillageMarketDetour().IsSet()) return LOCTEXT("MarketLane", "Market Lane");
     if (const auto* Waypoint = VillageApproachWaypoint())
         return Waypoint->ActorHasTag(TEXT("CH01ApproachVillageGate"))
             ? LOCTEXT("VillageGateWaypoint", "Village Gate") : LOCTEXT("MarketWaypoint", "Village Market");

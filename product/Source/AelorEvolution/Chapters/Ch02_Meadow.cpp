@@ -470,10 +470,15 @@ bool AAelorOpeningController::HoldsMeadowAttack(const AAelorMeadowGuard& Guard) 
 
 bool AAelorOpeningController::ReserveMeadowAttack(AAelorMeadowGuard& Guard)
 {
-    if (!IsMeadowGuardActive(Guard) || (!HoldsMeadowAttack(Guard) && !MeadowAttackBudgetAvailable())) return false;
+    if (!IsRouteGuardActive(Guard) || (!HoldsMeadowAttack(Guard) && !MeadowAttackBudgetAvailable())) return false;
     MeadowAttackOwners.Add(&Guard);
+    if (Guard.IsOutpostGuard())
+    {
+        if (RidgeGuard.Get() == &Guard) bRidgeEngaged = true;
+        else bOutpostEngaged = true;
+    }
     UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow attack token granted id=%s count=%d"),
-        *Guard.MeadowId.ToString(), MeadowAttackOwners.Num());
+        *(Guard.IsOutpostGuard() ? Guard.OutpostId : Guard.MeadowId).ToString(), MeadowAttackOwners.Num());
     return true;
 }
 
@@ -481,21 +486,27 @@ void AAelorOpeningController::ReleaseMeadowAttack(AAelorMeadowGuard& Guard)
 {
     if (MeadowAttackOwners.Remove(&Guard) != 0)
         UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow attack token released id=%s count=%d"),
-            *Guard.MeadowId.ToString(), MeadowAttackOwners.Num());
+            *(Guard.IsOutpostGuard() ? Guard.OutpostId : Guard.MeadowId).ToString(), MeadowAttackOwners.Num());
 }
 
 void AAelorOpeningController::AlertMeadowCamp(const AAelorMeadowGuard& Source, const FVector& KnownPosition)
 {
     const int32 Index = MeadowRouteIndex();
-    if ((Index != 0 && Index != 2) || !IsMeadowGuardActive(Source)) return;
-    for (const auto& Member : MeadowEncounters[Index].Squad)
+    if (!IsRouteGuardActive(Source)) return;
+    const auto Alert = [&](const AAelorMeadowGuard* Ally)
     {
-        const auto* Ally = Member.Get();
         if (!Ally || Ally == &Source || Ally->IsDefeated() ||
             FVector::DistSquared(Ally->GetActorLocation(), Source.GetActorLocation()) > FMath::Square(CampAlertRadius))
-            continue;
+            return;
         if (auto* Brain = Cast<AAelorMeadowGuardBrain>(Ally->GetController())) Brain->ReceiveCampAlert(KnownPosition);
+    };
+    if (Source.IsOutpostGuard())
+    {
+        if (OutpostGuards.FindRef(Source.OutpostId).Get() != &Source) return;
+        for (const auto& Member : OutpostGuards) Alert(Member.Value.Get());
     }
+    else if (Index == 0 || Index == 2)
+        for (const auto& Member : MeadowEncounters[Index].Squad) Alert(Member.Get());
 }
 
 void AAelorOpeningController::OnMeadowGuardDefeated(AAelorMeadowGuard& Defeated)

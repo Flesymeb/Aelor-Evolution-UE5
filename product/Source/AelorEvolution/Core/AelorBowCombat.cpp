@@ -120,7 +120,7 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
     if (auto* Effect = Loaded<UParticleSystem>(FlightEffect))
     {
         FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
-            FRotator::ZeroRotator, FVector(bPierce ? .9 : .78), EAttachLocation::KeepRelativeOffset, false);
+            FRotator::ZeroRotator, FVector(bPierce ? 1.1 : 1.), EAttachLocation::KeepRelativeOffset, false);
         if (FlightTrail)
         {
             FlightTrail->SetAbsolute(false, true, false);
@@ -141,7 +141,7 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
         Glint->SetCastShadow(false);
         Glint->SetStaticMesh(GlintMesh);
         Glint->SetMaterial(0, GlintMaterial);
-        Glint->SetWorldScale3D(FVector(bPierce ? 2.8 : 2.35, bPierce ? .29 : .24, 1.));
+        Glint->SetWorldScale3D(FVector(bPierce ? 3.15 : 2.8, bPierce ? .57 : .46, 1.));
         AddInstanceComponent(Glint);
         Glint->RegisterComponent();
         FlightGlint.Add(Glint);
@@ -704,7 +704,7 @@ void AAelorOpeningPawn::TickBow(float Delta)
         const FVector ToBow = Grip - BowNock->GetComponentLocation();
         BowNock->SetWorldRotation(ArrowOrientation(*NockedArrow->GetStaticMesh(),
             ToBow.SizeSquared() > 9. ? ToBow : View->GetForwardVector()));
-        if (BowChargeEffect) BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.14f, .53f, BowCharge())));
+        if (BowChargeEffect) BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.23f, .72f, BowCharge())));
     }
     if (BowReleaseEnds > 0. && GetWorld()->GetTimeSeconds() >= BowReleaseEnds) FinishBowRelease();
 }

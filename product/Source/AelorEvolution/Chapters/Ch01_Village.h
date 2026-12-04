@@ -71,6 +71,7 @@ struct FOpeningState
     UPROPERTY() int32 MaxHealth = 100;
     UPROPERTY() FAelorInventory Inventory;
     UPROPERTY() TMap<FName, FVector> OutpostDefeats;
+    UPROPERTY() bool bTwoGuardOutpost = false;
     UPROPERTY() TSet<FName> OutpostCollected;
     UPROPERTY() bool bBowChestOpened = false;
     UPROPERTY() bool bBowChestClaimed = false;
@@ -93,7 +94,7 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
-    static constexpr int32 CurrentVersion = 10;
+    static constexpr int32 CurrentVersion = 11;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
@@ -399,6 +400,7 @@ class AELOREVOLUTION_API AAelorOpeningController : public APlayerController
 {
     GENERATED_BODY()
     friend class UAelorOpeningSave;
+    friend class AAelorMeadowGuard;
 public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -457,7 +459,6 @@ public:
     bool MeadowAttackBudgetAvailable() const;
     bool CanBeginMeadowGuardAttack(const AAelorMeadowGuard& Guard) const;
     void AlertMeadowCamp(const AAelorMeadowGuard& Source, const FVector& KnownPosition);
-    bool ReserveOutpostAttack(AAelorMeadowGuard& GuardActor);
     bool HasOutpostFocus() const;
     FName GetActiveChapter() const { return ActiveChapter; }
     bool IsMeadow() const;
@@ -542,6 +543,10 @@ private:
     AActor* VillageApproachWaypoint() const;
     void BindVillageApproach(const ULevel& Level);
     TArray<TWeakObjectPtr<AActor>> VillageApproach;
+    mutable TOptional<FVector> VillageMarketDetour;
+    mutable FVector VillageDetourOrigin = FVector::ZeroVector;
+    mutable double VillageDetourCheckedAt = -1.;
+    TOptional<FVector> FindVillageMarketDetour() const;
     bool bVillageRaidShot = false;
     TWeakObjectPtr<AAelorOpeningLandmark> RaidCaptor;
     TWeakObjectPtr<AAelorOpeningLandmark> RaidOren;
@@ -636,6 +641,7 @@ private:
     bool BindOutpost(ULevel& Level);
     void ClearOutpostRuntime(bool bClearSites);
     void PrimeOutpost();
+    static bool HasClearedOutpost(const FOpeningState& Progress);
     static bool CanUseVillagePortal(const FOpeningState& Progress);
     void UseVillagePortal();
     void PresentVillageGate();
@@ -676,8 +682,6 @@ private:
     double SwordEquippedAt = 0.;
     bool bReportedOutpostAssets = false;
     bool bReportedOutpostNav = false;
-    TWeakObjectPtr<AAelorMeadowGuard> OutpostAttackOwner;
-    double OutpostAttackUntil = 0.;
     bool bOutpostEngaged = false;
     bool bOutpostActorsRestored = false;
     double NextOutpostAttempt = 0.;

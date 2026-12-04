@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/OverlapResult.h"
@@ -93,8 +94,11 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             const auto* NearbyPawn = Cast<ACharacter>(Overlap.GetActor());
             const auto* Capsule = NearbyPawn ? NearbyPawn->GetCapsuleComponent() : nullptr;
             if (!Capsule || Capsule != Overlap.GetComponent()) continue;
-            NearbyBodies.Add({Capsule->GetComponentLocation(),
-                Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()});
+            const FBoxSphereBounds MeshBounds = NearbyPawn->GetMesh()->Bounds;
+            // Shoulder and head geometry extends beyond the movement capsule.
+            NearbyBodies.Add({FVector(Capsule->GetComponentLocation().X, Capsule->GetComponentLocation().Y, MeshBounds.Origin.Z),
+                FMath::Max<double>(Capsule->GetScaledCapsuleRadius(), FMath::Min(MeshBounds.BoxExtent.X, MeshBounds.BoxExtent.Y)),
+                FMath::Max<double>(Capsule->GetScaledCapsuleHalfHeight(), MeshBounds.BoxExtent.Z)});
             Query.AddIgnoredActor(NearbyPawn);
         }
         Query.AddIgnoredActor(Threat);
@@ -115,9 +119,9 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     const FVector WeaponRead = Hero && Hero->Sword->IsVisible()
         ? Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel)
         : HeroCenter - FVector::UpVector * 44.;
-    const FVector BladeMid = Hero && Hero->Sword->IsVisible()
-        ? FMath::Lerp(WeaponRead, Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip), .5)
-        : WeaponRead;
+    const FVector BladeTip = Hero && Hero->Sword->IsVisible()
+        ? Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip) : WeaponRead;
+    const FVector BladeMid = FMath::Lerp(WeaponRead, BladeTip, .5);
     const auto FightObstruction = [&](const FVector& LensPosition)
     {
         double Amount = 0.;
@@ -128,7 +132,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             const double HeightRatio = Body.Radius / FMath::Max(Body.HalfHeight, 1.);
             const FVector Scale(1., 1., HeightRatio);
             const FVector From = (LensPosition - Body.Center) * Scale;
-            for (const FVector& Subject : {HeroCenter, WeaponRead, BladeMid, ThreatCenter})
+            for (const FVector& Subject : {HeroCenter, WeaponRead, BladeMid, BladeTip, ThreatCenter})
             {
                 const FVector To = (Subject - Body.Center) * Scale;
                 if (To.SizeSquared() < FMath::Square(Body.Radius)) continue;
@@ -218,6 +222,9 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         Consider(High + (Rear + Shoulder * 1.5) * CloseOffset);
         Consider(High + (Rear - Shoulder * 1.5) * CloseOffset);
         Consider(High + Rear * CloseOffset);
+        const FVector Overhead = Origin + FVector::UpVector * (285. * CloseOffset);
+        Consider(Overhead + (Rear + Shoulder) * CloseOffset);
+        Consider(Overhead + (Rear - Shoulder) * CloseOffset);
         Consider(Origin + (Rear + Lift + Shoulder * 1.6) * CloseOffset);
         Consider(Origin + (Rear + Lift - Shoulder * 1.6) * CloseOffset);
         Consider(High + (Rear * 1.25 + Shoulder * 2.) * CloseOffset);
@@ -243,7 +250,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
 
     if (Threat)
         CameraOffset = FMath::VInterpConstantTo(CameraOffset, OpenView - Base, DeltaTime,
-            FMath::Lerp(520.f, 850.f, static_cast<float>(CurrentObstruction)));
+            FMath::Lerp(620.f, 1120.f, static_cast<float>(CurrentObstruction)));
     else
         CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 11.f);
     const FVector Smoothed = SweepTo(Base + CameraOffset);

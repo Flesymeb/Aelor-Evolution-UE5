@@ -5,6 +5,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Chapters/Ch01_Outpost.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/ChapterArrivalAssets.h"
@@ -13,6 +14,8 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 #include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
 
@@ -111,6 +114,8 @@ bool PlayVillageClip(AAelorOpeningLandmark* Actor, const TCHAR* Path, bool bLoop
 
 void AAelorOpeningController::BindVillageApproach(const ULevel& Level)
 {
+    VillageMarketDetour.Reset();
+    VillageDetourCheckedAt = -1.;
     VillageApproach.Reset();
     const FName ApproachTags[] = {TEXT("CH01ApproachMarketEntry"), TEXT("CH01ApproachMarketTurn"),
         TEXT("CH01ApproachVillageRoad"), TEXT("CH01ApproachVillageGate")};
@@ -152,6 +157,68 @@ AActor* AAelorOpeningController::VillageApproachWaypoint() const
                 return Point;
         }
     return nullptr;
+}
+
+TOptional<FVector> AAelorOpeningController::FindVillageMarketDetour() const
+{
+    const auto* Hero = GetPawn<AAelorOpeningPawn>();
+    const auto* Host = Isha.Get();
+    if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.Step != EOpeningStep::FindIsha ||
+        !Hero || !Host) return {};
+
+    const FVector Position = Hero->GetActorLocation();
+    const FVector Goal = Host->GetActorLocation();
+    if (FVector::DistSquared2D(Position, Goal) > FMath::Square(850.)) return {};
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now - VillageDetourCheckedAt < .35 && FVector::DistSquared2D(Position, VillageDetourOrigin) < FMath::Square(42.))
+        return VillageMarketDetour;
+
+    VillageDetourCheckedAt = Now;
+    VillageDetourOrigin = Position;
+    VillageMarketDetour.Reset();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageMarketDetour), false, Hero);
+    Query.AddIgnoredActor(Host);
+    const auto* Capsule = Hero->GetCapsuleComponent();
+    const FCollisionShape Clearance = FCollisionShape::MakeSphere(Capsule->GetScaledCapsuleRadius() + 6.f);
+    const auto WalkableLeg = [&](const FVector& From, const FVector& To)
+    {
+        return !GetWorld()->SweepTestByChannel(From, To, FQuat::Identity, ECC_Pawn, Clearance, Query);
+    };
+    // Query at the player's waist so a stall that permits sight still blocks guidance.
+    const FVector WaistGoal(Goal.X, Goal.Y, Position.Z);
+    if (WalkableLeg(Position, WaistGoal)) return {};
+
+    if (const UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(
+        GetWorld(), Position, Goal, const_cast<AAelorOpeningPawn*>(Hero)); Path && Path->IsValid() && !Path->IsPartial())
+    {
+        for (const FVector& Point : Path->PathPoints)
+        {
+            if (FVector::DistSquared2D(Position, Point) < FMath::Square(85.)) continue;
+            const FVector Waist(Point.X, Point.Y, Position.Z);
+            if (!WalkableLeg(Position, Waist)) break;
+            VillageMarketDetour = Point + FVector(0, 0, 110);
+            return VillageMarketDetour;
+        }
+    }
+
+    // Older Village maps have no market navmesh. Find the shortest clear leg
+    // around either side of the stall and reject candidates without a floor.
+    const FVector Along = (Goal - Position).GetSafeNormal2D();
+    const FVector Side = FVector::CrossProduct(FVector::UpVector, Along);
+    double Best = TNumericLimits<double>::Max();
+    for (const double Advance : {0., 100., 200., 300.})
+        for (const double Width : {-340., -235., -145., 145., 235., 340.})
+        {
+            const FVector Point = Position + Along * Advance + Side * Width;
+            const double Cost = FVector::Dist2D(Point, Position) + FVector::Dist2D(Point, Goal);
+            if (Cost >= Best || !WalkableLeg(Position, Point) || !WalkableLeg(Point, WaistGoal)) continue;
+            FHitResult Ground;
+            if (!GetWorld()->LineTraceSingleByChannel(Ground, Point, Point - FVector(0, 0, 170), ECC_Pawn, Query) ||
+                Ground.ImpactNormal.Z < .70 || Ground.ImpactPoint.Z > Position.Z - 40.) continue;
+            Best = Cost;
+            VillageMarketDetour = Ground.ImpactPoint + FVector(0, 0, 110);
+        }
+    return VillageMarketDetour;
 }
 
 void AAelorOpeningController::AddressIsha(bool bCommission)

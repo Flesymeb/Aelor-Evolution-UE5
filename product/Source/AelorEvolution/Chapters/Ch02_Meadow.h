@@ -157,6 +157,7 @@ protected:
     bool ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
     double ElementStaggerReadyAt = 0.;
     void SetStartingHealth(int32 Amount) { Health = StartingHealth = Amount; }
+    bool CanShowHealth(const AAelorOpeningController& PC, const APawn& Player) const;
     void UpdateHealthWidget();
     void EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale);
     virtual void UpdateLocomotionPose(float Speed);
