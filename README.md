@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 44</summary>
+
+
+### Planner
+
+Cycle 44 starts with the Chapter 1 reference comparison and carries forward the rejected fence camera and daylight arrow checks. Meadow adds distinct miniboss gear and an earned second bow alongside two Skills HUD repairs.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 43</summary>
 
 
