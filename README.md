@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 45</summary>
+
+
+### Planner
+
+Cycle 45 prioritizes the Village opening, resident placement and Greystone sword alignment against the operator’s reference. It targets the blocked first-draw shot, Outpost camera and guard readability, distinct timber impacts, and the faint daylight arrow trail.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 44</summary>
 
 
