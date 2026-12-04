@@ -16,6 +16,7 @@ inline constexpr TCHAR BeaconChime[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/D
 inline constexpr TCHAR GuardTell[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Benchmark/Presentation/Audio/metalClick.metalClick");
 inline constexpr TCHAR GuardMesh[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Meshes/Grux.Grux");
 inline constexpr TCHAR GuardIdle[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Idle.Idle");
+inline constexpr TCHAR GuardPatrolWalk[] = TEXT("/Game/Evolution/Animation/A_GruxPatrolWalk.A_GruxPatrolWalk");
 inline constexpr TCHAR GuardRun[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Run_Fwd.Run_Fwd");
 inline constexpr TCHAR GuardJog[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Jog_Fwd.Jog_Fwd");
 inline constexpr TCHAR GuardAttack[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/PrimaryAttack_RA.PrimaryAttack_RA");

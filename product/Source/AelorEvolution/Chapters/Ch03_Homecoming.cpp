@@ -333,6 +333,14 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
                         Resident->Person->ShowMaterialSection(Material, INDEX_NONE, false, LOD);
                 }
             }
+            if (ResidentRole.Mesh == AelorArrivalAssets::ChandlerMesh)
+            {
+                // The glaive is a separate material section of the skinned mesh.
+                // Leave the civilian's hand, animation and collision unchanged.
+                const int32 WeaponSlot = Resident->Person->GetMaterialIndex(TEXT("M06_Weapon"));
+                for (int32 LOD = 0; WeaponSlot != INDEX_NONE && LOD < Mesh->GetLODNum(); ++LOD)
+                    Resident->Person->ShowMaterialSection(WeaponSlot, INDEX_NONE, false, LOD);
+            }
             Resident->Person->SetRelativeLocation(FVector(0, 0, -90));
             PlayReunionClip(Resident, ResidentRole.Idle, true);
             VillageResidents[Index] = Resident;

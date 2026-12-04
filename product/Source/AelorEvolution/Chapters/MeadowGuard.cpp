@@ -384,9 +384,15 @@ void AAelorMeadowGuardBrain::OnCombatPosition(TSharedPtr<FEnvQueryResult> Result
 void AAelorMeadowGuardBrain::NoteBranch(EMeadowGuardBranch Branch)
 {
     if (LastBranch.IsSet() && LastBranch.GetValue() == Branch) return;
+    const auto* Sentry = Cast<AAelorMeadowGuard>(GetPawn());
+    if (Sentry && Sentry->IsOutpostGuard() && Branch == EMeadowGuardBranch::Patrol && LastBranch.IsSet())
+    {
+        StopMovement();
+        bPatrolFar = false;
+        NextPatrolMove = 0.;
+    }
     LastBranch = Branch;
     const TCHAR* Names[] = {TEXT("recover"), TEXT("engage"), TEXT("search"), TEXT("patrol")};
-    const auto* Sentry = Cast<AAelorMeadowGuard>(GetPawn());
     if (Sentry && Sentry->IsOutpostGuard())
     {
         UE_LOG(LogTemp, Display, TEXT("Aelor: outpost guard=%s branch=%s"),
@@ -402,6 +408,37 @@ void AAelorMeadowGuardBrain::NoteBranch(EMeadowGuardBranch Branch)
         UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow guard=%s branch=%s"),
             Sentry ? *Sentry->MeadowId.ToString() : TEXT("unknown"), Names[static_cast<int32>(Branch)]);
     }
+}
+
+void AAelorMeadowGuardBrain::PatrolOutpost(AAelorMeadowGuard& Guard, const FVector& Position)
+{
+    constexpr float ArrivalRadius = 34.f;
+    constexpr float MoveRadius = 24.f;
+    const FVector End = Guard.OutpostPatrolEnd;
+    if (FVector::DistSquared2D(Home, End) < FMath::Square(145.f)) return;
+
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (Now < NextPatrolMove) return;
+
+    const FVector Goal = bPatrolFar ? End : Home;
+    const double Distance = FVector::Dist2D(Position, Goal);
+    if (Distance <= ArrivalRadius)
+    {
+        StopMovement();
+        bPatrolFar = !bPatrolFar;
+        NextPatrolMove = Now + .52;
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Outpost patrol arrived id=%s goal=%s remaining_cm=%.1f"),
+            *Guard.OutpostId.ToString(), *Goal.ToCompactString(), Distance);
+        return;
+    }
+    if (GetMoveStatus() == EPathFollowingStatus::Moving) return;
+
+    // A blocked or invalid request retries the same leg. Only actual arrival
+    // advances the route, and each end has a short stationary beat.
+    NextPatrolMove = Now + .65;
+    Guard.GetCharacterMovement()->MaxWalkSpeed = 176.f;
+    LastMove = Goal;
+    MoveToLocation(Goal, MoveRadius, false, true, true, false, nullptr, false);
 }
 
 bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
@@ -490,7 +527,12 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
                 else StopMovement();
                 return true;
             }
-            const FVector Other = G->IsOutpostGuard() ? G->OutpostPatrolEnd : Home + FVector(0, 260, 0);
+            if (G->IsOutpostGuard())
+            {
+                PatrolOutpost(*G, Position);
+                return true;
+            }
+            const FVector Other = Home + FVector(0, 260, 0);
             const FVector Goal = bPatrolFar ? Other : Home;
             if (FVector::DistSquared2D(Position, Goal) < FMath::Square(92.f)) bPatrolFar = !bPatrolFar;
             MoveOnNav(bPatrolFar ? Other : Home, 62.f, 176.f);
@@ -544,7 +586,8 @@ void AAelorMeadowGuard::BeginPlay()
     if (IsOutpostGuard())
         if (auto* Pursuit = FindLoaded<UAnimSequence>(GuardRun); Pursuit && Jog && Pursuit->GetSkeleton() == Jog->GetSkeleton())
         {
-            Walk = Jog;
+            auto* AuthoredWalk = FindLoaded<UAnimSequence>(GuardPatrolWalk);
+            Walk = AuthoredWalk && AuthoredWalk->GetSkeleton() == Jog->GetSkeleton() ? AuthoredWalk : Jog.Get();
             Jog = Pursuit;
         }
     Attack = FindLoaded<UAnimSequence>(GuardAttack);

@@ -216,7 +216,7 @@ void AAelorOpeningController::PrimeOutpost()
     using namespace AelorArrivalAssets;
     TArray<FSoftObjectPath> Paths;
     if (!HasClearedOutpost(State) || !State.bRidgeGuardDefeated)
-        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardRun, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
+        for (const TCHAR* Path : {GuardMesh, GuardIdle, GuardJog, GuardPatrolWalk, GuardRun, GuardAttack, GuardFlinch, GuardParryRecoil, GuardDeath}) Paths.Emplace(Path);
     if (!HasClearedOutpost(State))
         for (const TCHAR* Path : {WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath, FlankQuery})
             Paths.Emplace(Path);
@@ -254,6 +254,7 @@ void AAelorOpeningController::RestoreOutpostActors()
 {
     using namespace AelorArrivalAssets;
     auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+    const auto* NavData = Nav ? Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
     bool bReady = true;
     bool bAllNavReady = true;
     for (const FName Id : Required)
@@ -296,7 +297,6 @@ void AAelorOpeningController::RestoreOutpostActors()
             const FVector Along = (Watch - Center).GetSafeNormal2D();
             const FVector Across = FVector::CrossProduct(FVector::UpVector, Along);
             // Place the hound on an open flank of the authored patrols, on the same nav island.
-            const auto* NavData = Nav ? Nav->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
             for (double Offset : {235., -235., 360., -360.})
             {
                 const FVector Start = Center + Across * Offset - Along * 116.;
@@ -320,6 +320,14 @@ void AAelorOpeningController::RestoreOutpostActors()
             bReady = bAllNavReady = false;
             continue;
         }
+        float RouteLength = 0.f;
+        if (NavData)
+        {
+            FPathFindingQuery Route(this, *NavData, Projected.Location, PatrolProjected.Location);
+            Route.SetAllowPartialPaths(false);
+            const FPathFindingResult Result = Nav->FindPathSync(Route);
+            if (Result.IsSuccessful() && Result.Path.IsValid()) RouteLength = Result.Path->GetLength();
+        }
         if (bHound ? !FindLoaded<USkeletalMesh>(WolfMesh) || !FindLoaded<UAnimSequence>(WolfWalk) ||
             !FindLoaded<UAnimSequence>(WolfRun) || !FindLoaded<UAnimSequence>(WolfBite) :
             !FindLoaded<USkeletalMesh>(GuardMesh) || !FindLoaded<UAnimSequence>(GuardIdle) ||
@@ -337,7 +345,7 @@ void AAelorOpeningController::RestoreOutpostActors()
         if (!Sentry) { bReady = false; continue; }
         Sentry->OutpostId = Id;
         if (bHound) Sentry->Role = EMeadowTacticalRole::Hound;
-        Sentry->OutpostPatrolEnd = PatrolProjected.Location;
+        Sentry->OutpostPatrolEnd = RouteLength >= 145.f ? PatrolProjected.Location : Projected.Location;
         Sentry->Tags.Add(Id);
         OutpostGuards.Add(Id, Sentry);
         Sentry->FinishSpawning(Pose);
@@ -350,8 +358,9 @@ void AAelorOpeningController::RestoreOutpostActors()
             continue;
         }
         CSV_EVENT_GLOBAL(TEXT("AelorOutpostGuardRegistered %s"), *Id.ToString());
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Village outpost guard registered id=%s position=%s patrol=%s equip_ms=%.1f"),
-            *Id.ToString(), *Projected.Location.ToCompactString(), *PatrolProjected.Location.ToCompactString(),
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Village outpost guard registered id=%s authored_home=%s authored_patrol=%s position=%s patrol=%s path_cm=%.1f equip_ms=%.1f"),
+            *Id.ToString(), *Site->GetActorLocation().ToCompactString(), *PatrolEnd->GetActorLocation().ToCompactString(),
+            *Projected.Location.ToCompactString(), *PatrolProjected.Location.ToCompactString(), RouteLength,
             SwordEquippedAt > 0. ? (FPlatformTime::Seconds() - SwordEquippedAt) * 1000. : -1.);
     }
     if (!bReportedOutpostNav && bAllNavReady && State.OutpostDefeats.IsEmpty())

@@ -14,10 +14,12 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/AssetManager.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
+#include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputMappingContext.h"
@@ -46,7 +48,7 @@ constexpr TCHAR Draw[] = TEXT(BOW_ANIM "Draw.GS_HumanBowRigRanged_Bow_Draw");
 constexpr TCHAR Release[] = TEXT(BOW_ANIM "Release.GS_HumanBowRigRanged_Bow_Release");
 constexpr TCHAR DrawEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/DrawABead/FX/P_Sparrow_RMB.P_Sparrow_RMB");
 constexpr TCHAR FlightEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/Primary/FX/P_Sparrow_PrimaryAttack.P_Sparrow_PrimaryAttack");
-constexpr TCHAR FlightGlintMaterial[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/M_ArrowFlight214.M_ArrowFlight214");
+constexpr TCHAR FlightGlintMaterial[] = TEXT("/Game/Evolution/FX/M_ArrowFlightDaylight.M_ArrowFlightDaylight");
 constexpr TCHAR FlightGlintMesh[] = TEXT("/Engine/BasicShapes/Plane.Plane");
 constexpr TCHAR DrawSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowDraw.SW_PatrolBowDraw");
 constexpr TCHAR ReleaseSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowRelease.SW_PatrolBowRelease");
@@ -141,7 +143,7 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
         Glint->SetCastShadow(false);
         Glint->SetStaticMesh(GlintMesh);
         Glint->SetMaterial(0, GlintMaterial);
-        Glint->SetWorldScale3D(FVector(bPierce ? 3.15 : 2.8, bPierce ? .57 : .46, 1.));
+        Glint->SetWorldScale3D(FVector(bPierce ? 4. : 3.6, bPierce ? .60 : .50, 1.));
         AddInstanceComponent(Glint);
         Glint->RegisterComponent();
         FlightGlint.Add(Glint);
@@ -157,7 +159,7 @@ void AAelorFieldArrow::UpdateFlightGlint(const FVector& Position)
     {
         FRotator Rotation = Direction.Rotation();
         Rotation.Roll = 90.f * Index;
-        FlightGlint[Index]->SetWorldLocationAndRotation(Position - Direction * (bPierce ? 100. : 80.), Rotation);
+        FlightGlint[Index]->SetWorldLocationAndRotation(Position - Direction * (bPierce ? 203. : 183.), Rotation);
     }
 }
 
@@ -424,9 +426,15 @@ void AAelorOpeningPawn::StartBowAim()
     bUseControllerRotationYaw = true;
     SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     PlayBowPose(Loaded<UAnimSequence>(Aim), true);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: bow aim pressed time=%.3f"), GetWorld()->GetTimeSeconds());
 }
 
-void AAelorOpeningPawn::StopBowAim() { CancelBow(); }
+void AAelorOpeningPawn::StopBowAim()
+{
+    if (bBowAiming)
+        UE_LOG(LogTemp, Display, TEXT("Aelor: bow aim released time=%.3f"), GetWorld()->GetTimeSeconds());
+    CancelBow();
+}
 
 void AAelorOpeningPawn::PressPrimary()
 {
@@ -511,7 +519,7 @@ void AAelorOpeningPawn::BeginBowDraw(bool bPierce)
         BowDrawAudio = UGameplayStatics::SpawnSoundAttached(Sound, Bow, NAME_None, FVector::ZeroVector,
             EAttachLocation::KeepRelativeOffset, true, .84f, 1.f, 0.f, SwordAttenuation);
     }
-    UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw started pierce=%d"), bPierce);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw started pierce=%d time=%.3f"), bPierce, BowDrawStarted);
 }
 
 float AAelorOpeningPawn::BowCharge() const
@@ -542,6 +550,22 @@ void AAelorOpeningPawn::CancelPierce()
 
 void AAelorOpeningPawn::ReleaseBowShot()
 {
+    // Both buttons can come up in one input frame. Check the current aim
+    // binding so cancellation wins regardless of action callback order.
+    const auto* Player = Cast<APlayerController>(Controller);
+    const auto* InputSubsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(MappingOwner.Get());
+    if (Player && InputSubsystem)
+    {
+        const auto AimKeys = InputSubsystem->QueryKeysMappedToAction(AimBowAction);
+        const bool bAimHeld = AimKeys.ContainsByPredicate([Player](const FKey& Key) { return Player->IsInputKeyDown(Key); });
+        UE_LOG(LogTemp, Display, TEXT("Aelor: bow draw released aim_held=%d time=%.3f"),
+            bAimHeld, GetWorld()->GetTimeSeconds());
+        if (!AimKeys.IsEmpty() && !bAimHeld)
+        {
+            CancelBow();
+            return;
+        }
+    }
     const bool bPierce = bPierceDrawing;
     const float Charge = BowCharge();
     const FTransform Nock = BowNock->GetComponentTransform();
@@ -691,8 +715,8 @@ void AAelorOpeningPawn::TickBow(float Delta)
     const bool bCloseVillageFight = !bBowAiming && PC && PC->VillageCameraThreat();
     const float MeleeWide = bCloseVillageFight ? 1.f - FMath::SmoothStep(210.f, 400.f,
         static_cast<float>(FVector::Distance(View->GetComponentLocation(), GetActorLocation()))) : 0.f;
-    View->PostProcessSettings.bOverride_MotionBlurAmount = bCloseVillageFight;
-    View->PostProcessSettings.MotionBlurAmount = .12f;
+    View->PostProcessSettings.bOverride_MotionBlurAmount = bCloseVillageFight || bBowAiming;
+    View->PostProcessSettings.MotionBlurAmount = bBowAiming ? .02f : .045f;
     const float FieldOfView = bBowAiming ? 64.f : FMath::Lerp(82.f, 96.f, MeleeWide);
     View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView, FieldOfView, Delta, 10.f));
     Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bBowAiming ? 250.f : 355.f, Delta, 12.f);
@@ -704,7 +728,11 @@ void AAelorOpeningPawn::TickBow(float Delta)
         const FVector ToBow = Grip - BowNock->GetComponentLocation();
         BowNock->SetWorldRotation(ArrowOrientation(*NockedArrow->GetStaticMesh(),
             ToBow.SizeSquared() > 9. ? ToBow : View->GetForwardVector()));
-        if (BowChargeEffect) BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.23f, .72f, BowCharge())));
+        if (BowChargeEffect)
+        {
+            const float Charge = BowCharge();
+            BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.16f, 1.02f, Charge * Charge)));
+        }
     }
     if (BowReleaseEnds > 0. && GetWorld()->GetTimeSeconds() >= BowReleaseEnds) FinishBowRelease();
 }

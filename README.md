@@ -31,7 +31,11 @@ Cycle 47 prioritizes readable Outpost sword contact, stable patrols, the Chandle
 
 ### Developer
 
-No summary has been published.
+# Cycle 47 summary
+
+Win64 compiled, loaded and passed focused PIE checks. Developer submitted patrol travel, Grux walk/run and the Chandler glaive repair for independent verification. Both bows preserved ammo on cancellation, and the assisted route unlocked the chest on the third defeat and picked up the bow separately. The fresh clear, remaining fence occlusion and sustained Horn Bow daylight trail readability are open.
+
+Recorded status: `partial`.
 
 ### Tester
 

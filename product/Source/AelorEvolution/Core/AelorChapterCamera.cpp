@@ -33,10 +33,14 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const FVector Torso = Hero->GetActorLocation() + FVector(0, 0, 30);
     const auto* Controller = Cast<AAelorOpeningController>(Hero->GetController());
     const AActor* Threat = Controller ? Controller->VillageCameraThreat() : nullptr;
-    const FVector Focus = Threat ? FMath::Lerp(Torso, Threat->GetActorLocation() + FVector(0, 0, 30), .48) : Torso;
+    const FVector WeaponHand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
+    const FVector HeroFocus = FMath::Lerp(Torso, WeaponHand, .40);
+    const FVector Focus = Threat
+        ? FMath::Lerp(HeroFocus, Threat->GetActorLocation() + FVector(0, 0, 28), .43) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
-    const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), -48., 16.);
-    const double YawLimit = Threat ? 118. : 18.;
+    const double DownLimit = Threat ? -76. : -48.;
+    const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), DownLimit, 16.);
+    const double YawLimit = Threat ? 140. : 18.;
     const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, Sight.Yaw), -YawLimit, YawLimit);
     const float FrameWeight = Threat ? FMath::SmoothStep(0.f, .65f, CloseOffset) : CloseOffset;
     const float FrameTurnRate = Threat ? 150.f : 65.f;
@@ -84,6 +88,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double HalfHeight;
     };
     TArray<FCameraBody, TInlineAllocator<4>> NearbyBodies;
+    TArray<FVector, TInlineAllocator<9>> ShoulderSilhouettes;
     if (Threat)
     {
         TArray<FOverlapResult> Overlaps;
@@ -99,6 +104,9 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             NearbyBodies.Add({FVector(Capsule->GetComponentLocation().X, Capsule->GetComponentLocation().Y, MeshBounds.Origin.Z),
                 FMath::Max<double>(Capsule->GetScaledCapsuleRadius(), FMath::Min(MeshBounds.BoxExtent.X, MeshBounds.BoxExtent.Y)),
                 FMath::Max<double>(Capsule->GetScaledCapsuleHalfHeight(), MeshBounds.BoxExtent.Z)});
+            for (const FName Bone : {FName(TEXT("upperarm_l")), FName(TEXT("upperarm_r")), FName(TEXT("head"))})
+                if (NearbyPawn->GetMesh()->DoesSocketExist(Bone))
+                    ShoulderSilhouettes.Add(NearbyPawn->GetMesh()->GetSocketLocation(Bone));
             Query.AddIgnoredActor(NearbyPawn);
         }
         Query.AddIgnoredActor(Threat);
@@ -122,6 +130,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     const FVector BladeTip = Hero && Hero->Sword->IsVisible()
         ? Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip) : WeaponRead;
     const FVector BladeMid = FMath::Lerp(WeaponRead, BladeTip, .5);
+    const FVector WeaponHand = Threat ? Hero->GetMesh()->GetSocketLocation(TEXT("hand_r")) : HeroCenter;
     const auto FightObstruction = [&](const FVector& LensPosition)
     {
         double Amount = 0.;
@@ -132,13 +141,31 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             const double HeightRatio = Body.Radius / FMath::Max(Body.HalfHeight, 1.);
             const FVector Scale(1., 1., HeightRatio);
             const FVector From = (LensPosition - Body.Center) * Scale;
-            for (const FVector& Subject : {HeroCenter, WeaponRead, BladeMid, BladeTip, ThreatCenter})
+            const auto Coverage = [&](const FVector& Subject)
             {
                 const FVector To = (Subject - Body.Center) * Scale;
-                if (To.SizeSquared() < FMath::Square(Body.Radius)) continue;
-                const double Clearance = FMath::PointDistToSegment(FVector::ZeroVector, From, To);
-                Amount = FMath::Max(Amount, 1. - FMath::SmoothStep(Body.Radius, Body.Radius + 55., Clearance));
-            }
+                // A blade can legitimately enter the target's bounds. Score the
+                // intervening foreground separately from that final contact.
+                const FVector TowardLens = (From - To).GetSafeNormal();
+                const FVector End = To + TowardLens * FMath::Min(56., .4 * FVector::Distance(From, To));
+                const double Clearance = FMath::PointDistToSegment(FVector::ZeroVector, From, End);
+                return 1. - FMath::SmoothStep(Body.Radius, Body.Radius + 42., Clearance);
+            };
+            const double BladeCover = .40 * Coverage(WeaponHand) + .30 * Coverage(WeaponRead) +
+                .20 * Coverage(BladeMid) + .10 * Coverage(BladeTip);
+            Amount = FMath::Max(Amount, FMath::Max(.75 * Coverage(HeroCenter), BladeCover));
+        }
+        // The live shoulder pose can cover the hand even when the guard's
+        // movement capsule leaves enough room.
+        for (const FVector& Shoulder : ShoulderSilhouettes)
+        {
+            const auto ShoulderCover = [&](const FVector& Subject)
+            {
+                if (FVector::DistSquared(Subject, Shoulder) < FMath::Square(38.)) return 0.;
+                const double Clearance = FMath::PointDistToSegment(Shoulder, LensPosition, Subject);
+                return 1. - FMath::SmoothStep(27., 56., Clearance);
+            };
+            Amount = FMath::Max(Amount, .84 * FMath::Max(ShoulderCover(WeaponHand), ShoulderCover(WeaponRead)));
         }
         return Amount;
     };
@@ -172,10 +199,16 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         if (Threat)
         {
             const double HeroDistance = FVector::Distance(Position, HeroCenter);
+            // Read the hand and telegraph together without choosing a shot
+            // that puts the camera inside the nearer combatant.
+            const double ThreatDistance = FVector::Distance(Position, ThreatCenter);
+            Score -= 3. * FMath::Max(0., 158. - ThreatDistance);
+            if (FVector::DotProduct((ThreatCenter - Position).GetSafeNormal(),
+                (HeroCenter - Position).GetSafeNormal()) < .66) Score -= 390.;
             const bool bObscured = GetWorld()->LineTraceTestByChannel(Position, ThreatCenter, ECC_Visibility, Query);
             Score += bObscured ? -155. : 475. * FMath::SmoothStep(28.f, 100.f, PairSeparation(Position));
             Score -= 4.5 * FMath::Max(0., 290. - ForegroundDistance(Position));
-            Score -= 730. * FightObstruction(Position);
+            Score -= 1050. * FightObstruction(Position);
             Score -= 2.8 * FMath::Max(0., 150. - HeroDistance);
         }
         return Score;
@@ -194,16 +227,21 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         Base + (Lift - Shoulder) * CloseOffset
     };
     FVector OpenView = Base;
-    double BestScore = Clearance(OpenView);
+    const auto ScoreView = [&](const FVector& Position)
+    {
+        const double WeaponCover = Threat && GetWorld()->LineTraceTestByChannel(
+            Position, WeaponHand, ECC_Visibility, Query) ? 480. : 0.;
+        return Clearance(Position) - WeaponCover;
+    };
+    double BestScore = ScoreView(OpenView);
     const double CurrentObstruction = Threat ? FightObstruction(SweepTo(Base + CameraOffset)) : 0.;
     const double PreviousSide = FVector::DotProduct(CameraOffset, Side);
     const auto Consider = [&](const FVector& Candidate)
     {
         const FVector ClearView = SweepTo(Candidate);
-        double Score = Clearance(ClearView);
+        double Score = ScoreView(ClearView);
         if (Threat)
         {
-            if (GetWorld()->LineTraceTestByChannel(ClearView, WeaponRead, ECC_Visibility, Query)) Score -= 480.;
             const double CandidateSide = FVector::DotProduct(ClearView - Base, Side);
             // Avoid swinging across the fight as the attack owner changes between guards.
             if (PreviousSide * CandidateSide < 0.)
@@ -246,6 +284,22 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         Consider(Flank - Lateral);
         Consider(Flank + Lateral - Rear * (.85 * CloseOffset));
         Consider(Flank - Lateral - Rear * (.85 * CloseOffset));
+        // Face across the line between the combatants when the player's view
+        // direction is nearly parallel to the fence or a foreground guard.
+        const FVector FightAxis = (ThreatCenter - HeroCenter).GetSafeNormal2D();
+        const FVector Broadside = FVector::CrossProduct(FVector::UpVector, FightAxis) * (370. * CloseOffset);
+        const FVector FightCenter = FMath::Lerp(Origin, ThreatCenter, .25) +
+            FVector::UpVector * (195. * CloseOffset);
+        Consider(FightCenter + Broadside);
+        Consider(FightCenter - Broadside);
+        if (BodyCover > .14f)
+        {
+            const FVector WeaponSide = (WeaponHand - HeroCenter).GetSafeNormal2D();
+            const FVector Elevated = Origin + (FVector::UpVector * 350. + Rear * 1.45) * CloseOffset;
+            Consider(Elevated + WeaponSide * (190. * CloseOffset));
+            Consider(Elevated - WeaponSide * (145. * CloseOffset));
+            Consider(Origin + (FVector::UpVector * 405. + Rear + WeaponSide * 150.) * CloseOffset);
+        }
     }
 
     if (Threat)
