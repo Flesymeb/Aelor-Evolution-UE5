@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 30 | 135 | 165 |
+| 29 | 138 | 167 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -41,7 +41,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 46 is partial. The Win64 Editor ran the Village opening, the repaired market route and the expanded Outpost. Three repairs qualified for closure. A normal-speed sword clear with assisted positioning confirmed the bow chest stayed locked until the third defeat and granted the bow on a separate pickup. Foreground guards still obscure the sword, and the Horn Bow flight trail remains faint against daylight. New issues cover rapid guard patrol reversals and the chandler's visible combat weapon. Installed donor playback remains unverified. PIE stopped, and all four original save journals matched their checksums after restoration.
+
+Recorded status: `partial`.
 
 </details>
 
