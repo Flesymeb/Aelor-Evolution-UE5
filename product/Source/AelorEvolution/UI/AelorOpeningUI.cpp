@@ -987,12 +987,13 @@ void UAelorOpeningHUD::RefreshState()
         {
             const bool bRiverside = PC->IsRiverside();
             const bool bSlopeCheckpoint = PC->IsMeadow() && PC->IsSlopeCheckpointFeedback();
-            const bool bSideMessage = !bDialogue && (bRiverside || bSlopeCheckpoint);
+            const bool bSkillMessage = PC->IsSkillFeedback();
+            const bool bSideMessage = !bDialogue && (bRiverside || bSlopeCheckpoint || bSkillMessage);
             MessageFrame->SetWidthOverride(bSideMessage ? 320.f : bDialogue ? 1180.f : 590.f);
             Message->SetJustification(bSideMessage ? ETextJustify::Right : ETextJustify::Center);
             MessageSlot->SetAnchors(bSideMessage ? FAnchors(1.f, 0.f) : FAnchors(.5f, 1.f));
             MessageSlot->SetAlignment(bSideMessage ? FVector2D(1, 0) : FVector2D(.5, 1));
-            MessageSlot->SetPosition(bSideMessage ? FVector2D(-37, bRiverside ? 192 : 168) : FVector2D(0, bDialogue ? -86 : -116));
+            MessageSlot->SetPosition(bSideMessage ? FVector2D(-37, bRiverside || bSkillMessage ? 192 : 168) : FVector2D(0, bDialogue ? -86 : -116));
         }
     const auto& State = PC->GetOpeningState();
     if (State.XP < DisplayedXP)

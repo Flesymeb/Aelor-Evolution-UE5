@@ -63,6 +63,8 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> MeleeText;
     UPROPERTY() TObjectPtr<UAelorInventoryButton> RangedButton;
     UPROPERTY() TObjectPtr<UTextBlock> RangedText;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> ArmorButton;
+    UPROPERTY() TObjectPtr<UTextBlock> ArmorText;
     UPROPERTY() TObjectPtr<UTextBlock> CapacityText;
     UPROPERTY() TObjectPtr<UTextBlock> NameText;
     UPROPERTY() TObjectPtr<UTextBlock> DetailText;

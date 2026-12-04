@@ -31,7 +31,11 @@ Cycle 44 starts with the Chapter 1 reference comparison and carries forward the 
 
 ### Developer
 
-No summary has been published.
+# Cycle 44 summary
+
+The Win64 Editor loaded the Meadow gear and bow changes. Developer PIE restored both rewards and equipment from copied earned saves, verified a 60-damage full draw and zero-cost cancellation, and retried a failed reward save. Candidate CG01 watch and skip shared the exterior handback, and CG01b played on first equip. Four issues are pending independent verification. Daylight flight readability and intermittent Outpost foreground obstruction remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 

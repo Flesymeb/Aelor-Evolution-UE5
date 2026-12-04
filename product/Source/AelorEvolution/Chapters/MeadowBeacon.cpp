@@ -2,6 +2,8 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Engine/AssetManager.h"
@@ -175,14 +177,43 @@ void AAelorMeadowBeacon::ResetRouteLight()
     BeaconLight->SetVisibility(GlowingCore->IsVisible());
 }
 
-void AAelorMeadowBeacon::ConfigureReward()
+void AAelorMeadowBeacon::ConfigureReward(FName ItemId)
 {
     Kind = EOpeningLandmark::MeadowReward;
     Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    if (auto* Bottle = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::DraughtPickup))
+    UStaticMesh* Pickup = nullptr;
+    if (ItemId == FAelorInventory::RuinsWard)
+        Pickup = LoadObject<UStaticMesh>(nullptr,
+            TEXT("/Game/Environment/Meshes/WarSpoils/SM_Cave_WarSpoils_Shield.SM_Cave_WarSpoils_Shield"));
+    else if (ItemId.IsNone())
+        Pickup = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::DraughtPickup);
+    else if (const auto* Item = FAelorInventory::Find(ItemId); Item && Item->BowMeshPath)
     {
-        Prop->SetStaticMesh(Bottle);
-        const FBox Bounds = Bottle->GetBoundingBox();
+        const FString MeshPath(Item->BowMeshPath);
+        const auto ShowBow = [this, MeshPath]()
+        {
+            auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(*MeshPath);
+            if (!Mesh) return;
+            auto* Display = NewObject<USkeletalMeshComponent>(this);
+            AddInstanceComponent(Display);
+            Display->SetupAttachment(Solid);
+            Display->SetSkeletalMesh(Mesh);
+            Display->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Display->SetCanEverAffectNavigation(false);
+            const FBoxSphereBounds Bounds = Mesh->GetBounds();
+            const double Scale = 52. / FMath::Max(1., 2. * Bounds.BoxExtent.GetMax());
+            Display->SetRelativeScale3D(FVector(Scale));
+            Display->SetRelativeLocation(FVector(0, 0, 9.) - Bounds.Origin * Scale);
+            Display->RegisterComponent();
+        };
+        if (AelorArrivalAssets::FindLoaded<USkeletalMesh>(*MeshPath)) ShowBow();
+        else UAssetManager::GetStreamableManager().RequestAsyncLoad(FSoftObjectPath(MeshPath),
+            FStreamableDelegate::CreateWeakLambda(this, ShowBow));
+    }
+    if (Pickup)
+    {
+        Prop->SetStaticMesh(Pickup);
+        const FBox Bounds = Pickup->GetBoundingBox();
         const double Scale = 43. / FMath::Max(1., Bounds.Max.Z - Bounds.Min.Z);
         Prop->SetRelativeScale3D(FVector(Scale));
         Prop->SetRelativeLocation(FVector(-Bounds.GetCenter().X * Scale,

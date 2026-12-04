@@ -476,12 +476,7 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
                 }
                 if (FVector::DistSquared2D(Position, Last) > FMath::Square(88.f))
                     MoveOnNav(Last, 72.f, 245.f);
-                else
-                {
-                    StopMovement();
-                    const double Phase = (SearchUntil - GetWorld()->GetTimeSeconds()) * 2.;
-                    G->SetActorRotation(FRotator(0, (Last - Home).Rotation().Yaw + FMath::Sin(Phase) * 45., 0));
-                }
+                else StopMovement();
                 return true;
             }
             return false;

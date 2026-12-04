@@ -1102,7 +1102,7 @@ void AAelorOpeningController::ResumeGame()
 
 void AAelorOpeningController::ToggleInventory()
 {
-    if (!IsPlaying() || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsRiverside()) ||
+    if (!IsPlaying() || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsMeadow() && !IsRiverside()) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return;
     if (IsRiverside() && ActiveRiversideBoss())
     {
@@ -1111,6 +1111,11 @@ void AAelorOpeningController::ToggleInventory()
     }
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     if (!Hero || Hero->IsBusyForInventory()) return;
+    if (MeadowCombatNearby(*Hero))
+    {
+        SetFeedback(LOCTEXT("MeadowPackInCombat", "Move to safety to open your pack."), 2.5f);
+        return;
+    }
     auto* Panel = CreateWidget<UAelorInventoryPanel>(this, UAelorInventoryPanel::StaticClass());
     if (!Panel || !SetPause(true)) return;
     Mode = EMode::Inventory;
@@ -1411,18 +1416,21 @@ void AAelorOpeningController::UseFocusedTarget()
 
 bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip)
 {
+    const bool bMeadow = IsMeadow();
     if ((Mode != EMode::Playing && Mode != EMode::Inventory) ||
-        (ActiveChapter != UChapterDirectorSubsystem::VillageId && !(IsRiverside() && Mode == EMode::Inventory)) ||
+        (ActiveChapter != UChapterDirectorSubsystem::VillageId && !((bMeadow || IsRiverside()) && Mode == EMode::Inventory)) ||
         State.CurrentHealth <= 0 || Director()->IsPending()) return false;
     auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
     const auto* Definition = FAelorInventory::Find(Id);
     const bool bMelee = Slot == EAelorEquipmentSlot::Melee && Definition && Definition->Slot == Slot;
-    const bool bRanged = Slot == EAelorEquipmentSlot::Ranged && Id == FAelorInventory::PatrolBow;
-    if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || (!bMelee && !bRanged)) return false;
-    if (bRanged && bEquip && !Hero->IsBowReady())
+    const bool bRanged = Slot == EAelorEquipmentSlot::Ranged && Definition && Definition->Slot == Slot;
+    const bool bArmor = Slot == EAelorEquipmentSlot::Armor && Definition && Definition->Slot == Slot;
+    if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || MeadowCombatNearby(*Hero) ||
+        (!bMelee && !bRanged && !bArmor)) return false;
+    if (bRanged && bEquip && !Hero->IsBowReady(Id))
     {
         Hero->PrimeBowAssets();
-        SetFeedback(LOCTEXT("BowPreparing", "The patrol bow is not ready. Try again in a moment."), 4.f);
+        SetFeedback(LOCTEXT("BowPreparing", "The bow is still being prepared. Try again in a moment."), 4.f);
         return false;
     }
     FAelorInventory Proposed = State.Inventory;
@@ -1433,10 +1441,10 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         return false;
     }
     const FName PreviousSword = State.Inventory.InSlot(EAelorEquipmentSlot::Melee);
-    const bool bCommitRidgeEquip = !IsRiverside() && bMelee &&
+    const bool bCommitRidgeEquip = !bMeadow && !IsRiverside() && bMelee &&
         (Id == FAelorInventory::RidgeSword || PreviousSword == FAelorInventory::RidgeSword);
     Swap(State.Inventory, Proposed);
-    if (bCommitRidgeEquip && !SaveVillageProgress())
+    if ((bMeadow && !WriteMeadowCheckpoint()) || (bCommitRidgeEquip && !SaveVillageProgress()))
     {
         Swap(State.Inventory, Proposed);
         if (PreviousSword.IsNone()) Hero->HideSwordVisual();
@@ -1457,6 +1465,11 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         CSV_EVENT_GLOBAL(TEXT("AelorOutpostSwordEquipped"));
     }
     if (IsRiverside()) bRiversidePackChanged = true;
+    else if (bMeadow)
+    {
+        bMeadowCheckpointWritten = true;
+        SetFeedback(LOCTEXT("MeadowEquipmentSaved", "Equipment saved."), 4.f);
+    }
     else if (bCommitRidgeEquip)
     {
         bCheckpointWritten = true;

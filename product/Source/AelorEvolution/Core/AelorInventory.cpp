@@ -5,6 +5,8 @@ const FName FAelorInventory::OldLamp(TEXT("OldLamp"));
 const FName FAelorInventory::PatrolSword(TEXT("PatrolSword"));
 const FName FAelorInventory::RidgeSword(TEXT("RidgeSword"));
 const FName FAelorInventory::PatrolBow(TEXT("PatrolBow"));
+const FName FAelorInventory::CaptainBow(TEXT("CaptainBow"));
+const FName FAelorInventory::RuinsWard(TEXT("RuinsWard"));
 const FName FAelorInventory::FieldArrow(TEXT("FieldArrow"));
 const FName FAelorInventory::HealingDraught(TEXT("HealingDraught"));
 
@@ -22,9 +24,17 @@ const FAelorItemDefinition* FAelorInventory::Find(FName Id)
             TEXT("/Game/UI/Texture/T_UI_Weapon_Sword_0.T_UI_Weapon_Sword_0"), 10, .84f},
         {PatrolBow, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Ranged, 1, true,
             LOCTEXT("Bow", "Patrol Bow"), LOCTEXT("BowDesc", "A short bow recovered from the outpost. Hold aim, then draw and release."),
-            TEXT("/Game/Aelor/UI/Icons65/T_Bow.T_Bow")},
+            TEXT("/Game/Aelor/UI/Icons65/T_Bow.T_Bow"), 0, 1.f,
+            TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/SkeletalMeshes/Object_41.Object_41")},
+        {CaptainBow, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Ranged, 1, false,
+            LOCTEXT("CaptainBow", "Captain's Horn Bow"), LOCTEXT("CaptainBowDesc", "A horn bow from Stone Bridge. Its longer draw delivers a heavier arrow."),
+            TEXT("/Game/Aelor/UI/Icons65/T_Bow.T_Bow"), 0, 1.f,
+            TEXT("/Game/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/SkeletalMeshes/Object_169.Object_169"), 1.15f, 12},
+        {RuinsWard, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Armor, 1, false,
+            LOCTEXT("RuinsWard", "Ruins Ward"), LOCTEXT("RuinsWardDesc", "An old protective plate recovered from the Corrupted Guardian."),
+            TEXT("/Game/FreeGameIconSampler/Scale128/fantasy/T_kite_shield.T_kite_shield"), 0, 1.f, nullptr, .89f, 0, 15},
         {FieldArrow, EAelorItemGroup::Consumables, EAelorEquipmentSlot::None, 30, false,
-            LOCTEXT("Arrows", "Field Arrows"), LOCTEXT("ArrowsDesc", "Fletched arrows stored for the Patrol Bow."),
+            LOCTEXT("Arrows", "Field Arrows"), LOCTEXT("ArrowsDesc", "Fletched arrows used by both bows."),
             TEXT("/Game/Evolution/UI/T_ArrowIcon.T_ArrowIcon")},
         {HealingDraught, EAelorItemGroup::Consumables, EAelorEquipmentSlot::None, 5, false,
             LOCTEXT("Draught", "Healing Draught"), LOCTEXT("DraughtDesc", "A village remedy that restores up to 35 health. Assign it to your quickslot to drink it."),
@@ -43,6 +53,14 @@ int32 FAelorInventory::Count(FName Id) const
     for (const auto& Stack : Definition->Group == EAelorItemGroup::Quest ? Quest : Bag)
         if (Stack.Id == Id) Total += Stack.Quantity;
     return Total;
+}
+
+int32 FAelorInventory::MitigateDamage(int32 Damage) const
+{
+    const auto* Armor = Find(InSlot(EAelorEquipmentSlot::Armor));
+    return Armor && Damage > 0
+        ? FMath::Max(1, FMath::RoundToInt(Damage * (100 - Armor->ArmorReductionPercent) / 100.f))
+        : Damage;
 }
 
 FName FAelorInventory::InSlot(EAelorEquipmentSlot Slot) const { return Equipped.FindRef(Slot); }

@@ -6,6 +6,7 @@
 #include "Chapters/Ch02_Meadow.h"
 #include "Chapters/RiversideRampage.h"
 #include "Animation/AnimInstance.h"
+#include "AnimationRuntime.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -38,7 +39,6 @@
 #define BOW_ANIM BOW_PATH "Animation/GS_HumanBowRigRanged_Bow_"
 namespace
 {
-constexpr TCHAR BowMesh[] = TEXT(BOW_PACK "SkeletalMeshes/Object_41.Object_41");
 constexpr TCHAR ArrowMeshPath[] = TEXT(BOW_PACK "StaticMeshes/Arrow_32_inch_Arrows_0.Arrow_32_inch_Arrows_0");
 constexpr TCHAR Idle[] = TEXT(BOW_ANIM "Idle.GS_HumanBowRigRanged_Bow_Idle");
 constexpr TCHAR Aim[] = TEXT(BOW_ANIM "Aiming_Idle.GS_HumanBowRigRanged_Bow_Aiming_Idle");
@@ -50,7 +50,6 @@ constexpr TCHAR FlightGlintMaterial[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoa
 constexpr TCHAR FlightGlintMesh[] = TEXT("/Engine/BasicShapes/Plane.Plane");
 constexpr TCHAR DrawSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowDraw.SW_PatrolBowDraw");
 constexpr TCHAR ReleaseSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowRelease.SW_PatrolBowRelease");
-constexpr float ChargeTime = .89f;
 constexpr float ReleaseTime = .32f;
 constexpr float Gravity = 290.f;
 constexpr float SweepRadius = 2.8f;
@@ -58,6 +57,25 @@ constexpr float PierceRecovery = 7.f;
 constexpr float PierceMinimumCharge = .65f;
 const FName LeftHand(TEXT("hand_l"));
 const FName RightHand(TEXT("hand_r"));
+const FName HornBowGrip(TEXT("Root_083"));
+
+void SeatBowGrip(USkeletalMeshComponent& Bow, const FAelorItemDefinition& Weapon,
+    const FVector& HandLocation, const FRotator& HandRotation)
+{
+    FVector Location = HandLocation;
+    if (Weapon.Id == FAelorInventory::CaptainBow)
+    {
+        const USkeletalMesh* Mesh = Bow.GetSkeletalMeshAsset();
+        const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+        const int32 GripIndex = Ref.FindBoneIndex(HornBowGrip);
+        if (GripIndex != INDEX_NONE)
+        {
+            const FVector Grip = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, GripIndex).GetLocation();
+            Location -= HandRotation.RotateVector(Grip * Bow.GetRelativeScale3D());
+        }
+    }
+    Bow.SetRelativeLocationAndRotation(Location, HandRotation);
+}
 
 template<typename T> T* Loaded(const TCHAR* Path) { return AelorArrivalAssets::FindLoaded<T>(Path); }
 
@@ -102,7 +120,7 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
     if (auto* Effect = Loaded<UParticleSystem>(FlightEffect))
     {
         FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
-            FRotator::ZeroRotator, FVector(bPierce ? .75 : .48), EAttachLocation::KeepRelativeOffset, false);
+            FRotator::ZeroRotator, FVector(bPierce ? .9 : .78), EAttachLocation::KeepRelativeOffset, false);
         if (FlightTrail)
         {
             FlightTrail->SetAbsolute(false, true, false);
@@ -123,7 +141,7 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
         Glint->SetCastShadow(false);
         Glint->SetStaticMesh(GlintMesh);
         Glint->SetMaterial(0, GlintMaterial);
-        Glint->SetWorldScale3D(FVector(bPierce ? 1.42 : 1.04, .052, 1.));
+        Glint->SetWorldScale3D(FVector(bPierce ? 2.35 : 1.95, .135, 1.));
         AddInstanceComponent(Glint);
         Glint->RegisterComponent();
         FlightGlint.Add(Glint);
@@ -139,7 +157,7 @@ void AAelorFieldArrow::UpdateFlightGlint(const FVector& Position)
     {
         FRotator Rotation = Direction.Rotation();
         Rotation.Roll = 90.f * Index;
-        FlightGlint[Index]->SetWorldLocationAndRotation(Position - Direction * (bPierce ? 52. : 37.), Rotation);
+        FlightGlint[Index]->SetWorldLocationAndRotation(Position - Direction * (bPierce ? 100. : 80.), Rotation);
     }
 }
 
@@ -265,17 +283,28 @@ void AAelorOpeningPawn::PrimeBowAssets()
 {
     if (BowAssets) return;
     TArray<FSoftObjectPath> Paths;
-    for (const TCHAR* Path : {BowMesh, ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, FlightGlintMaterial, FlightGlintMesh, DrawSound, ReleaseSound,
+    for (const FName Id : {FAelorInventory::PatrolBow, FAelorInventory::CaptainBow})
+        Paths.Emplace(FAelorInventory::Find(Id)->BowMeshPath);
+    for (const TCHAR* Path : {ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, FlightGlintMaterial, FlightGlintMesh, DrawSound, ReleaseSound,
         AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Whoosh,
         AelorSwordAssets::MetalSound, AelorSwordAssets::FleshSound}) Paths.Emplace(Path);
     BowAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
 }
 
-bool AAelorOpeningPawn::IsBowReady() const
+const FAelorItemDefinition& AAelorOpeningPawn::CurrentBow() const
 {
+    if (const auto* PC = Cast<AAelorOpeningController>(Controller))
+        if (const auto* Weapon = PC->GetOpeningState().Inventory.EquippedBow()) return *Weapon;
+    return *FAelorInventory::Find(FAelorInventory::PatrolBow);
+}
+
+bool AAelorOpeningPawn::IsBowReady(FName ItemId) const
+{
+    const auto* Weapon = ItemId.IsNone() ? &CurrentBow() : FAelorInventory::Find(ItemId);
+    if (!Weapon || !Weapon->BowMeshPath) return false;
     const auto* Hero = GetMesh()->GetSkeletalMeshAsset();
     if (!Hero || !GetMesh()->DoesSocketExist(LeftHand) || !GetMesh()->DoesSocketExist(RightHand) ||
-        !Loaded<USkeletalMesh>(BowMesh) || !Loaded<UStaticMesh>(ArrowMeshPath)) return false;
+        !Loaded<USkeletalMesh>(Weapon->BowMeshPath) || !Loaded<UStaticMesh>(ArrowMeshPath)) return false;
     for (const TCHAR* Path : {Idle, Aim, Draw, Release})
     {
         const auto* Clip = Loaded<UAnimSequence>(Path);
@@ -310,11 +339,12 @@ void AAelorOpeningPawn::SetBowActive(bool bActive)
     StopWeaponDefense();
     bBowActive = bActive;
     auto* PC = Cast<AAelorOpeningController>(Controller);
+    const auto& Weapon = CurrentBow();
     if (bActive)
     {
-        Bow->SetSkeletalMesh(Loaded<USkeletalMesh>(BowMesh));
+        Bow->SetSkeletalMesh(Loaded<USkeletalMesh>(Weapon.BowMeshPath));
         Bow->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, LeftHand);
-        Bow->SetRelativeLocationAndRotation(FVector(1, 0, 0), FRotator(0, 0, 90));
+        SeatBowGrip(*Bow, Weapon, FVector(1, 0, 0), FRotator(0, 0, 90));
         Bow->SetVisibility(true);
         UStaticMesh* ArrowAsset = Loaded<UStaticMesh>(ArrowMeshPath);
         NockedArrow->SetStaticMesh(ArrowAsset);
@@ -328,9 +358,9 @@ void AAelorOpeningPawn::SetBowActive(bool bActive)
         const bool bStow = PC && PC->GetOpeningState().Inventory.HasBowEquipped() && IsBowReady();
         if (bStow)
         {
-            Bow->SetSkeletalMesh(Loaded<USkeletalMesh>(BowMesh));
+            Bow->SetSkeletalMesh(Loaded<USkeletalMesh>(Weapon.BowMeshPath));
             Bow->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("spine_03"));
-            Bow->SetRelativeLocationAndRotation(FVector(-14.f, 0.f, 0.f), FRotator(15.f, 0.f, 120.f));
+            SeatBowGrip(*Bow, Weapon, FVector(-14.f, 0.f, 0.f), FRotator(15.f, 0.f, 120.f));
         }
         Bow->SetVisibility(bStow);
         if (PC && PC->GetOpeningState().Inventory.HasSwordEquipped())
@@ -429,7 +459,7 @@ void AAelorOpeningPawn::StartPierce()
     if (!PC || !PC->IsPlaying()) return;
     if (!PC->GetOpeningState().KnowsPierce())
     {
-        PC->NotifyBow(FText::Format(LOCTEXT("PierceUnlearned", "Learn Precision Pierce in Skills [{0}]."),
+        PC->NotifyLockedSkill(FText::Format(LOCTEXT("PierceUnlearned", "Learn Precision Pierce in Skills [{0}]."),
             SkillPanelKey().GetDisplayName(false)));
         return;
     }
@@ -464,7 +494,7 @@ void AAelorOpeningPawn::BeginBowDraw(bool bPierce)
     bBowDrawing = true;
     bPierceDrawing = bPierce;
     BowDrawStarted = GetWorld()->GetTimeSeconds();
-    if (auto* Clip = Loaded<UAnimSequence>(Draw)) PlayBowPose(Clip, false, Clip->GetPlayLength() / ChargeTime);
+    if (auto* Clip = Loaded<UAnimSequence>(Draw)) PlayBowPose(Clip, false, Clip->GetPlayLength() / CurrentBow().BowDrawSeconds);
     NockedArrow->SetVisibility(true);
     if (const UStaticMesh* NockedMeshAsset = NockedArrow->GetStaticMesh())
         if (auto* Effect = Loaded<UParticleSystem>(DrawEffect))
@@ -487,7 +517,7 @@ void AAelorOpeningPawn::BeginBowDraw(bool bPierce)
 float AAelorOpeningPawn::BowCharge() const
 {
     return bBowDrawing && GetWorld() ?
-        FMath::Clamp(static_cast<float>((GetWorld()->GetTimeSeconds() - BowDrawStarted) / ChargeTime), 0.f, 1.f) : 0.f;
+        FMath::Clamp(static_cast<float>((GetWorld()->GetTimeSeconds() - BowDrawStarted) / CurrentBow().BowDrawSeconds), 0.f, 1.f) : 0.f;
 }
 
 void AAelorOpeningPawn::ReleasePrimary()
@@ -550,7 +580,8 @@ void AAelorOpeningPawn::ReleaseBowShot()
     }
     FlyingArrows.RemoveAll([](const auto& Entry) { return !Entry.IsValid(); });
     FlyingArrows.Add(Arrow);
-    const int32 Damage = FMath::RoundToInt(bPierce ? FMath::Lerp(42.f, 74.f, Charge) : FMath::Lerp(20.f, 48.f, Charge));
+    const int32 Damage = FMath::RoundToInt(bPierce ? FMath::Lerp(42.f, 74.f, Charge) : FMath::Lerp(20.f, 48.f, Charge)) +
+        FMath::RoundToInt(Charge * CurrentBow().BowDamageBonus);
     const float Speed = bPierce ? 6900.f : FMath::Lerp(1450.f, 5900.f, Charge);
     Arrow->Launch(*this, *ArrowAsset, Direction * Speed, Damage, bPierce);
     PlaySwordSound(Loaded<USoundBase>(ReleaseSound), Muzzle, .92f, FMath::Lerp(.93f, 1.06f, Charge));
@@ -668,10 +699,12 @@ void AAelorOpeningPawn::TickBow(float Delta)
     Boom->SocketOffset.Y = FMath::FInterpTo(Boom->SocketOffset.Y, 46.f * ShoulderSign, Delta, 12.f);
     if (bBowDrawing && NockedArrow->GetStaticMesh())
     {
-        const FVector ToBow = Bow->GetComponentLocation() - BowNock->GetComponentLocation();
+        const FVector Grip = CurrentBow().Id == FAelorInventory::CaptainBow
+            ? Bow->GetSocketLocation(HornBowGrip) : Bow->GetComponentLocation();
+        const FVector ToBow = Grip - BowNock->GetComponentLocation();
         BowNock->SetWorldRotation(ArrowOrientation(*NockedArrow->GetStaticMesh(),
             ToBow.SizeSquared() > 9. ? ToBow : View->GetForwardVector()));
-        if (BowChargeEffect) BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.06f, .19f, BowCharge())));
+        if (BowChargeEffect) BowChargeEffect->SetRelativeScale3D(FVector(FMath::Lerp(.10f, .34f, BowCharge())));
     }
     if (BowReleaseEnds > 0. && GetWorld()->GetTimeSeconds() >= BowReleaseEnds) FinishBowRelease();
 }

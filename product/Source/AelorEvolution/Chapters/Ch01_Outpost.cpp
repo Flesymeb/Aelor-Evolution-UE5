@@ -383,6 +383,7 @@ bool AAelorOpeningController::TakeRouteGuardHit(AAelorMeadowGuard& GuardActor, i
     const double Now = GetWorld()->GetTimeSeconds();
     if (!IsPlaying() || !IsRouteGuardActive(GuardActor) || State.CurrentHealth <= 0 || Amount <= 0 ||
         Now < MeadowPlayerRecoveryUntil) return false;
+    Amount = State.Inventory.MitigateDamage(Amount);
     if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {
         if (Hero->IsDodgeInvulnerable()) return false;

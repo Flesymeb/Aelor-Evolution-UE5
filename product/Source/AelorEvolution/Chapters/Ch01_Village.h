@@ -176,7 +176,8 @@ public:
     virtual void UnPossessed() override;
     bool EquipSwordVisual(FName Id);
     void PrimeBowAssets();
-    bool IsBowReady() const;
+    bool IsBowReady(FName ItemId = NAME_None) const;
+    const FAelorItemDefinition& CurrentBow() const;
     bool IsBowActive() const { return bBowActive; }
     bool IsBowAiming() const { return bBowAiming; }
     bool IsBowDrawing() const { return bBowDrawing; }
@@ -216,6 +217,7 @@ public:
     virtual void Tick(float DeltaSeconds) override;
 
 private:
+    friend class UAelorOpeningSpringArm;
     void Move(const FInputActionValue& Value);
     void Look(const FInputActionValue& Value);
     void StartSprint();
@@ -415,6 +417,7 @@ public:
     bool IsBowPreparing() const;
     bool CommitBowArrow(const AAelorOpeningPawn& Hero);
     void OnBowArrowSettled();
+    void NotifyLockedSkill(FText Text) { SetFeedback(MoveTemp(Text), 2.5f, EFeedbackLane::Skill); }
     void NotifyBow(FText Text) { SetFeedback(MoveTemp(Text), 2.5f); }
     FText QuickUseGlyph() const;
     bool IsQuickUseAvailable() const;
@@ -476,6 +479,7 @@ public:
     static FText WithInteractKey(const FText& Pattern);
     FText FeedbackText() const { return Feedback; }
     bool IsSlopeCheckpointFeedback() const { return FeedbackLane == EFeedbackLane::SlopeCheckpoint; }
+    bool IsSkillFeedback() const { return FeedbackLane == EFeedbackLane::Skill; }
     bool IsDialogueFeedback() const { return FeedbackLane == EFeedbackLane::Dialogue; }
     bool IsPlaying() const { return Mode == EMode::Playing && !bMeadowCinematic; }
     FSimpleMulticastDelegate OnStateChanged;
@@ -490,7 +494,7 @@ private:
     bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();
-    enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue };
+    enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue, Skill };
     void SetFeedback(FText Text, float Seconds, EFeedbackLane Lane = EFeedbackLane::Status);
     void AwardExperience(int32 Amount);
     void BindGameInput();
@@ -578,6 +582,7 @@ private:
     AAelorOpeningLandmark* FindMeadowFocus() const;
     int32 MeadowRouteIndex() const;
     bool MeadowObjectiveIsCombat() const;
+    bool MeadowCombatNearby(const APawn& Hero) const;
     void TickMeadow();
     bool StartMeadowBossReveal(AAelorStoneBridgeCaptain& Boss);
     bool StartFinalRekindle();

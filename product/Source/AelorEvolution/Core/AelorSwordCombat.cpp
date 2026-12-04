@@ -265,7 +265,7 @@ void AAelorOpeningPawn::StartLearnedSkill(EAelorSkill Skill)
     const FAelorSkill& Definition = AelorSkill(Skill);
     if (!PC->GetOpeningState().Knows(Skill))
     {
-        PC->NotifyBow(FText::Format(
+        PC->NotifyLockedSkill(FText::Format(
             NSLOCTEXT("AelorSkills", "Unlearned", "Learn {0} in Skills [{1}]."),
             Definition.Name, SkillPanelKey().GetDisplayName(false)));
         return;

@@ -248,11 +248,11 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     Column(*Columns, *Fit(Tree, *Portrait, 250, 0), 23);
     Row(*Portrait, *Label(LOCTEXT("Aelor", "Aelor"), 25, Ivory, true));
     auto* PortraitFrame = Tree.ConstructWidget<UOverlay>();
-    PortraitFrame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(250, 314)));
+    PortraitFrame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(250, 282)));
     HeroImage = Tree.ConstructWidget<UImage>();
     auto* HeroPlace = PortraitFrame->AddChildToOverlay(HeroImage);
     HeroPlace->SetPadding(FMargin(12));
-    Row(*Portrait, *Fit(Tree, *PortraitFrame, 250, 314), 6);
+    Row(*Portrait, *Fit(Tree, *PortraitFrame, 250, 282), 6);
     MeleeButton = NewButton(TEXT("PackMeleeSlot"),
         FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Melee));
     MeleeText = Label(FText::GetEmpty(), 17);
@@ -263,6 +263,11 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     RangedText = Label(FText::GetEmpty(), 17);
     PutLabel(*RangedButton, *RangedText);
     Row(*Portrait, *Fit(Tree, *RangedButton, 250, 40), 5);
+    ArmorButton = NewButton(TEXT("PackArmorSlot"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::ShowSlot, EAelorEquipmentSlot::Armor));
+    ArmorText = Label(FText::GetEmpty(), 17);
+    PutLabel(*ArmorButton, *ArmorText);
+    Row(*Portrait, *Fit(Tree, *ArmorButton, 250, 40), 5);
 
     PackQuickText = Label(FText::GetEmpty(), 15, Brass);
     PackQuickText->SetAutoWrapText(true);
@@ -352,8 +357,15 @@ void UAelorInventoryPanel::Refresh()
         : LOCTEXT("MeleeEmpty", "Melee   Empty"));
     MeleeButton->SetToolTipText(EquippedSword ? EquippedSword->Name : FText::GetEmpty());
     MeleeButton->SetIsEnabled(Record.HasSwordEquipped());
-    RangedText->SetText(Record.HasBowEquipped() ? LOCTEXT("RangedWithBow", "Ranged   Patrol Bow") : LOCTEXT("RangedEmpty", "Ranged   Empty"));
-    RangedButton->SetIsEnabled(Record.HasBowEquipped());
+    const auto* EquippedBow = Record.EquippedBow();
+    RangedText->SetText(EquippedBow ? FText::Format(LOCTEXT("RangedWithBow", "Ranged   {0}"), EquippedBow->Name)
+        : LOCTEXT("RangedEmpty", "Ranged   Empty"));
+    RangedButton->SetToolTipText(EquippedBow ? EquippedBow->Name : FText::GetEmpty());
+    RangedButton->SetIsEnabled(EquippedBow != nullptr);
+    const auto* EquippedArmor = FAelorInventory::Find(Record.InSlot(EAelorEquipmentSlot::Armor));
+    ArmorText->SetText(EquippedArmor ? FText::Format(LOCTEXT("ArmorWithWard", "Armor   {0}"), EquippedArmor->Name)
+        : LOCTEXT("ArmorEmpty", "Armor   Empty"));
+    ArmorButton->SetIsEnabled(EquippedArmor != nullptr);
     const auto* Item = FAelorInventory::Find(Selected);
     const bool bDraught = Selected == FAelorInventory::HealingDraught;
     const bool bBound = Record.QuickItem == FAelorInventory::HealingDraught;
@@ -368,8 +380,10 @@ void UAelorInventoryPanel::Refresh()
     NameText->SetText(Item ? Item->Name : LOCTEXT("NoSelection", "No item selected"));
     DetailText->SetText(Item ? Item->Description : LOCTEXT("SelectHelp", "Choose an item to see what you are carrying."));
     const bool bSword = Item && Item->Slot == EAelorEquipmentSlot::Melee;
-    const bool bBow = Selected == FAelorInventory::PatrolBow;
-    const bool bEquipped = Item && (bSword || bBow) && Record.InSlot(Item->Slot) == Selected;
+    const bool bBow = Item && Item->Slot == EAelorEquipmentSlot::Ranged;
+    const bool bArmor = Item && Item->Slot == EAelorEquipmentSlot::Armor;
+    const bool bEquipment = bSword || bBow || bArmor;
+    const bool bEquipped = bEquipment && Record.InSlot(Item->Slot) == Selected;
     FText Info;
     if (Item && Item->bProtected)
         Info = bEquipped ? LOCTEXT("EquippedProtected", "Equipped · Cannot be discarded") : LOCTEXT("Protected", "Cannot be discarded");
@@ -384,12 +398,26 @@ void UAelorInventoryPanel::Refresh()
                 Info, EquippedSword->SwordDamageBonus + FAelorItemDefinition::LightStrikeDamage, EquippedSword->SwordDamageBonus + FAelorItemDefinition::FinisherDamage,
                 FMath::RoundToInt(EquippedSword->SwordSwingRate * 100.f));
     }
+    if (bBow)
+    {
+        FNumberFormattingOptions Seconds;
+        Seconds.SetMinimumFractionalDigits(2);
+        Seconds.SetMaximumFractionalDigits(2);
+        Info = FText::Format(LOCTEXT("BowStats", "Full draw   {0} s\nFull-draw damage   {1}"),
+            FText::AsNumber(Item->BowDrawSeconds, &Seconds), 48 + Item->BowDamageBonus);
+        if (EquippedBow && !bEquipped)
+            Info = FText::Format(LOCTEXT("BowComparison", "{0}\nEquipped   {1} s   ·   {2} damage"),
+                Info, FText::AsNumber(EquippedBow->BowDrawSeconds, &Seconds), 48 + EquippedBow->BowDamageBonus);
+    }
+    if (bArmor)
+        Info = FText::Format(LOCTEXT("ArmorStats", "Incoming damage reduced by {0}%"), Item->ArmorReductionPercent);
     StateText->SetText(Info);
-    SwordAction->SetVisibility(bSword || bBow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    SwordAction->SetVisibility(bEquipment ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     SwordActionText->SetText(bBow
         ? (bEquipped ? LOCTEXT("UnequipBow", "Unequip bow") : LOCTEXT("EquipBow", "Equip in ranged slot"))
-        : (bEquipped ? LOCTEXT("Unequip", "Unequip sword") : LOCTEXT("Equip", "Equip in melee slot")));
-    if ((bSword || bBow) && Cells.IsValidIndex(Selection))
+        : bArmor ? (bEquipped ? LOCTEXT("UnequipArmor", "Unequip armor") : LOCTEXT("EquipArmor", "Equip in armor slot"))
+            : (bEquipped ? LOCTEXT("Unequip", "Unequip sword") : LOCTEXT("Equip", "Equip in melee slot")));
+    if (bEquipment && Cells.IsValidIndex(Selection))
         Cells[Selection]->SetNavigationRuleExplicit(EUINavigation::Right, SwordAction);
 }
 
@@ -451,15 +479,15 @@ void UAelorInventoryPanel::ChangeEquipment()
     if (!Record.Bag.IsValidIndex(Selection)) return;
     const FName Id = Record.Bag[Selection].Id;
     const auto* Item = FAelorInventory::Find(Id);
-    if (!Item || (Item->Slot != EAelorEquipmentSlot::Melee && Item->Slot != EAelorEquipmentSlot::Ranged)) return;
+    if (!Item || Item->Group != EAelorItemGroup::Equipment || Item->Slot == EAelorEquipmentSlot::None) return;
     if (PC->SetInventoryEquipment(Id, Item->Slot, Record.InSlot(Item->Slot) != Id))
     {
         Refresh();
         CaptureHero();
         StatusText->SetText(PC->FeedbackText());
     }
-    else StatusText->SetText(PC->IsBowPreparing() && Id == FAelorInventory::PatrolBow
-        ? LOCTEXT("BowPreparing", "Preparing the patrol bow. Try again in a moment.")
+    else StatusText->SetText(PC->IsBowPreparing() && Item->Slot == EAelorEquipmentSlot::Ranged
+        ? LOCTEXT("BowPreparing", "Preparing the bow. Try again in a moment.")
         : LOCTEXT("NotChanged", "Equipment cannot be changed during an encounter."));
 }
 

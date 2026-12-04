@@ -44,6 +44,7 @@ struct FMeadowSite
     FText Title, Clear;
     int32 DefeatXP;
     int32 BeaconXP;
+    const TCHAR* RewardItem = nullptr;
 };
 
 const FMeadowSite Sites[] = {
@@ -51,10 +52,10 @@ const FMeadowSite Sites[] = {
         NAME_None, LOCTEXT("Slope", "Slope Beacon"), LOCTEXT("ClearSlope", "Clear the slope camp"), 3600, 2050},
     {TEXT("Meadow_StoneBridgeBeacon"), TEXT("Meadow_StoneBridgeCaptain"), TEXT("Meadow_StoneBridgeCheckpoint"),
         TEXT("Meadow_StoneBridgeNav"), TEXT("Meadow_CaptainReward"), LOCTEXT("Bridge", "Stone Bridge Beacon"),
-        LOCTEXT("ClearBridge", "Defeat the Stone Bridge Captain"), 4700, 3100},
+        LOCTEXT("ClearBridge", "Defeat the Stone Bridge Captain"), 4700, 3100, TEXT("CaptainBow")},
     {TEXT("Meadow_RuinsBeacon"), TEXT("Meadow_CorruptedGuardian"), TEXT("Meadow_RuinsCheckpoint"),
         TEXT("Meadow_RuinsNav"), TEXT("Meadow_GuardianReward"), LOCTEXT("Ruins", "Ruins Beacon"),
-        LOCTEXT("ClearRuins", "Defeat the Corrupted Guardian"), 6700, 4500}
+        LOCTEXT("ClearRuins", "Defeat the Corrupted Guardian"), 6700, 4500, TEXT("RuinsWard")}
 };
 const FName SlopeIds[] = {Sites[0].Enemy, TEXT("Meadow_SlopeHound"),
     TEXT("Meadow_SlopeShield"), TEXT("Meadow_SlopeArcher")};
@@ -416,6 +417,16 @@ int32 AAelorOpeningController::MeadowRouteIndex() const
     return INDEX_NONE;
 }
 
+bool AAelorOpeningController::MeadowCombatNearby(const APawn& Hero) const
+{
+    if (!IsMeadow()) return false;
+    const auto* Target = Cast<AAelorMeadowGuard>(MeadowObjective());
+    return !MeadowAttackOwners.IsEmpty() ||
+        (BridgeWyvern.IsValid() && !BridgeWyvern->IsDefeated() && FVector::DistSquared2D(
+            Hero.GetActorLocation(), BridgeWyvern->GetActorLocation()) < FMath::Square(1800.)) ||
+        (Target && FVector::DistSquared2D(Hero.GetActorLocation(), Target->GetActorLocation()) < FMath::Square(1800.));
+}
+
 bool AAelorOpeningController::MeadowObjectiveIsCombat() const
 {
     return Cast<AAelorMeadowGuard>(MeadowObjective()) != nullptr;
@@ -540,7 +551,7 @@ void AAelorOpeningController::SpawnMeadowReward(int32 Index)
     auto* Reward = GetWorld()->SpawnActor<AAelorMeadowBeacon>(Site->GetActorLocation(), Site->GetActorRotation(), Spawn);
     if (!Reward) return;
     Reward->Tags.Add(RewardId);
-    Reward->ConfigureReward();
+    Reward->ConfigureReward(FName(Sites[Index].RewardItem));
     Node.Reward = Reward;
 }
 
@@ -841,7 +852,9 @@ FText AAelorOpeningController::MeadowPrompt() const
     for (int32 Index = 0; Index < MeadowEncounters.Num(); ++Index)
     {
         const auto& Node = MeadowEncounters[Index];
-        if (Node.Reward.Get() == Target) return WithInteractKey(LOCTEXT("UseReward", "{0}   Take healing draught"));
+        if (Node.Reward.Get() == Target)
+            if (const auto* Item = FAelorInventory::Find(FName(Sites[Index].RewardItem)))
+                return FText::Format(LOCTEXT("UseReward", "{0}   Take {1}"), AelorControls::GetKey(EKeys::E).GetDisplayName(), Item->Name);
         if (Node.Lamp.Get() != Target) continue;
         if (MeadowLit.Contains(Sites[Index].Beacon)) return WithInteractKey(LOCTEXT("RetryMeadowSave", "{0}   Retry checkpoint"));
         return IsMeadowEncounterCleared(Index) ? WithInteractKey(LOCTEXT("UseLamp", "{0}   Rekindle with the Old Lamp"))
@@ -865,17 +878,27 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         const auto& Site = Sites[Index];
         if (Node.Reward.Get() == &Target)
         {
-            if (MeadowClaimed.Contains(Site.Reward)) return;
-            if (!State.Inventory.TryAdd(FAelorInventory::HealingDraught, 1))
+            const auto* Item = FAelorInventory::Find(FName(Site.RewardItem));
+            if (!Item || MeadowClaimed.Contains(Site.Reward)) return;
+            FAelorInventory BeforeClaim = State.Inventory;
+            if (!State.Inventory.TryAdd(Item->Id, 1))
             {
-                SetFeedback(LOCTEXT("MeadowPackFull", "Pack full. The draught stays here."), 3.f);
+                SetFeedback(LOCTEXT("MeadowPackFull", "Pack full. The gear stays here."), 3.f);
                 return;
             }
             MeadowClaimed.Add(Site.Reward);
+            if (!WriteMeadowCheckpoint())
+            {
+                State.Inventory = MoveTemp(BeforeClaim);
+                MeadowClaimed.Remove(Site.Reward);
+                SetFeedback(LOCTEXT("MeadowLootRetry", "Checkpoint unavailable. The gear stays here."), 4.f);
+                return;
+            }
+            bMeadowCheckpointWritten = true;
             Target.Destroy();
             Node.Reward.Reset();
-            bMeadowCheckpointWritten = WriteMeadowCheckpoint();
-            SetFeedback(LOCTEXT("MeadowLoot", "Healing draught acquired."), 3.f);
+            UpdateFocus();
+            SetFeedback(FText::Format(LOCTEXT("MeadowLoot", "{0} added to your pack."), Item->Name), 3.f);
             return;
         }
         if (Node.Lamp.Get() != &Target) continue;
@@ -1349,7 +1372,7 @@ bool AAelorOpeningController::HasRiversideBeaconHistory(const TSet<FName>& Lit)
 
 bool AAelorOpeningController::WriteMeadowCheckpoint()
 {
-    if (!IsMeadow() || MeadowDefeated.IsEmpty()) return false;
+    if (!IsMeadow() || (MeadowDefeated.IsEmpty() && !bMeadowRunHasCheckpoint)) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Version = UAelorOpeningSave::CurrentVersion;
     Save->ChapterId = UChapterDirectorSubsystem::MeadowId;

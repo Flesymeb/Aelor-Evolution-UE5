@@ -23,6 +23,10 @@ struct FAelorItemDefinition
     static constexpr int32 FinisherDamage = 40;
     int32 SwordDamageBonus = 0;
     float SwordSwingRate = 1.f;
+    const TCHAR* BowMeshPath = nullptr;
+    float BowDrawSeconds = .89f;
+    int32 BowDamageBonus = 0;
+    int32 ArmorReductionPercent = 0;
 };
 
 USTRUCT()
@@ -42,6 +46,8 @@ struct FAelorInventory
     static const FName PatrolSword;
     static const FName RidgeSword;
     static const FName PatrolBow;
+    static const FName CaptainBow;
+    static const FName RuinsWard;
     static const FName FieldArrow;
     static constexpr int32 BowChestArrows = 12;
     static const FName HealingDraught;
@@ -60,7 +66,9 @@ struct FAelorInventory
     bool TryClaimOpeningChest();
     bool TryClaimBowChest();
     bool TrySpendFieldArrow();
-    bool HasBowEquipped() const { return InSlot(EAelorEquipmentSlot::Ranged) == PatrolBow; }
+    const FAelorItemDefinition* EquippedBow() const { return Find(InSlot(EAelorEquipmentSlot::Ranged)); }
+    bool HasBowEquipped() const { return EquippedBow() != nullptr; }
+    int32 MitigateDamage(int32 Damage) const;
     bool TrySetEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
     bool TryBindQuickItem(FName Id);
     bool TryConsumeQuickItem(FName Expected);

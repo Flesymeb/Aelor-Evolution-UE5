@@ -3,6 +3,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/OverlapResult.h"
@@ -34,7 +35,7 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const FVector Focus = Threat ? FMath::Lerp(Torso, Threat->GetActorLocation() + FVector(0, 0, 30), .48) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
     const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), -29., 16.);
-    const double YawLimit = Threat ? 64. : 18.;
+    const double YawLimit = Threat ? 85. : 18.;
     const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, Sight.Yaw), -YawLimit, YawLimit);
     ClosePitchOffset = FMath::FInterpConstantTo(ClosePitchOffset, Pitch * CloseOffset, DeltaTime, 65.f);
     CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * CloseOffset, DeltaTime, 65.f);
@@ -73,20 +74,28 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     const auto* Hero = Cast<AAelorOpeningPawn>(GetOwner());
     const auto* Controller = Hero ? Cast<AAelorOpeningController>(Hero->GetController()) : nullptr;
     const AActor* Threat = Controller && !Hero->IsBowAiming() ? Controller->VillageCameraThreat() : nullptr;
-    TArray<FVector, TInlineAllocator<4>> NearbyBodies;
+    struct FCameraBody
+    {
+        FVector Center;
+        double Radius;
+        double HalfHeight;
+    };
+    TArray<FCameraBody, TInlineAllocator<4>> NearbyBodies;
     if (Threat)
     {
-        Query.AddIgnoredActor(Threat);
         TArray<FOverlapResult> Overlaps;
         GetWorld()->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity,
             FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(520.f), Query);
         for (const FOverlapResult& Overlap : Overlaps)
         {
-            const auto* NearbyPawn = Cast<APawn>(Overlap.GetActor());
-            if (!NearbyPawn) continue;
-            NearbyBodies.AddUnique(NearbyPawn->GetActorLocation() + FVector(0, 0, 28));
+            const auto* NearbyPawn = Cast<ACharacter>(Overlap.GetActor());
+            const auto* Capsule = NearbyPawn ? NearbyPawn->GetCapsuleComponent() : nullptr;
+            if (!Capsule || Capsule != Overlap.GetComponent()) continue;
+            NearbyBodies.Add({Capsule->GetComponentLocation(),
+                Capsule->GetScaledCapsuleRadius(), Capsule->GetScaledCapsuleHalfHeight()});
             Query.AddIgnoredActor(NearbyPawn);
         }
+        Query.AddIgnoredActor(Threat);
     }
     const FVector ClearDesired = SweepTo(Desired);
     const float SafeFraction = FMath::Clamp(
@@ -101,29 +110,29 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         return FMath::Min(FMath::PointDistToSegment(HeroCenter, LensPosition, ThreatCenter),
             FMath::PointDistToSegment(ThreatCenter, LensPosition, HeroCenter));
     };
-    // Score occlusion against torso and weapon height. A center-only test lets
-    // a foreground guard cover the sword even when its center clears the ray.
-    const auto BodyObstruction = [&](const FVector& LensPosition, const FVector& Subject, const FVector& Body)
-    {
-        const FVector TorsoRay = Subject - LensPosition;
-        const double Along = FVector::DotProduct(Body - LensPosition, TorsoRay) /
-            FMath::Max(1., TorsoRay.SizeSquared());
-        if (Along <= 0. || Along >= 1.) return 0.;
-        const FVector Offset = Body - (LensPosition + Along * TorsoRay);
-        const double Clearance = FVector(Offset.X, Offset.Y, Offset.Z * .52).Size();
-        return 1. - FMath::SmoothStep(45., 90., Clearance);
-    };
-    const FVector SwordSide = Hero ? Hero->GetActorRightVector() * 31. : FVector::ZeroVector;
-    const FVector WeaponRead = HeroCenter + SwordSide - FVector::UpVector * 44.;
+    const FVector WeaponRead = Hero && Hero->Sword->IsVisible()
+        ? Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel)
+        : HeroCenter - FVector::UpVector * 44.;
+    const FVector BladeMid = Hero && Hero->Sword->IsVisible()
+        ? FMath::Lerp(WeaponRead, Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip), .5)
+        : WeaponRead;
     const auto FightObstruction = [&](const FVector& LensPosition)
     {
-        double Amount = FMath::Max(BodyObstruction(LensPosition, HeroCenter, ThreatCenter),
-            BodyObstruction(LensPosition, WeaponRead, ThreatCenter));
-        for (const FVector& Body : NearbyBodies)
+        double Amount = 0.;
+        for (const FCameraBody& Body : NearbyBodies)
         {
-            Amount = FMath::Max3(Amount, BodyObstruction(LensPosition, HeroCenter, Body),
-                BodyObstruction(LensPosition, ThreatCenter, Body));
-            Amount = FMath::Max(Amount, BodyObstruction(LensPosition, WeaponRead, Body));
+            // Weight vertical clearance by the actual guard capsule and
+            // sample the visible blade as well as the combatants' torsos.
+            const double HeightRatio = Body.Radius / FMath::Max(Body.HalfHeight, 1.);
+            const FVector Scale(1., 1., HeightRatio);
+            const FVector From = (LensPosition - Body.Center) * Scale;
+            for (const FVector& Subject : {HeroCenter, WeaponRead, BladeMid, ThreatCenter})
+            {
+                const FVector To = (Subject - Body.Center) * Scale;
+                if (To.SizeSquared() < FMath::Square(Body.Radius)) continue;
+                const double Clearance = FMath::PointDistToSegment(FVector::ZeroVector, From, To);
+                Amount = FMath::Max(Amount, 1. - FMath::SmoothStep(Body.Radius, Body.Radius + 55., Clearance));
+            }
         }
         return Amount;
     };
@@ -132,8 +141,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     const auto ForegroundDistance = [&](const FVector& LensPosition)
     {
         double Distance = FVector::Distance(LensPosition, ThreatCenter);
-        for (const FVector& Body : NearbyBodies)
-            Distance = FMath::Min(Distance, FVector::Distance(LensPosition, Body));
+        for (const FCameraBody& Body : NearbyBodies)
+            Distance = FMath::Min(Distance, FVector::Distance(LensPosition, Body.Center));
         return Distance;
     };
     const float Foreground = Threat ? 1.f - FMath::SmoothStep(195.f, 325.f,
@@ -161,12 +170,6 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             Score += bObscured ? -155. : 475. * FMath::SmoothStep(28.f, 100.f, PairSeparation(Position));
             Score -= 4.5 * FMath::Max(0., 290. - ForegroundDistance(Position));
             Score -= 730. * FightObstruction(Position);
-            for (const FVector& Body : NearbyBodies)
-            {
-                const double BodyClearance = FMath::Min(FMath::PointDistToSegment(Body, Position, HeroCenter),
-                    FMath::PointDistToSegment(Body, Position, ThreatCenter));
-                Score -= 150. * (1. - FMath::SmoothStep(40., 95., BodyClearance));
-            }
             Score -= 2.8 * FMath::Max(0., 150. - HeroDistance);
         }
         return Score;

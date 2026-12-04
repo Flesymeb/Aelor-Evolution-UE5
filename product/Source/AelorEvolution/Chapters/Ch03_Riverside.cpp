@@ -666,6 +666,7 @@ bool AAelorOpeningController::TakeRiversideHit(AAelorRiversideRampage& Boss, int
         FVector::DistSquared2D(RiversideArenaCenter, GetPawn()->GetActorLocation()) >
             FMath::Square(AAelorRiversideRampage::Leash)) return false;
 
+    Damage = State.Inventory.MitigateDamage(Damage);
     bool bGuarded = false;
     if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {

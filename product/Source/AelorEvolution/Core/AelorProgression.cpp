@@ -4,9 +4,9 @@
 TConstArrayView<FAelorSkill> AelorSkills()
 {
     static const FAelorSkill Skills[] = {
-        {EAelorSkill::Whirlwind, 2, 5, 1, EKeys::Z, TEXT("T_SwordIcon"), LOCTEXT("Whirlwind", "Whirlwind Slash"),
+        {EAelorSkill::Whirlwind, 2, 5, 1, EKeys::Z, TEXT("T_Whirlwind"), LOCTEXT("Whirlwind", "Whirlwind Slash"),
             LOCTEXT("WhirlwindDesc", "Spin through three sweeping cuts with the equipped sword."), 6.f},
-        {EAelorSkill::Cleave, 4, 10, 2, EKeys::X, TEXT("T_SwordIcon"), LOCTEXT("Cleave", "Heavy Cleave"),
+        {EAelorSkill::Cleave, 4, 10, 2, EKeys::X, TEXT("T_HeavyCleave"), LOCTEXT("Cleave", "Heavy Cleave"),
             LOCTEXT("CleaveDesc", "Wind up a heavy sword strike that breaks a raised guard."), 8.f},
         {EAelorSkill::Pierce, 1, 15, 3, EKeys::Q, TEXT("T_ArrowIcon"), LOCTEXT("Pierce", "Precision Pierce"),
             LOCTEXT("PierceDesc", "While aiming, hold and release to pierce lined-up foes. Cover and shields stop the arrow."), 7.f},

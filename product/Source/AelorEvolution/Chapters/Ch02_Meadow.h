@@ -40,7 +40,7 @@ public:
     virtual void BeginPlay() override;
     void SetLit(bool bLit, bool bPresent);
     void ConfigurePillar();
-    void ConfigureReward();
+    void ConfigureReward(FName ItemId = NAME_None);
     void FlashRouteLight();
     void ResetRouteLight();
     void PrimePillar();
