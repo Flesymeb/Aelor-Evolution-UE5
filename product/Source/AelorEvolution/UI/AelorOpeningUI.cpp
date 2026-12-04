@@ -1158,6 +1158,19 @@ void UAelorRouteHealthWidget::SetStatus(const FText& EnemyName, float Fraction)
     if (Fill) Fill->SetPercent(Fraction);
 }
 
+TOptional<FBox2D> UAelorOpeningHUD::HealingSlotBounds(const FVector2D& ViewportSize) const
+{
+    if (!IsVisible() || !QuickSlotPosition) return {};
+    const UWidget* SlotWidget = QuickSlotPosition->Content.Get();
+    if (!SlotWidget || !SlotWidget->IsVisible()) return {};
+
+    const FVector2D Size = SlotWidget->GetDesiredSize();
+    if (Size.IsNearlyZero()) return {};
+    const FVector2D TopLeft = ViewportSize * QuickSlotPosition->GetAnchors().Minimum +
+        QuickSlotPosition->GetPosition() - Size * QuickSlotPosition->GetAlignment();
+    return FBox2D(TopLeft, TopLeft + Size);
+}
+
 void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
 {
     Super::NativeTick(Geometry, Delta);
@@ -1279,8 +1292,8 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())
             ReserveWidget(*Label);
     if (SkillRow->IsVisible()) ReserveWidget(*SkillRow);
-    if (const UWidget* QuickSlot = QuickSlotPosition->Content; QuickSlot && QuickSlot->IsVisible())
-        ReserveWidget(*QuickSlot);
+    if (const TOptional<FBox2D> HealingBounds = HealingSlotBounds(Size))
+        Reserved.Emplace(HealingBounds->Min - MarkerPadding, HealingBounds->Max + MarkerPadding);
     if (PlayerVitalsGroup && PlayerVitalsGroup->IsVisible()) ReserveWidget(*PlayerVitalsGroup);
 
     if (const auto* Bar = Target->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible())

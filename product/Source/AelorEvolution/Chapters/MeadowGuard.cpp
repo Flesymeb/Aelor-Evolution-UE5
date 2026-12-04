@@ -732,7 +732,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 return {};
             const FVector2D Size = FVector2D(Component->GetDrawSize()) / FMath::Min(1., Scale);
             const FVector2D Origin = Anchor - Size * Component->GetPivot();
-            for (const double Row : {0., -1., 1., -2.})
+            for (const double Row : {0., -1., 1., -2., -3.})
             {
                 const FVector2D Position = Origin + FVector2D(0., Row * (Size.Y + 5.));
                 const FBox2D Box(Position, Position + Size);
@@ -747,7 +747,10 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             return {};
         };
 
-        TArray<FBox2D, TInlineAllocator<3>> Occupied;
+        TArray<FBox2D, TInlineAllocator<4>> Occupied;
+        if (const UAelorOpeningHUD* OpeningHUD = PC->HUD.Get())
+            if (const TOptional<FBox2D> Slot = OpeningHUD->HealingSlotBounds(Viewport))
+                Occupied.Add(Slot->ExpandBy(8.));
         if (PC->OutpostGuards.FindRef(OutpostId).Get() == this)
         {
             TArray<const AAelorMeadowGuard*, TInlineAllocator<3>> Earlier;

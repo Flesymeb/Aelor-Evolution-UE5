@@ -87,6 +87,8 @@ UCLASS()
 class UAelorOpeningHUD : public UUserWidget
 {
     GENERATED_BODY()
+public:
+    TOptional<FBox2D> HealingSlotBounds(const FVector2D& ViewportSize) const;
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
     virtual void NativeConstruct() override;

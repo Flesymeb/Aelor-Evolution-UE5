@@ -121,8 +121,10 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
     InitializeFlight(Mesh, InitialVelocity, InDamage);
     if (auto* Effect = Loaded<UParticleSystem>(FlightEffect))
     {
+        const bool bHornBow = Shooter.CurrentBow().Id == FAelorInventory::CaptainBow;
+        const double TrailScale = bPierce ? 2.15 : (bHornBow ? 3.4 : 1.85);
         FlightTrail = UGameplayStatics::SpawnEmitterAttached(Effect, GetRootComponent(), NAME_None, FVector::ZeroVector,
-            FRotator::ZeroRotator, FVector(bPierce ? 2.15 : 1.85), EAttachLocation::KeepRelativeOffset, false);
+            FRotator::ZeroRotator, FVector(TrailScale), EAttachLocation::KeepRelativeOffset, false);
         if (FlightTrail)
         {
             FlightTrail->SetAbsolute(false, true, false);
