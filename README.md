@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 41</summary>
+
+
+### Planner
+
+Cycle 41 pairs readable Patrol Bow feedback with safe arrow resupply on the Village-to-Meadow route. It assigns six repairs, including the rejected Outpost fence camera and the new Gate waypoint overlap.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 40</summary>
 
 
