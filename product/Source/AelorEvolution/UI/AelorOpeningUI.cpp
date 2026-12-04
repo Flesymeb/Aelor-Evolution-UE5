@@ -1031,7 +1031,7 @@ void UAelorOpeningHUD::RefreshState()
     const int32 QuickStock = State.Inventory.Count(Bound);
     QuickKey->SetText(PC->QuickUseGlyph());
     QuickIcon->SetVisibility(QuickStock > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
-    QuickIcon->SetOpacity(PC->IsQuickUseAvailable() ? 1.f : .55f);
+    QuickIcon->SetRenderOpacity(PC->IsQuickUseAvailable() ? 1.f : .55f);
     QuickCount->SetText(QuickStock > 0 ? FText::Format(LOCTEXT("QuickStock", "×{0}"), FText::AsNumber(QuickStock))
         : LOCTEXT("QuickVacant", "–"));
     Vitals->SetText(FText::Format(LOCTEXT("VitalsReadout", "{0} / {1}"), State.CurrentHealth, State.MaxHealth));
@@ -1176,6 +1176,11 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     Super::NativeTick(Geometry, Delta);
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !PC->IsPlaying() || !Marker || !PC->GetPawn()) return;
+    if (QuickIcon->IsVisible())
+    {
+        const float Opacity = PC->IsQuickUseAvailable() ? 1.f : .55f;
+        if (QuickIcon->GetRenderOpacity() != Opacity) QuickIcon->SetRenderOpacity(Opacity);
+    }
     RefreshBoss(Delta);
     ProgressionRewardRemaining = FMath::Max(0.f, ProgressionRewardRemaining - Delta);
     ProgressionReward->SetRenderOpacity(FMath::Min(ProgressionRewardRemaining, 1.f));

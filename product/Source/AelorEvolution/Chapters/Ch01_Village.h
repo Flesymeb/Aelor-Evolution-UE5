@@ -212,6 +212,8 @@ public:
     void StopSprint();
     void CancelDraught();
     void PrimeDraughtAssets();
+    bool IsDraughtActionReady() const;
+    bool AreDraughtAssetsReady() const;
     FText QuickUseGlyph() const;
     void CommitDraughtEffect(const UAnimMontage* Source);
     void PlayContact(const FVector& At, bool bSolid);
@@ -260,6 +262,7 @@ private:
     void FinishBowRelease();
     bool CanAimBow() const;
     void UseDraught();
+    UAnimSequence* FindDraughtClip() const;
     void TickDraught();
     void EndDraught(bool bInterrupted);
     void PrimeSwordAssets();
@@ -733,6 +736,8 @@ private:
     TWeakObjectPtr<AAelorOpeningLandmark> Chest;
     TWeakObjectPtr<AAelorOpeningLandmark> Focus;
     FOpeningState ArrivalProgress;
+    TOptional<FOpeningState> VillageRetryProgress;
+    bool bVillageRetrySaved = false;
     struct FMeadowEncounter
     {
         TWeakObjectPtr<AActor> GuardSite;

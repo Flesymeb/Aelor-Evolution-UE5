@@ -27,9 +27,11 @@ private:
     TWeakObjectPtr<AAelorOpeningPawn> SourcePawn;
     TWeakObjectPtr<AAelorMeadowGuard> EnemySource;
     FVector FlightVelocity = FVector::ZeroVector;
+    FVector LaunchLocation = FVector::ZeroVector;
     int32 Damage = 0;
     float RemainingFlight = 2.2f;
     TArray<TWeakObjectPtr<AActor>, TInlineAllocator<4>> PiercedTargets;
     bool bPierce = false;
+    bool bHornRibbon = false;
     bool bFinished = false;
 };

@@ -31,7 +31,11 @@ Cycle 50 prioritizes the two rejected retests for Outpost sword framing and dayl
 
 ### Developer
 
-No summary has been published.
+# Cycle 50 summary
+
+The Win64 Editor loaded five modules. PIE verified recovery from a failed Outpost autosave and a quickslot that follows action readiness. A Patrol Bow shot from an earned pickup spent one arrow, and Continue retained 11 arrows and all three guard defeats. Fresh New Game reached two guard defeats twice. The continuous first-shot route, retreat camera obstruction, and directional Horn flight at 46.1 m remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 

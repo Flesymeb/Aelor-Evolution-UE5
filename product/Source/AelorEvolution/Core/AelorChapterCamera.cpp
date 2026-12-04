@@ -64,18 +64,18 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     const FVector Side = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorCloseCamera), false, GetOwner());
     const FCollisionShape Lens = FCollisionShape::MakeSphere(ProbeSize);
-    const auto SweepTo = [&](const FVector& Destination)
+    const auto SweepFrom = [&](const FVector& Start, const FVector& Destination)
     {
         FHitResult CameraHit, VisibilityHit;
-        const bool bCameraHit = GetWorld()->SweepSingleByChannel(CameraHit, Origin, Destination,
+        const bool bCameraHit = GetWorld()->SweepSingleByChannel(CameraHit, Start, Destination,
             FQuat::Identity, ProbeChannel, Lens, Query);
         // Thin Village props can block the view without blocking the Camera channel.
-        const bool bVisibilityHit = GetWorld()->SweepSingleByChannel(VisibilityHit, Origin, Destination,
+        const bool bVisibilityHit = GetWorld()->SweepSingleByChannel(VisibilityHit, Start, Destination,
             FQuat::Identity, ECC_Visibility, Lens, Query);
         if (!bCameraHit && !bVisibilityHit) return Destination;
         const FHitResult& Closest = bCameraHit && (!bVisibilityHit || CameraHit.Time <= VisibilityHit.Time)
             ? CameraHit : VisibilityHit;
-        return Closest.bStartPenetrating ? Origin : FVector(Closest.Location);
+        return Closest.bStartPenetrating ? Start : FVector(Closest.Location);
     };
 
     const auto* Hero = Cast<AAelorOpeningPawn>(GetOwner());
@@ -131,7 +131,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         AddPoseSample(*Hero->GetMesh(), TEXT("spine_03"), 31., HeroSilhouette);
         AddPoseSample(*Hero->GetMesh(), TEXT("upperarm_l"), 23., HeroSilhouette);
     }
-    const FVector ClearDesired = SweepTo(Desired);
+    const FVector ClearDesired = SweepFrom(Origin, Desired);
     const float SafeFraction = FMath::Clamp(
         static_cast<float>(FVector::Distance(Origin, ClearDesired) / FullDistance), 0.f, 1.f);
     // Retract immediately. Recover the regular shoulder gradually as the wall clears.
@@ -207,10 +207,27 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     };
     const float Foreground = Threat ? 1.f - FMath::SmoothStep(195.f, 325.f,
         static_cast<float>(ForegroundDistance(Base))) : 0.f;
+    const auto BehindTimber = [&](const FVector& LensPosition, const FVector& Subject)
+    {
+        return GetWorld()->LineTraceTestByChannel(LensPosition, Subject, ECC_Visibility, Query);
+    };
     const float BodyCover = Threat ? static_cast<float>(FightObstruction(Base)) : 0.f;
-    const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground), BodyCover);
+    const float GripCover = Threat && BehindTimber(Base, WeaponHand) ? 1.f : BodyCover;
+    const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground), GripCover);
     CloseOffset = FMath::FInterpTo(CloseOffset, Reframe, DeltaTime, 12.f);
     if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
+
+    // Test elevated offsets from a clear vertical pivot. A diagonal sweep
+    // from the shoulders can hit the fence before reaching the open angle above it.
+    const auto SweepTo = [&](const FVector& Destination)
+    {
+        const FVector Direct = SweepFrom(Origin, Destination);
+        if (!Threat || Destination.Z - Origin.Z < 65. || Direct.Equals(Destination, 1.)) return Direct;
+        const FVector Pivot = SweepFrom(Origin, FVector(Origin.X, Origin.Y, Destination.Z));
+        const FVector Raised = SweepFrom(Pivot, Destination);
+        return FVector::DistSquared(Raised, Destination) < FVector::DistSquared(Direct, Destination)
+            ? Raised : Direct;
+    };
 
     // Score rear clearance first so a free shoulder keeps both the hero and the space ahead in frame.
     const auto Clearance = [&](const FVector& Position)
@@ -270,12 +287,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double Score = Clearance(Position);
         if (Threat)
         {
-            const auto IsBehindCover = [&](const FVector& Subject)
-            {
-                return GetWorld()->LineTraceTestByChannel(Position, Subject, ECC_Visibility, Query);
-            };
-            if (IsBehindCover(WeaponHand)) Score -= 680.;
-            if (IsBehindCover(BladeMid)) Score -= 380.;
+            if (BehindTimber(Position, WeaponHand)) Score -= 950.;
+            if (BehindTimber(Position, BladeMid)) Score -= 510.;
         }
         return Score;
     };

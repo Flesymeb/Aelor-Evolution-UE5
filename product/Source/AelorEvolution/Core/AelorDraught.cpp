@@ -91,16 +91,32 @@ void AAelorOpeningPawn::PrimeDraughtAssets()
     DraughtAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
 }
 
+bool AAelorOpeningPawn::IsDraughtActionReady() const
+{
+    return FPlatformTime::Seconds() >= GameplayInputResumedAt && !IsBusyForInventory();
+}
+
+UAnimSequence* AAelorOpeningPawn::FindDraughtClip() const
+{
+    auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(DrinkClip);
+    const USkeletalMesh* HeroMesh = GetMesh()->GetSkeletalMeshAsset();
+    return Clip && HeroMesh && Clip->GetSkeleton() == HeroMesh->GetSkeleton() ? Clip : nullptr;
+}
+
+bool AAelorOpeningPawn::AreDraughtAssetsReady() const
+{
+    return (!DraughtAssets || DraughtAssets->HasLoadCompleted()) && FindDraughtClip();
+}
+
 void AAelorOpeningPawn::UseDraught()
 {
     auto* PC = Cast<AAelorOpeningController>(Controller);
-    if (!PC || bDrinking || FPlatformTime::Seconds() < GameplayInputResumedAt || !PC->CanStartDraught(*this)) return;
+    if (!PC || !PC->CanStartDraught(*this)) return;
     StopWeaponDefense();
     PrimeDraughtAssets();
     if (DraughtAssets && !DraughtAssets->HasLoadCompleted()) { PC->NotifyDraughtLoading(); return; }
-    auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(DrinkClip);
-    USkeletalMesh* HeroMesh = GetMesh()->GetSkeletalMeshAsset();
-    if (!Clip || !HeroMesh || Clip->GetSkeleton() != HeroMesh->GetSkeleton())
+    UAnimSequence* Clip = FindDraughtClip();
+    if (!Clip)
     {
         PC->NotifyDraughtUnavailable();
         return;
@@ -193,8 +209,12 @@ FText AAelorOpeningController::QuickUseGlyph() const
 
 bool AAelorOpeningController::IsQuickUseAvailable() const
 {
-    return IsPlaying() && State.CurrentHealth > 0 && State.CurrentHealth < State.MaxHealth &&
-        State.Inventory.QuickItem == FAelorInventory::HealingDraught;
+    const auto* Hero = GetPawn<AAelorOpeningPawn>();
+    return IsPlaying() && Hero && !Director()->IsPending() &&
+        State.CurrentHealth > 0 && State.CurrentHealth < State.MaxHealth &&
+        State.Inventory.QuickItem == FAelorInventory::HealingDraught &&
+        State.Inventory.Count(FAelorInventory::HealingDraught) > 0 &&
+        Hero->IsDraughtActionReady() && Hero->AreDraughtAssetsReady();
 }
 
 bool AAelorOpeningController::CanStartDraught(const AAelorOpeningPawn& Hero)
@@ -211,12 +231,14 @@ bool AAelorOpeningController::CanStartDraught(const AAelorOpeningPawn& Hero)
         SetFeedback(LOCTEXT("FullHealth", "Already at full health."), 2.f);
         return false;
     }
-    return !Hero.IsBusyForInventory();
+    return Hero.IsDraughtActionReady();
 }
 
 bool AAelorOpeningController::ApplyDraught(const AAelorOpeningPawn& Hero)
 {
-    if (!IsQuickUseAvailable() || GetPawn() != &Hero || Director()->IsPending() ||
+    // Commit runs inside the active drink montage, when starting another drink is locked.
+    if (!IsPlaying() || GetPawn() != &Hero || Director()->IsPending() ||
+        State.CurrentHealth <= 0 || State.CurrentHealth >= State.MaxHealth ||
         !State.Inventory.TryConsumeQuickItem(FAelorInventory::HealingDraught)) return false;
     const int32 Before = State.CurrentHealth;
     State.CurrentHealth = FMath::Min(State.MaxHealth, State.CurrentHealth + Healing);

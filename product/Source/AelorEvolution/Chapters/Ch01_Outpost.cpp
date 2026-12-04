@@ -459,18 +459,28 @@ bool AAelorOpeningController::TakeRouteGuardHit(AAelorMeadowGuard& GuardActor, i
 void AAelorOpeningController::RestoreOutpostCheckpoint()
 {
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.CurrentHealth != 0) return;
-    FOpeningState Saved;
-    FName SavedChapter;
-    if (!ReadCheckpoint(Saved, SavedChapter) || SavedChapter != UChapterDirectorSubsystem::VillageId ||
-        !VillageSwordCheckpoint.IsValid()) return;
-    auto* Anchor = HasClearedOutpost(Saved) && OutpostCheckpoint.IsValid()
-        ? OutpostCheckpoint.Get() : VillageSwordCheckpoint.Get();
+    if (!VillageRetryProgress.IsSet())
+    {
+        SetFeedback(LOCTEXT("NoRetryCheckpoint", "No safe checkpoint is available. Return to Title to recover."), 0.f);
+        TogglePause();
+        return;
+    }
+    FOpeningState Saved = VillageRetryProgress.GetValue();
     Saved.CurrentHealth = Saved.MaxHealth;
-    if (!SpawnAt(*Anchor, Saved, BowChest.Get(), Chest.Get())) return;
+    const APlayerStart* Anchor = HasClearedOutpost(Saved) ? OutpostCheckpoint.Get() : VillageSwordCheckpoint.Get();
+    const bool bRestored = Anchor && SpawnAt(*Anchor, Saved, BowChest.Get(), Chest.Get());
+    const APlayerStart* Fallback = VillageSwordCheckpoint.Get();
+    if (!bRestored && (!Fallback || Fallback == Anchor || !SpawnAt(*Fallback, Saved, BowChest.Get(), Chest.Get())))
+    {
+        SetFeedback(LOCTEXT("RetryBlocked", "Checkpoint blocked. Return to Title to recover."), 0.f);
+        TogglePause();
+        return;
+    }
     ClearOutpostRuntime(false);
     ClearRidge(false);
     State = MoveTemp(Saved);
-    bCheckpointWritten = true;
+    bCheckpointWritten = bVillageRetrySaved;
+    MeadowPlayerRecoveryUntil = 0.;
     BindGameInput();
     PrimeOutpost();
     if (State.bBowChestClaimed)
@@ -481,7 +491,10 @@ void AAelorOpeningController::RestoreOutpostCheckpoint()
     if (!State.Inventory.QuickItem.IsNone())
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
     UpdateFocus();
-    SetFeedback(LOCTEXT("Restored", "Back at the last safe checkpoint."), 4.f);
+    SetFeedback(bVillageRetrySaved ? LOCTEXT("Restored", "Back at the last safe checkpoint.") :
+        LOCTEXT("RestoredUnsaved", "Retrying from the sword checkpoint. Campaign autosave is still unavailable."), 5.f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Outpost retry restored journal_saved=%d health=%d defeats=%d"),
+        bVillageRetrySaved, State.CurrentHealth, State.OutpostDefeats.Num());
 }
 
 void AAelorOpeningController::OnRouteGuardDefeated(AAelorMeadowGuard& GuardActor)

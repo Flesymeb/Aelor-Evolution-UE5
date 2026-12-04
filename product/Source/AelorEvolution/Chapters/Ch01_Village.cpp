@@ -993,6 +993,14 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
     ActiveChapter = ArrivalChapter;
     bCheckpointWritten = bContinueRequested;
+    VillageRetryProgress.Reset();
+    bVillageRetrySaved = false;
+    if (ActiveChapter == UChapterDirectorSubsystem::VillageId && State.Step == EOpeningStep::Checkpoint &&
+        State.Ending == EAelorEnding::None)
+    {
+        VillageRetryProgress = State;
+        bVillageRetrySaved = bCheckpointWritten;
+    }
     bFirstEquipPending = false;
     bFirstSwordDrawQueued = false;
     Feedback = FText::GetEmpty();
@@ -1538,6 +1546,14 @@ bool AAelorOpeningController::SaveVillageProgress()
     Save->ChapterId = ActiveChapter;
     Save->CheckpointId = State.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
     Save->Progress = State;
-    return WriteCampaignJournal(*Save);
+    const bool bSaved = WriteCampaignJournal(*Save);
+    if (bSaved || !VillageRetryProgress.IsSet())
+    {
+        // The first safe sword checkpoint can still be used within this run
+        // if the journal write fails. A later failed transaction keeps it intact.
+        VillageRetryProgress = State;
+        bVillageRetrySaved = bSaved;
+    }
+    return bSaved;
 }
 #undef LOCTEXT_NAMESPACE
