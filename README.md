@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 39</summary>
+
+
+### Planner
+
+Cycle 39 targets keyboard Continue, persistent gameplay controls and visible checkpoint recovery. It also assigns the Village camera, Outpost navigation evidence and Meadow Gate presentation, building on Cycle 38’s verified mouse Continue and Meadow handoff repairs.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 38</summary>
 
 
