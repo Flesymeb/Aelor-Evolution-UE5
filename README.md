@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 25 | 144 | 169 |
+| 23 | 146 | 169 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 50 is partial. Independent PIE verified failed-autosave recovery and draught readiness, and both closures were submitted. The Outpost camera still loses sword framing and the Horn Bow trail becomes a fleck in bright sky. The fresh route timed out during combat. A separate earned pickup verified Patrol Bow equip, first release and Continue with 11 arrows.
+
+Recorded status: `partial`.
 
 </details>
 
