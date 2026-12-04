@@ -70,7 +70,7 @@ TSharedRef<SWidget> UAelorSkillPanel::RebuildWidget()
     ScaleSlot->SetOffsets(FMargin(30));
     auto* Frame = Tree.ConstructWidget<UOverlay>();
     Scale->AddChild(Frame);
-    auto* FrameArt = Frame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(720, 495)));
+    auto* FrameArt = Frame->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_MenuFrame"), true, FVector2D(940, 610)));
     FrameArt->SetHorizontalAlignment(HAlign_Fill);
     FrameArt->SetVerticalAlignment(VAlign_Fill);
     auto* Body = Tree.ConstructWidget<UVerticalBox>();
@@ -78,40 +78,44 @@ TSharedRef<SWidget> UAelorSkillPanel::RebuildWidget()
     Row(*Body, AelorTheme::Text(Tree, LOCTEXT("Title", "Skills"), 30.f, FLinearColor(.95f, .78f, .48f), true), 0);
     Balance = AelorTheme::Text(Tree, FText::GetEmpty(), 18.f);
     Row(*Body, Balance, 6);
-    auto* PierceRow = Tree.ConstructWidget<UHorizontalBox>();
-    auto* Icon = Tree.ConstructWidget<USizeBox>();
-    Icon->SetWidthOverride(56);
-    Icon->SetHeightOverride(56);
-    auto* IconArt = Tree.ConstructWidget<UOverlay>();
-    Icon->AddChild(IconArt);
-    IconArt->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_IconSlot"), true, FVector2D(56, 56)));
-    IconArt->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_ArrowIcon"), false, FVector2D(40, 40)))->SetPadding(FMargin(8));
-    PierceRow->AddChildToHorizontalBox(Icon);
-    auto* Description = Tree.ConstructWidget<UVerticalBox>();
-    PierceRow->AddChildToHorizontalBox(Description)->SetPadding(FMargin(16, 0, 0, 0));
-    Row(*Description, AelorTheme::Text(Tree, LOCTEXT("Pierce", "Precision Pierce"), 23.f), 0);
-    auto* PierceDescription = AelorTheme::Text(Tree,
-        LOCTEXT("PierceDescription", "One charged arrow pierces lined-up foes. Cover and shields stop it."), 16.f);
-    PierceDescription->SetWrapTextAt(515.f);
-    Row(*Description, PierceDescription, 4);
-    Row(*Body, PierceRow, 19);
-    if (const auto* Hero = Cast<AAelorOpeningPawn>(GetOwningPlayerPawn()))
-        Row(*Body, AelorTheme::Text(Tree, FText::Format(
-            LOCTEXT("PierceBinding", "While aiming, hold and release {0}"), Hero->PierceGlyph()), 16.f), 6);
-    Learn = Tree.ConstructWidget<UButton>(UButton::StaticClass(), TEXT("LearnPrecisionPierce"));
-    LearnLabel = ButtonLabel(Tree, *Learn, FText::GetEmpty());
-    Learn->OnClicked.AddDynamic(this, &ThisClass::ConfirmPierce);
-    auto* LearnSlot = Body->AddChildToVerticalBox(Learn);
-    LearnSlot->SetHorizontalAlignment(HAlign_Left);
-    LearnSlot->SetPadding(FMargin(0, 10, 0, 0));
+    const auto* Hero = Cast<AAelorOpeningPawn>(GetOwningPlayerPawn());
+    using FConfirm = void (UAelorSkillPanel::*)();
+    const FConfirm ConfirmActions[] = {&ThisClass::ConfirmWhirlwind, &ThisClass::ConfirmCleave,
+        &ThisClass::ConfirmPierce, &ThisClass::ConfirmFire, &ThisClass::ConfirmLightning};
+    for (const FAelorSkill& Skill : AelorSkills())
+    {
+        auto* SkillRow = Tree.ConstructWidget<UHorizontalBox>();
+        auto* IconArt = Tree.ConstructWidget<UOverlay>();
+        IconArt->AddChildToOverlay(AelorTheme::Image(Tree, TEXT("T_IconSlot"), true, FVector2D(52, 52)));
+        IconArt->AddChildToOverlay(AelorTheme::Image(Tree, *Skill.Icon.ToString(), false, FVector2D(36, 36)))
+            ->SetPadding(FMargin(8));
+        SkillRow->AddChildToHorizontalBox(IconArt)->SetVerticalAlignment(VAlign_Center);
+        auto* Description = Tree.ConstructWidget<UVerticalBox>();
+        auto* DescriptionSlot = SkillRow->AddChildToHorizontalBox(Description);
+        DescriptionSlot->SetPadding(FMargin(12, 0, 12, 0));
+        DescriptionSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+        Row(*Description, AelorTheme::Text(Tree, Hero ? FText::Format(
+            LOCTEXT("SkillTitle", "{0}  [{1}]"), Skill.Name, Hero->SkillGlyph(Skill.Id)) : Skill.Name, 21.f), 0);
+        auto* Detail = AelorTheme::Text(Tree, Skill.Description, 16.f);
+        Detail->SetWrapTextAt(515.f);
+        Row(*Description, Detail, 2);
+        auto* Learn = Tree.ConstructWidget<UButton>();
+        LearnButtons.Add(Learn);
+        LearnLabels.Add(ButtonLabel(Tree, *Learn, FText::GetEmpty()));
+        static const FName ConfirmNames[] = {GET_FUNCTION_NAME_CHECKED(ThisClass, ConfirmWhirlwind),
+            GET_FUNCTION_NAME_CHECKED(ThisClass, ConfirmCleave), GET_FUNCTION_NAME_CHECKED(ThisClass, ConfirmPierce),
+            GET_FUNCTION_NAME_CHECKED(ThisClass, ConfirmFire), GET_FUNCTION_NAME_CHECKED(ThisClass, ConfirmLightning)};
+        const int32 Index = static_cast<int32>(Skill.Id);
+        Learn->OnClicked.__Internal_AddDynamic(this, ConfirmActions[Index], ConfirmNames[Index]);
+        auto* ButtonWidth = Tree.ConstructWidget<USizeBox>();
+        ButtonWidth->SetWidthOverride(245);
+        ButtonWidth->AddChild(Learn);
+        SkillRow->AddChildToHorizontalBox(ButtonWidth)->SetVerticalAlignment(VAlign_Center);
+        Row(*Body, SkillRow, 12);
+    }
     Notice = AelorTheme::Text(Tree, FText::GetEmpty(), 17.f);
     Notice->SetVisibility(ESlateVisibility::Collapsed);
-    Row(*Body, Notice, 6);
-    Row(*Body, AelorTheme::Text(Tree, LOCTEXT("OtherSkills", "Other techniques"), 20.f), 17);
-    Row(*Body, AelorTheme::Text(Tree, LOCTEXT("PlannedSword", "Whirlwind Slash · Level 5 · 1 point     |     Heavy Cleave · Level 10 · 2 points"), 16.f), 5);
-    Row(*Body, AelorTheme::Text(Tree, LOCTEXT("PlannedLamp", "Fire · Level 20 · 4 points     |     Lightning · Level 25 · 5 points"), 16.f), 3);
-    Row(*Body, AelorTheme::Text(Tree, LOCTEXT("Planned", "These techniques are currently unavailable."), 16.f,
-        FLinearColor(.75f, .68f, .57f)), 3);
+    Row(*Body, Notice, 8);
     auto* Back = Tree.ConstructWidget<UButton>(UButton::StaticClass(), TEXT("CloseSkills"));
     ButtonLabel(Tree, *Back, LOCTEXT("Back", "Back"));
     Back->OnClicked.AddDynamic(this, &ThisClass::Close);
@@ -128,24 +132,30 @@ void UAelorSkillPanel::Refresh()
     const auto& State = PC->GetOpeningState();
     Balance->SetText(FText::Format(LOCTEXT("Balance", "Level {0}  ·  {1} skill {1}|plural(one=point,other=points)"),
         State.Level, State.SkillPoints));
-    const bool bEligible = State.Level >= FOpeningState::PierceLevel;
-    const bool bEnoughPoints = State.SkillPoints >= FOpeningState::PierceCost;
-    Learn->SetIsEnabled(!State.KnowsPierce() && bEligible && bEnoughPoints);
-    LearnLabel->SetText(State.KnowsPierce() ? LOCTEXT("Learned", "Learned") :
-        !bEligible ? LOCTEXT("Locked", "Requires level 15 · 3 points") :
-        !bEnoughPoints ? LOCTEXT("Short", "Requires 3 skill points") : LOCTEXT("Learn", "Learn · 3 points"));
+    for (const FAelorSkill& Skill : AelorSkills())
+    {
+        const int32 Index = static_cast<int32>(Skill.Id);
+        const bool bKnown = State.Knows(Skill.Id);
+        const bool bEligible = State.Level >= Skill.Level;
+        const bool bEnoughPoints = State.SkillPoints >= Skill.Cost;
+        LearnButtons[Index]->SetIsEnabled(!bKnown && bEligible && bEnoughPoints);
+        LearnLabels[Index]->SetText(bKnown ? LOCTEXT("Learned", "Learned") : !bEligible ?
+            FText::Format(LOCTEXT("Locked", "Level {0} · {1} {1}|plural(one=point,other=points)"), Skill.Level, Skill.Cost) :
+            !bEnoughPoints ? FText::Format(LOCTEXT("Short", "Requires {0} {0}|plural(one=point,other=points)"), Skill.Cost) :
+            FText::Format(LOCTEXT("Learn", "Learn · {0} {0}|plural(one=point,other=points)"), Skill.Cost));
+    }
 }
 
-void UAelorSkillPanel::ConfirmPierce()
+void UAelorSkillPanel::Confirm(EAelorSkill Skill)
 {
     if (auto* PC = GetOwningPlayer<AAelorOpeningController>())
     {
-        const FText Result = PC->LearnPierce();
+        const FText Result = PC->LearnSkill(Skill);
         Notice->SetText(Result);
         Notice->SetVisibility(Result.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     }
     Refresh();
-    if (!Learn->GetIsEnabled()) SetKeyboardFocus();
+    if (!LearnButtons[static_cast<int32>(Skill)]->GetIsEnabled()) SetKeyboardFocus();
 }
 
 void UAelorSkillPanel::Close()
@@ -233,13 +243,14 @@ void AAelorOpeningController::CloseSkills()
     BindGameInput();
 }
 
-FText AAelorOpeningController::LearnPierce()
+FText AAelorOpeningController::LearnSkill(EAelorSkill Id)
 {
-    if (Mode != EMode::Skills || State.KnowsPierce() || State.Level < FOpeningState::PierceLevel ||
-        State.SkillPoints < FOpeningState::PierceCost) return FText::GetEmpty();
+    const FAelorSkill& Skill = AelorSkill(Id);
+    if (Mode != EMode::Skills || State.Knows(Id) || State.Level < Skill.Level ||
+        State.SkillPoints < Skill.Cost) return FText::GetEmpty();
 
-    State.ActiveSkills |= FOpeningState::PrecisionPierce;
-    State.SkillPoints -= FOpeningState::PierceCost;
+    State.ActiveSkills |= Skill.SaveBit;
+    State.SkillPoints -= Skill.Cost;
     bool bSaved;
     if (IsMeadow())
         bSaved = WriteMeadowCheckpoint();
@@ -249,15 +260,15 @@ FText AAelorOpeningController::LearnPierce()
         bSaved = SaveVillageProgress();
     if (!bSaved)
     {
-        State.ActiveSkills &= ~FOpeningState::PrecisionPierce;
-        State.SkillPoints += FOpeningState::PierceCost;
+        State.ActiveSkills &= ~Skill.SaveBit;
+        State.SkillPoints += Skill.Cost;
         return LOCTEXT("SaveFailed", "Checkpoint unavailable. Try learning again.");
     }
     if (IsMeadow()) bMeadowCheckpointWritten = true;
     else if (IsRiverside()) bRiversideSavePending = false;
     else bCheckpointWritten = true;
     OnStateChanged.Broadcast();
-    UE_LOG(LogTemp, Display, TEXT("Aelor: learned Precision Pierce at level %d points=%d"), State.Level, State.SkillPoints);
-    return LOCTEXT("Saved", "Precision Pierce learned and saved.");
+    UE_LOG(LogTemp, Display, TEXT("Aelor: learned %s at level %d points=%d"), *Skill.Name.ToString(), State.Level, State.SkillPoints);
+    return FText::Format(LOCTEXT("Saved", "{0} learned and saved."), Skill.Name);
 }
 #undef LOCTEXT_NAMESPACE

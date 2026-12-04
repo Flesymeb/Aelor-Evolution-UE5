@@ -113,12 +113,18 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         const double Clearance = FVector(Offset.X, Offset.Y, Offset.Z * .52).Size();
         return 1. - FMath::SmoothStep(45., 90., Clearance);
     };
+    const FVector SwordSide = Hero ? Hero->GetActorRightVector() * 31. : FVector::ZeroVector;
+    const FVector WeaponRead = HeroCenter + SwordSide - FVector::UpVector * 44.;
     const auto FightObstruction = [&](const FVector& LensPosition)
     {
-        double Amount = BodyObstruction(LensPosition, HeroCenter, ThreatCenter);
+        double Amount = FMath::Max(BodyObstruction(LensPosition, HeroCenter, ThreatCenter),
+            BodyObstruction(LensPosition, WeaponRead, ThreatCenter));
         for (const FVector& Body : NearbyBodies)
+        {
             Amount = FMath::Max3(Amount, BodyObstruction(LensPosition, HeroCenter, Body),
                 BodyObstruction(LensPosition, ThreatCenter, Body));
+            Amount = FMath::Max(Amount, BodyObstruction(LensPosition, WeaponRead, Body));
+        }
         return Amount;
     };
     const float Contraction = 1.f - FMath::SmoothStep(165.f, 270.f, static_cast<float>(FullDistance * ArmFraction));
@@ -188,6 +194,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double Score = Clearance(ClearView);
         if (Threat)
         {
+            if (GetWorld()->LineTraceTestByChannel(ClearView, WeaponRead, ECC_Visibility, Query)) Score -= 480.;
             const double CandidateSide = FVector::DotProduct(ClearView - Base, Side);
             // Avoid swinging across the fight as the attack owner changes between guards.
             if (PreviousSide * CandidateSide < 0.)
@@ -219,6 +226,12 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         const FVector RaisedRear = Origin + (Rear * 1.65 + FVector::UpVector * 255.) * CloseOffset;
         Consider(RaisedRear + OrbitSide * .72);
         Consider(RaisedRear - OrbitSide * .72);
+        // When the fence shortens rear travel, look across the fight from
+        // either flank so the foreground body can clear the weapon side.
+        const FVector Lateral = Side * (310. * CloseOffset);
+        const FVector Flank = Origin + FVector::UpVector * (157. * CloseOffset) + Rear * (.55 * CloseOffset);
+        Consider(Flank + Lateral);
+        Consider(Flank - Lateral);
     }
 
     if (Threat)

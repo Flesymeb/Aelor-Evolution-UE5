@@ -13,6 +13,7 @@
 #include "GameFramework/GameUserSettings.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/Paths.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
@@ -72,7 +73,9 @@ FSlateBrush Art(const TCHAR* Key, bool bSlice, FVector2D Size)
     Brush.Margin = FMargin(.2f);
     const FString Path = FCString::Strcmp(Key, TEXT("T_TitleBackdrop")) == 0
         ? TEXT("/Game/Aelor/Frontend/Art/T_HomewardValley.T_HomewardValley")
-        : FString::Printf(TEXT("/Game/Evolution/UI/%s.%s"), Key, Key);
+        : FCString::Strncmp(Key, TEXT("/Game/"), 6) == 0
+            ? FString::Printf(TEXT("%s.%s"), Key, *FPaths::GetCleanFilename(Key))
+            : FString::Printf(TEXT("/Game/Evolution/UI/%s.%s"), Key, Key);
     if (auto* Texture = LoadObject<UTexture2D>(nullptr, *Path))
     {
         Brush.SetResourceObject(Texture);
@@ -842,26 +845,33 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         At(*Panel, *Left, FVector2D(0, 1), FVector2D(0, 1), FVector2D(37, -38));
 
         auto* Growth = WidgetTree->ConstructWidget<UVerticalBox>();
-        PierceSlot = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PrecisionPierceSlot"));
-        PierceSlot->SetVisibility(ESlateVisibility::Collapsed);
-        PierceSlot->SetToolTipText(LOCTEXT("PrecisionPierce", "Precision Pierce"));
-        PierceSlot->AddChildToOverlay(Image(*WidgetTree, TEXT("T_IconSlot"), true, FVector2D(64, 64)));
-        PierceIcon = Image(*WidgetTree, TEXT("T_ArrowIcon"), false, FVector2D(40, 40));
-        PierceSlot->AddChildToOverlay(PierceIcon)->SetPadding(FMargin(12, 9, 12, 15));
-        PierceKey = Text(*WidgetTree, FText::GetEmpty(), 14.f, Gold);
-        auto* PierceBadge = PierceSlot->AddChildToOverlay(PierceKey);
-        PierceBadge->SetHorizontalAlignment(HAlign_Right);
-        PierceBadge->SetVerticalAlignment(VAlign_Bottom);
-        PierceBadge->SetPadding(FMargin(0, 0, 7, 4));
-        PierceTime = Text(*WidgetTree, FText::GetEmpty(), 17.f);
-        auto* PierceRow = WidgetTree->ConstructWidget<UHorizontalBox>();
-        PierceRow->SetVisibility(ESlateVisibility::Collapsed);
-        auto* TimeBox = PierceRow->AddChildToHorizontalBox(PierceTime);
-        TimeBox->SetVerticalAlignment(VAlign_Center);
-        TimeBox->SetPadding(FMargin(0, 0, 10, 0));
-        auto* PierceBox = PierceRow->AddChildToHorizontalBox(PierceSlot);
-        PierceBox->SetVerticalAlignment(VAlign_Center);
-        AddLine(*Growth, *PierceRow, 0, HAlign_Right);
+        SkillRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+        for (const FAelorSkill& Skill : AelorSkills())
+        {
+            const FName Name = Skill.Id == EAelorSkill::Pierce ? TEXT("PrecisionPierceSlot") :
+                FName(*FString::Printf(TEXT("LearnedSkillSlot%d"), static_cast<int32>(Skill.Id)));
+            auto* Frame = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), Name);
+            SkillSlots.Add(Frame);
+            Frame->SetVisibility(ESlateVisibility::Collapsed);
+            Frame->SetToolTipText(Skill.Name);
+            Frame->AddChildToOverlay(Image(*WidgetTree, TEXT("T_IconSlot"), true, FVector2D(58, 58)));
+            auto* Icon = Image(*WidgetTree, *Skill.Icon.ToString(), false, FVector2D(35, 35));
+            SkillIcons.Add(Icon);
+            Frame->AddChildToOverlay(Icon)->SetPadding(FMargin(11, 9, 12, 14));
+            auto* KeyLabel = Text(*WidgetTree, FText::GetEmpty(), 13.f, Gold);
+            SkillKeys.Add(KeyLabel);
+            auto* Badge = Frame->AddChildToOverlay(KeyLabel);
+            Badge->SetHorizontalAlignment(HAlign_Right);
+            Badge->SetVerticalAlignment(VAlign_Bottom);
+            Badge->SetPadding(FMargin(0, 0, 6, 4));
+            auto* Time = Text(*WidgetTree, FText::GetEmpty(), 16.f);
+            SkillTimes.Add(Time);
+            auto* TimeLabel = Frame->AddChildToOverlay(Time);
+            TimeLabel->SetHorizontalAlignment(HAlign_Center);
+            TimeLabel->SetVerticalAlignment(VAlign_Center);
+            SkillRow->AddChildToHorizontalBox(Frame)->SetPadding(FMargin(3, 0, 0, 0));
+        }
+        AddLine(*Growth, *SkillRow, 0, HAlign_Right);
         SkillStatus = Text(*WidgetTree, FText::GetEmpty(), 16.f, Gold);
         AddLine(*Growth, *SkillStatus, 0, HAlign_Right);
         ProgressionReward = Text(*WidgetTree, FText::GetEmpty(), 20.f, Gold);
@@ -909,24 +919,29 @@ int32 UAelorOpeningHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
     const FWidgetStyle& Style, bool bParentEnabled) const
 {
     const int32 ContentLayer = Super::NativePaint(Args, Geometry, CullingRect, DrawElements, Layer, Style, bParentEnabled);
-    if (!PierceSlot || !PierceSlot->IsVisible() || PierceCooldownFraction <= 0.f) return ContentLayer;
-    const FGeometry& SlotGeometry = PierceSlot->GetCachedGeometry();
-    const FVector2D Size = SlotGeometry.GetLocalSize();
-    if (Size.X <= 0. || Size.Y <= 0.) return ContentLayer;
-
-    const FVector2D Center = GetCachedGeometry().AbsoluteToLocal(SlotGeometry.LocalToAbsolute(Size * .5));
-    const double Radius = FMath::Min(Size.X, Size.Y) * .38;
-    const int32 Segments = FMath::Max(1, FMath::CeilToInt(48.f * PierceCooldownFraction));
-    TArray<FVector2D> Points;
-    Points.Reserve(Segments + 1);
-    for (int32 Index = 0; Index <= Segments; ++Index)
+    bool bDrawn = false;
+    for (int32 Index = 0; Index < SkillSlots.Num(); ++Index)
     {
-        const double Angle = UE_TWO_PI * PierceCooldownFraction * Index / Segments;
-        Points.Add(Center + Radius * FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)));
+        const float Fraction = SkillCooldownFractions[Index];
+        if (!SkillSlots[Index]->IsVisible() || Fraction <= 0.f) continue;
+        const FGeometry& SlotGeometry = SkillSlots[Index]->GetCachedGeometry();
+        const FVector2D Size = SlotGeometry.GetLocalSize();
+        if (Size.X <= 0. || Size.Y <= 0.) continue;
+        const FVector2D Center = Geometry.AbsoluteToLocal(SlotGeometry.LocalToAbsolute(Size * .5));
+        const double Radius = FMath::Min(Size.X, Size.Y) * .38;
+        const int32 Segments = FMath::Max(1, FMath::CeilToInt(48.f * Fraction));
+        TArray<FVector2D> Points;
+        Points.Reserve(Segments + 1);
+        for (int32 Segment = 0; Segment <= Segments; ++Segment)
+        {
+            const double Angle = UE_TWO_PI * Fraction * Segment / Segments;
+            Points.Add(Center + Radius * FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)));
+        }
+        FSlateDrawElement::MakeLines(DrawElements, ContentLayer + 1, Geometry.ToPaintGeometry(),
+            Points, ESlateDrawEffect::None, Gold * Style.GetColorAndOpacityTint(), true, 2.5f);
+        bDrawn = true;
     }
-    FSlateDrawElement::MakeLines(DrawElements, ContentLayer + 1, Geometry.ToPaintGeometry(),
-        Points, ESlateDrawEffect::None, Gold * Style.GetColorAndOpacityTint(), true, 2.5f);
-    return ContentLayer + 1;
+    return ContentLayer + (bDrawn ? 1 : 0);
 }
 
 void UAelorOpeningHUD::NativeConstruct()
@@ -1164,31 +1179,30 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
 
     const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
     const bool bAiming = Hero && Hero->IsBowAiming();
-    const bool bKnowsPierce = Hero && PC->GetOpeningState().KnowsPierce();
-    const auto PierceVisibility = bKnowsPierce ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
-    PierceSlot->SetVisibility(PierceVisibility);
-    PierceSlot->GetParent()->SetVisibility(PierceVisibility);
-    SkillStatus->SetVisibility(!bKnowsPierce && Hero ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-    const float PreviousPierceFraction = PierceCooldownFraction;
-    PierceCooldownFraction = 0.f;
-    if (bKnowsPierce)
+    SkillStatus->SetVisibility(Hero ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    if (Hero)
+        SkillStatus->SetText(FText::Format(LOCTEXT("OpenSkillsHint", "Skills [{0}]"),
+            Hero->SkillPanelKey().GetDisplayName(false)));
+    bool bHasSkill = false;
+    bool bCooldownChanged = false;
+    for (const FAelorSkill& Skill : AelorSkills())
     {
-        const float Remaining = Hero->PierceCooldown();
-        PierceCooldownFraction = Hero->PierceCooldownFraction(Remaining);
-        PierceKey->SetText(Hero->PierceGlyph());
-        PierceTime->SetText(Remaining > 0.f
-            ? FText::Format(LOCTEXT("PierceSeconds", "{0} s"), FMath::CeilToInt(Remaining))
-            : FText::GetEmpty());
-        PierceIcon->SetRenderOpacity(Remaining == 0.f && Hero->CanDrawPierce() ? 1.f : .48f);
+        const int32 Index = static_cast<int32>(Skill.Id);
+        const bool bKnown = Hero && PC->GetOpeningState().Knows(Skill.Id);
+        SkillSlots[Index]->SetVisibility(bKnown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+        bHasSkill |= bKnown;
+        const float Remaining = bKnown ? Hero->SkillCooldown(Skill.Id) : 0.f;
+        const float Fraction = FMath::Clamp(Remaining / Skill.Cooldown, 0.f, 1.f);
+        bCooldownChanged |= SkillCooldownFractions[Index] != Fraction;
+        SkillCooldownFractions[Index] = Fraction;
+        if (!bKnown) continue;
+        SkillKeys[Index]->SetText(Hero->SkillGlyph(Skill.Id));
+        SkillTimes[Index]->SetText(Remaining > 0.f ?
+            FText::Format(LOCTEXT("SkillSeconds", "{0}"), FMath::CeilToInt(Remaining)) : FText::GetEmpty());
+        SkillIcons[Index]->SetRenderOpacity(Remaining == 0.f && Hero->CanUseSkill(Skill.Id) ? 1.f : .48f);
     }
-    else
-    {
-        PierceTime->SetText(FText::GetEmpty());
-        if (Hero)
-            SkillStatus->SetText(FText::Format(LOCTEXT("OpenSkillsHint", "Skills [{0}]"),
-                Hero->SkillPanelKey().GetDisplayName(false)));
-    }
-    if (PreviousPierceFraction != PierceCooldownFraction)
+    SkillRow->SetVisibility(bHasSkill ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    if (bCooldownChanged)
         if (const TSharedPtr<SWidget> SlateHUD = GetCachedWidget()) SlateHUD->Invalidate(EInvalidateWidgetReason::Paint);
     BowSight->SetVisibility(bAiming ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     DrawMeter->SetPercent(bAiming ? Hero->BowCharge() : 0.f);
@@ -1260,10 +1274,10 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
     };
     for (const UTextBlock* Label : {Objective.Get(), Prompt.Get(), Message.Get(), ProgressionReward.Get(),
-        Progression.Get(), SkillStatus.Get(), PierceTime.Get()})
+        Progression.Get(), SkillStatus.Get()})
         if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())
             ReserveWidget(*Label);
-    if (PierceSlot->IsVisible()) ReserveWidget(*PierceSlot);
+    if (SkillRow->IsVisible()) ReserveWidget(*SkillRow);
     if (const UWidget* QuickSlot = QuickSlotPosition->Content; QuickSlot && QuickSlot->IsVisible())
         ReserveWidget(*QuickSlot);
     if (PlayerVitalsGroup && PlayerVitalsGroup->IsVisible()) ReserveWidget(*PlayerVitalsGroup);

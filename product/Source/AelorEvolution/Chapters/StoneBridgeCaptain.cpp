@@ -149,11 +149,26 @@ bool AAelorStoneBridgeCaptain::BlocksStrikeFrom(const FVector& Origin) const
 
 bool AAelorStoneBridgeCaptain::ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage)
 {
-    if (!IsReady() || BlocksStrikeFrom(Attacker.GetActorLocation())) return false;
+    return !BlocksStrikeFrom(Attacker.GetActorLocation()) && ReceiveTechniqueDamage(Attacker, Damage, true);
+}
+
+bool AAelorStoneBridgeCaptain::ReceiveHeavyStrike(AAelorOpeningPawn& Attacker, int32 Damage)
+{
+    return ReceiveTechniqueDamage(Attacker, Damage, true);
+}
+
+bool AAelorStoneBridgeCaptain::ReceiveElement(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger)
+{
+    return ReceiveTechniqueDamage(Attacker, Damage, bStagger && Phase == EPhase::Recovery);
+}
+
+bool AAelorStoneBridgeCaptain::ReceiveTechniqueDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger)
+{
+    if (!IsReady()) return false;
     const double Now = GetWorld()->GetTimeSeconds();
-    if (Now >= StaggerImmuneUntil)
+    if (bStagger && Now >= StaggerImmuneUntil)
     {
-        if (!Super::ReceiveStrike(Attacker, Damage)) return false;
+        if (!ApplyStrikeDamage(Attacker, Damage, true)) return false;
         if (!IsDefeated()) Recover(Now, .48, TEXT("stagger"));
         else SetShockWarning(false);
         StaggerImmuneUntil = Now + 1.8;

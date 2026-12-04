@@ -18,6 +18,8 @@ public:
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage) override;
+    virtual bool ReceiveHeavyStrike(AAelorOpeningPawn& Attacker, int32 Damage) override { return ReceiveStrike(Attacker, Damage); }
+    virtual bool ReceiveElement(AAelorOpeningPawn& Attacker, int32 Damage, bool) override { return ReceiveStrike(Attacker, Damage); }
     virtual bool TryWindup(APawn& Target) override { return false; }
     virtual FText EncounterLabel() const override;
     bool IsConfigured() const { return bConfigured; }

@@ -908,6 +908,20 @@ bool AAelorMeadowGuard::ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage)
     return !BlocksStrikeFrom(Attacker.GetActorLocation()) && ApplyStrikeDamage(Attacker, Damage, true);
 }
 
+bool AAelorMeadowGuard::ReceiveHeavyStrike(AAelorOpeningPawn& Attacker, int32 Damage)
+{
+    return ApplyStrikeDamage(Attacker, Damage, true);
+}
+
+bool AAelorMeadowGuard::ReceiveElement(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger)
+{
+    const double Now = GetWorld()->GetTimeSeconds();
+    const bool bInterrupt = bStagger && Now >= ElementStaggerReadyAt;
+    if (!ApplyStrikeDamage(Attacker, Damage, bInterrupt)) return false;
+    if (bInterrupt) ElementStaggerReadyAt = Now + 1.8;
+    return true;
+}
+
 bool AAelorMeadowGuard::ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger)
 {
     auto* PC = Cast<AAelorOpeningController>(Attacker.GetController());

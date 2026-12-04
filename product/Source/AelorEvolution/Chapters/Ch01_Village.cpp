@@ -149,6 +149,13 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     Mapping->MapKey(SkillPanelAction, EKeys::K);
     PierceAction = CreateDefaultSubobject<UInputAction>(TEXT("PrecisionPierce"));
     Mapping->MapKey(PierceAction, EKeys::Q);
+    for (const FAelorSkill& Skill : AelorSkills())
+    {
+        if (Skill.Id == EAelorSkill::Pierce) continue;
+        auto* Action = CreateDefaultSubobject<UInputAction>(*FString::Printf(TEXT("LearnedSkill%d"), static_cast<int32>(Skill.Id)));
+        LearnedSkillActions.Add(Skill.Id, Action);
+        Mapping->MapKey(Action, Skill.DefaultKey);
+    }
     auto Key = [&](UInputAction* Action, FKey Button, bool bY, bool bNegate)
     {
         auto& Binding = Mapping->MapKey(Action, Button);
@@ -291,6 +298,8 @@ void AAelorOpeningPawn::SetupPlayerInputComponent(UInputComponent* Component)
         Input->BindAction(PierceAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartPierce);
         Input->BindAction(PierceAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::ReleasePierce);
         Input->BindAction(PierceAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelPierce);
+        for (const auto& Entry : LearnedSkillActions)
+            Input->BindAction(Entry.Value, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartLearnedSkill, Entry.Key);
         Input->BindAction(StrikeAction, ETriggerEvent::Canceled, this, &AAelorOpeningPawn::CancelPrimary);
         Input->BindAction(AimBowAction, ETriggerEvent::Started, this, &AAelorOpeningPawn::StartWeaponDefense);
         Input->BindAction(AimBowAction, ETriggerEvent::Completed, this, &AAelorOpeningPawn::StopWeaponDefense);

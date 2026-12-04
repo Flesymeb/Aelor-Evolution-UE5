@@ -130,6 +130,8 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage);
+    virtual bool ReceiveHeavyStrike(AAelorOpeningPawn& Attacker, int32 Damage);
+    virtual bool ReceiveElement(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
     virtual bool TryWindup(APawn& Target);
     void Retire();
     virtual bool IsRecovering() const;
@@ -153,6 +155,7 @@ public:
     bool IsOutpostGuard() const { return !OutpostId.IsNone(); }
 protected:
     bool ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
+    double ElementStaggerReadyAt = 0.;
     void SetStartingHealth(int32 Amount) { Health = StartingHealth = Amount; }
     void UpdateHealthWidget();
     void EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale);

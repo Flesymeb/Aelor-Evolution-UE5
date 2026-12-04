@@ -31,7 +31,13 @@ Cycle 43 targets earned sword techniques, Fire I and Lightning I from Meadow int
 
 ### Developer
 
-No summary has been published.
+# Cycle 43 developer summary
+
+The Win64 Editor built and loaded. Four new skills learned through the existing Skills panel, persisted through Title Continue and crossed the Pillar with Precision Pierce and nine points intact. Both sword techniques opened contact windows. Fire stopped at the Meadow beacon, and Lightning hit the Riverside Rampage for 45 HP. The Skills shortcut stayed visible.
+
+Daylight arrow readability, fence retreat framing, sword-technique damage and unobstructed Fire burn remain open. Four repairs were submitted for independent verification.
+
+Recorded status: `partial`.
 
 ### Tester
 

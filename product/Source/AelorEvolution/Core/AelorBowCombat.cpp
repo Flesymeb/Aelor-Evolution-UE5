@@ -21,6 +21,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Sound/SoundAttenuation.h"
@@ -45,6 +46,8 @@ constexpr TCHAR Draw[] = TEXT(BOW_ANIM "Draw.GS_HumanBowRigRanged_Bow_Draw");
 constexpr TCHAR Release[] = TEXT(BOW_ANIM "Release.GS_HumanBowRigRanged_Bow_Release");
 constexpr TCHAR DrawEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/DrawABead/FX/P_Sparrow_RMB.P_Sparrow_RMB");
 constexpr TCHAR FlightEffect[] = TEXT("/Game/ParagonSparrow/FX/Particles/Sparrow/Abilities/Primary/FX/P_Sparrow_PrimaryAttack.P_Sparrow_PrimaryAttack");
+constexpr TCHAR FlightGlintMaterial[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/M_ArrowFlight214.M_ArrowFlight214");
+constexpr TCHAR FlightGlintMesh[] = TEXT("/Engine/BasicShapes/Plane.Plane");
 constexpr TCHAR DrawSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowDraw.SW_PatrolBowDraw");
 constexpr TCHAR ReleaseSound[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/BowAudio/SW_PatrolBowRelease.SW_PatrolBowRelease");
 constexpr float ChargeTime = .89f;
@@ -106,6 +109,38 @@ void AAelorFieldArrow::Launch(AAelorOpeningPawn& Shooter, UStaticMesh& Mesh,
             FlightTrail->SetWorldRotation(InitialVelocity.Rotation());
         }
     }
+    // Adapt the donor's crossed, depth-tested glint. Its axis follows the
+    // flight vector independently of the visual arrow mesh's local axes.
+    auto* GlintMaterial = Loaded<UMaterialInterface>(FlightGlintMaterial);
+    auto* GlintMesh = Loaded<UStaticMesh>(FlightGlintMesh);
+    if (!GlintMaterial || !GlintMesh) return;
+    for (int32 Index = 0; Index < 2; ++Index)
+    {
+        auto* Glint = NewObject<UStaticMeshComponent>(this);
+        Glint->SetupAttachment(GetRootComponent());
+        Glint->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Glint->SetCanEverAffectNavigation(false);
+        Glint->SetCastShadow(false);
+        Glint->SetStaticMesh(GlintMesh);
+        Glint->SetMaterial(0, GlintMaterial);
+        Glint->SetWorldScale3D(FVector(bPierce ? 1.42 : 1.04, .052, 1.));
+        AddInstanceComponent(Glint);
+        Glint->RegisterComponent();
+        FlightGlint.Add(Glint);
+    }
+    UpdateFlightGlint(GetActorLocation());
+    UE_LOG(LogTemp, Display, TEXT("Aelor: exposure-aware arrow glint attached pierce=%d"), bPierce);
+}
+
+void AAelorFieldArrow::UpdateFlightGlint(const FVector& Position)
+{
+    const FVector Direction = FlightVelocity.GetSafeNormal();
+    for (int32 Index = 0; Index < FlightGlint.Num(); ++Index)
+    {
+        FRotator Rotation = Direction.Rotation();
+        Rotation.Roll = 90.f * Index;
+        FlightGlint[Index]->SetWorldLocationAndRotation(Position - Direction * (bPierce ? 52. : 37.), Rotation);
+    }
 }
 
 void AAelorFieldArrow::LaunchEnemy(AAelorMeadowGuard& Shooter, UStaticMesh& Mesh,
@@ -166,6 +201,7 @@ void AAelorFieldArrow::Tick(float Delta)
         FlightVelocity += Acceleration * Step;
         SetActorLocationAndRotation(End, ArrowOrientation(*ArrowMesh->GetStaticMesh(), FlightVelocity));
         if (FlightTrail) FlightTrail->SetWorldRotation(FlightVelocity.Rotation());
+        UpdateFlightGlint(End);
         Interval -= Step;
     }
     if (RemainingFlight <= 0.f)
@@ -229,7 +265,7 @@ void AAelorOpeningPawn::PrimeBowAssets()
 {
     if (BowAssets) return;
     TArray<FSoftObjectPath> Paths;
-    for (const TCHAR* Path : {BowMesh, ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, DrawSound, ReleaseSound,
+    for (const TCHAR* Path : {BowMesh, ArrowMeshPath, Idle, Aim, Draw, Release, DrawEffect, FlightEffect, FlightGlintMaterial, FlightGlintMesh, DrawSound, ReleaseSound,
         AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Whoosh,
         AelorSwordAssets::MetalSound, AelorSwordAssets::FleshSound}) Paths.Emplace(Path);
     BowAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths));
@@ -378,11 +414,6 @@ FText AAelorOpeningPawn::PierceGlyph() const
 float AAelorOpeningPawn::PierceCooldown() const
 {
     return GetWorld() ? FMath::Max(0.f, float(PierceReadyAt - GetWorld()->GetTimeSeconds())) : 0.f;
-}
-
-float AAelorOpeningPawn::PierceCooldownFraction(float Remaining) const
-{
-    return FMath::Clamp(Remaining / PierceRecovery, 0.f, 1.f);
 }
 
 bool AAelorOpeningPawn::CanDrawPierce() const
@@ -559,6 +590,7 @@ void AAelorOpeningPawn::ClearArrows()
     for (const auto& Entry : FlyingArrows)
         if (auto* Arrow = Entry.Get()) Arrow->Destroy();
     FlyingArrows.Reset();
+    ClearSkillEffects();
 }
 
 void AAelorOpeningPawn::ClearBowDrawPresentation()

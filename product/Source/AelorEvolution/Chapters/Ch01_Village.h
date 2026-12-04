@@ -9,6 +9,7 @@
 #include "GameFramework/SaveGame.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Core/AelorInventory.h"
+#include "Core/AelorSkills.h"
 #include "Ch01_Village.generated.h"
 
 class UBoxComponent;
@@ -60,10 +61,9 @@ struct FOpeningState
     UPROPERTY() bool bLegacyOutpostAward = false;
 
     static constexpr int32 MaxLevel = 30;
-    static constexpr int32 PrecisionPierce = 1;
-    static constexpr int32 PierceLevel = 15;
-    static constexpr int32 PierceCost = 3;
-    bool KnowsPierce() const { return (ActiveSkills & PrecisionPierce) != 0; }
+    bool Knows(EAelorSkill Skill) const { return (ActiveSkills & AelorSkill(Skill).SaveBit) != 0; }
+    bool KnowsPierce() const { return Knows(EAelorSkill::Pierce); }
+    int32 SpentSkillPoints() const;
     static int32 XPForLevel(int32 TargetLevel);
     void RecalculateProgression();
     bool HasValidProgression() const;
@@ -183,9 +183,11 @@ public:
     float BowCharge() const;
     FText WeaponSwapGlyph() const;
     FText PierceGlyph() const;
+    FText SkillGlyph(EAelorSkill Skill) const;
+    float SkillCooldown(EAelorSkill Skill) const;
+    bool CanUseSkill(EAelorSkill Skill) const;
     FKey SkillPanelKey() const;
     float PierceCooldown() const;
-    float PierceCooldownFraction(float Remaining) const;
     bool CanDrawPierce() const;
     void SetBowActive(bool bActive);
     void CancelBow();
@@ -227,6 +229,14 @@ private:
     void ReleasePrimary();
     void CancelPrimary();
     void StartPierce();
+    void StartLearnedSkill(EAelorSkill Skill);
+    void TickLearnedSkills(float Delta);
+    void ResolveWhirlwind();
+    void ReleaseElement(EAelorSkill Skill);
+    void ClearSkillEffects();
+    UNiagaraComponent* PlaySkillEffect(const TCHAR* Path, const FVector& Position, const FRotator& Rotation, float Scale, float Duration);
+    bool ResolveElementContact(AActor* Target, int32 Damage, bool bStagger);
+    AActor* FindLightningTarget() const;
     void ReleasePierce();
     void CancelPierce();
     void BeginBowDraw(bool bPierce);
@@ -280,6 +290,27 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> InventoryAction;
     UPROPERTY() TObjectPtr<UInputAction> SkillPanelAction;
     UPROPERTY() TObjectPtr<UInputAction> PierceAction;
+    UPROPERTY() TMap<EAelorSkill, TObjectPtr<UInputAction>> LearnedSkillActions;
+    EAelorSkill ActiveTechnique = EAelorSkill::Count;
+    double SkillReadyAt[static_cast<uint8>(EAelorSkill::Count)]{};
+    int32 TechniqueBeat = 0;
+    struct FSkillEffect
+    {
+        TWeakObjectPtr<UNiagaraComponent> Component;
+        double ExpiresAt = 0.;
+    };
+    TArray<FSkillEffect> SkillEffects;
+    TWeakObjectPtr<UNiagaraComponent> FireFlightEffect;
+    FVector FirePosition = FVector::ZeroVector;
+    FVector FireVelocity = FVector::ZeroVector;
+    float FireFlightLeft = 0.f;
+    struct FBurn
+    {
+        TWeakObjectPtr<AActor> Target;
+        double ExpiresAt = 0.;
+        double NextTick = 0.;
+    };
+    TArray<FBurn> Burns;
     UPROPERTY() TObjectPtr<UInputAction> JumpAction;
     UPROPERTY() TObjectPtr<UInputAction> DodgeAction;
     UPROPERTY() TObjectPtr<UInputAction> SprintAction;
@@ -376,7 +407,7 @@ public:
     void ToggleInventory();
     void OpenSkills();
     void CloseSkills();
-    FText LearnPierce();
+    FText LearnSkill(EAelorSkill Skill);
     void CloseInventory();
     bool SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
     bool SetQuickItem(FName Id);

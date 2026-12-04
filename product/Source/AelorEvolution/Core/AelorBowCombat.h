@@ -21,9 +21,11 @@ public:
     virtual void Tick(float Delta) override;
 private:
     void Settle();
+    void UpdateFlightGlint(const FVector& Position);
     void InitializeFlight(UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage);
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ArrowMesh;
     UPROPERTY() TObjectPtr<UParticleSystemComponent> FlightTrail;
+    UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> FlightGlint;
     TWeakObjectPtr<AAelorOpeningPawn> SourcePawn;
     TWeakObjectPtr<AAelorMeadowGuard> EnemySource;
     FVector FlightVelocity = FVector::ZeroVector;

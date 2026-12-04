@@ -1,4 +1,5 @@
 #include "Core/AelorControls.h"
+#include "Core/AelorSkills.h"
 
 #include "Misc/ConfigCacheIni.h"
 
@@ -29,7 +30,11 @@ TConstArrayView<AelorControls::FBinding> AelorControls::Definitions()
         {TEXT("Skills"), LOCTEXT("Skills", "Skills"), EKeys::K, false},
         {TEXT("Pause"), LOCTEXT("Pause", "Pause"), EKeys::P, false},
         {TEXT("Sprint"), LOCTEXT("Sprint", "Sprint"), EKeys::LeftShift},
-        {TEXT("SwitchShoulder"), LOCTEXT("SwitchShoulder", "Switch shoulder"), EKeys::C}
+        {TEXT("SwitchShoulder"), LOCTEXT("SwitchShoulder", "Switch shoulder"), EKeys::C},
+        {TEXT("Whirlwind"), AelorSkill(EAelorSkill::Whirlwind).Name, AelorSkill(EAelorSkill::Whirlwind).DefaultKey},
+        {TEXT("Cleave"), AelorSkill(EAelorSkill::Cleave).Name, AelorSkill(EAelorSkill::Cleave).DefaultKey},
+        {TEXT("Fire"), AelorSkill(EAelorSkill::Fire).Name, AelorSkill(EAelorSkill::Fire).DefaultKey},
+        {TEXT("Lightning"), AelorSkill(EAelorSkill::Lightning).Name, AelorSkill(EAelorSkill::Lightning).DefaultKey},
     };
     return MakeArrayView(Bindings);
 }

@@ -3,6 +3,7 @@
 #include "Chapters/RiversideRampage.h"
 #include "Core/AelorSwordFeedback.h"
 #include "Core/AelorSwordNotify.h"
+#include "Core/AelorSkillEffects.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
@@ -31,6 +32,9 @@ constexpr float Reach = 170.f;
 constexpr float ParryWindow = .18f;
 constexpr float HurtTime = .31f;
 constexpr TCHAR GuardClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Deflect_InPlace.Deflect_InPlace");
+
+constexpr TCHAR WhirlwindClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Ability_E.Ability_E");
+constexpr TCHAR CleaveClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_A_Slow.Attack_A_Slow");
 
 struct FLightAttack
 {
@@ -165,10 +169,22 @@ void AAelorOpeningPawn::PrimeSwordAssets()
         AelorSwordAssets::FleshSound, AelorSwordAssets::MetalSound, AelorSwordAssets::StoneSound,
         AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::LegacyImpact})
         Paths.Emplace(Path);
+    for (const TCHAR* Path : {CleaveClip, WhirlwindClip, AelorSkillEffects::FireReleaseAudio,
+        AelorSkillEffects::FireImpactAudio, AelorSkillEffects::FireBurnAudio}) Paths.Emplace(Path);
+    for (const TCHAR* Path : AelorSkillEffects::Systems) Paths.Emplace(Path);
     SwordAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths),
         FStreamableDelegate::CreateWeakLambda(this, []
         {
             for (const TCHAR* Path : {AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone})
+            {
+                auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(Path);
+                if (!System) continue;
+#if WITH_EDITORONLY_DATA
+                if (System->NeedsRequestCompile()) System->RequestCompile(false);
+#endif
+                System->PrecacheAssetPSOs();
+            }
+            for (const TCHAR* Path : AelorSkillEffects::Systems)
             {
                 auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(Path);
                 if (!System) continue;
@@ -192,6 +208,7 @@ void AAelorOpeningPawn::Strike()
     if (!CanUseSword() || GuardMontage) return;
     if (bStriking)
     {
+        if (ActiveTechnique != EAelorSkill::Count) return;
         if (bComboWindow && !bComboBuffered && SwordSegment + 1 < UE_ARRAY_COUNT(Attacks))
         {
             bComboBuffered = true;
@@ -241,6 +258,69 @@ void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
         *Weapon->Id.ToString(), Segment + 1, Duration, Attack.Clip, *GetNameSafe(Anim->GetClass()));
 }
 
+void AAelorOpeningPawn::StartLearnedSkill(EAelorSkill Skill)
+{
+    auto* PC = Cast<AAelorOpeningController>(Controller);
+    if (!PC || !PC->IsPlaying() || PC->GetOpeningState().CurrentHealth <= 0) return;
+    const FAelorSkill& Definition = AelorSkill(Skill);
+    if (!PC->GetOpeningState().Knows(Skill))
+    {
+        PC->NotifyBow(FText::Format(
+            NSLOCTEXT("AelorSkills", "Unlearned", "Learn {0} in Skills [{1}]."),
+            Definition.Name, SkillPanelKey().GetDisplayName(false)));
+        return;
+    }
+    if (SkillCooldown(Skill) > 0.f) return;
+    if (!CanUseSkill(Skill)) return;
+    if (Skill == EAelorSkill::Lightning && !FindLightningTarget())
+    {
+        PC->NotifyBow(
+            NSLOCTEXT("AelorSkills", "NoLightningTarget", "Aim at a visible foe in range."));
+        return;
+    }
+
+    const bool bCleave = Skill == EAelorSkill::Cleave;
+    const bool bWhirlwind = Skill == EAelorSkill::Whirlwind;
+    const TCHAR* Clip = bCleave ? CleaveClip : bWhirlwind ? WhirlwindClip : GuardClip;
+    const float Duration = bCleave ? 1.25f : bWhirlwind ? 1.10f : Skill == EAelorSkill::Fire ? .90f : .76f;
+    PrimeSwordAssets();
+    RestoreTravelPose();
+    auto* Montage = MakeActionMontage(*GetMesh(), Clip, Duration);
+    auto* Anim = GetMesh()->GetAnimInstance();
+    if (!Montage || !Anim) return;
+    if (bCleave)
+    {
+        AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("CleaveContactOpen"), .42f);
+        AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("CleaveContactClose"), .68f);
+        Montage->SortNotifies();
+    }
+    if (Anim->Montage_Play(Montage, 1.f) <= 0.f) return;
+
+    ActiveTechnique = Skill;
+    TechniqueBeat = 0;
+    SwordActionOwner = Anim;
+    SwordMontage = Montage;
+    SwordSegment = bCleave ? 2 : 0;
+    bStriking = true;
+    bSolidContact = false;
+    StrikeHitActors.Reset();
+    FOnMontageEnded End;
+    End.BindUObject(this, &AAelorOpeningPawn::OnSwordMontageEnded);
+    Anim->Montage_SetEndDelegate(End, Montage);
+    GetCharacterMovement()->StopMovementImmediately();
+    ConsumeMovementInputVector();
+    SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
+    const bool bElement = !bCleave && !bWhirlwind;
+    const TCHAR* Windup = bCleave ? AelorSkillEffects::CleaveWindup : bWhirlwind ? AelorSkillEffects::Whirlwind :
+        Skill == EAelorSkill::Fire ? AelorSkillEffects::FireHit : AelorSkillEffects::LightningHit;
+    const FVector CuePoint = bElement ? GetMesh()->GetSocketLocation(TEXT("hand_l")) :
+        Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel);
+    PlaySkillEffect(Windup, CuePoint, GetActorRotation(), .28f, .32f);
+    PlaySwordSound(AelorArrivalAssets::FindLoaded<USoundBase>(AelorSwordAssets::Whoosh),
+        CuePoint, .45f, bCleave ? .68f : bWhirlwind ? 1.25f : Skill == EAelorSkill::Fire ? .88f : 1.48f);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: %s windup duration=%.2f"), *Definition.Name.ToString(), Duration);
+}
+
 void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCue Cue)
 {
     if (!bStriking || Montage != SwordMontage) return;
@@ -253,6 +333,13 @@ void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCu
     }
     if (Cue == EAelorSwordCue::ContactOpen)
     {
+        if (ActiveTechnique == EAelorSkill::Cleave)
+        {
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Heavy Cleave contact window opened"));
+            SkillReadyAt[static_cast<uint8>(ActiveTechnique)] = GetWorld()->GetTimeSeconds() + AelorSkill(ActiveTechnique).Cooldown;
+            PlaySkillEffect(AelorSkillEffects::Cleave, GetActorLocation() + GetActorForwardVector() * 140. -
+                FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), GetActorRotation(), .65f, .65f);
+        }
         PreviousBladeHeel = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel);
         PreviousBladeTip = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip);
         StartSwordTrail();
@@ -278,6 +365,7 @@ void AAelorOpeningPawn::OnSwordMontageEnded(UAnimMontage* Montage, bool bInterru
     const int32 Next = SwordSegment + 1;
     const bool bContinue = !bInterrupted && bComboBuffered && Next < UE_ARRAY_COUNT(Attacks) && CanUseSword();
     SwordMontage = nullptr;
+    ActiveTechnique = EAelorSkill::Count;
     bStriking = bStrikeWindow = bStrikeSamplePending = bComboWindow = bComboBuffered = false;
     StrikeHitActors.Reset();
     EndSwordTrail(bInterrupted);
@@ -345,12 +433,13 @@ void AAelorOpeningPawn::Tick(float DeltaSeconds)
     TickDraught();
     TickBow(DeltaSeconds);
     TickSwordFeedback();
+    TickLearnedSkills(DeltaSeconds);
     if (!bStriking && !GuardMontage && !HurtMontage) return;
 
     auto* Anim = GetMesh()->GetAnimInstance();
     const auto* PC = Cast<AAelorOpeningController>(Controller);
     if (!Anim || Anim != SwordActionOwner.Get() || !PC || !PC->IsPlaying() || PC->GetOpeningState().CurrentHealth <= 0 ||
-        ((bStriking || GuardMontage) && !CanUseSword()))
+        ((bStriking || GuardMontage) && ActiveTechnique == EAelorSkill::Count && !CanUseSword()))
     {
         CancelStrike();
         return;
@@ -373,6 +462,7 @@ void AAelorOpeningPawn::ResolveStrike()
     const auto* PC = CastChecked<AAelorOpeningController>(Controller);
     const FVector Center = GetActorLocation() + FVector(0, 0, 14);
     const FVector Forward = GetActorForwardVector();
+    const bool bWhirlwind = ActiveTechnique == EAelorSkill::Whirlwind;
     const FVector BladeHeel = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel);
     const FVector BladeTip = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip);
     const FVector LastHeel = PreviousBladeHeel;
@@ -394,12 +484,13 @@ void AAelorOpeningPawn::ResolveStrike()
     };
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorSwordHit), false, this);
     TArray<FOverlapResult> Potential;
-    GetWorld()->OverlapMultiByObjectType(Potential, Center + Forward * 84.f, FQuat::Identity,
-        FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(110.f), Query);
+    GetWorld()->OverlapMultiByObjectType(Potential, bWhirlwind ? Center : Center + Forward * 84.f, FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(bWhirlwind ? Reach : 110.f), Query);
 
     const auto* Weapon = PC->GetOpeningState().Inventory.EquippedSword();
     if (!Weapon) return;
-    const int32 Damage = Attacks[SwordSegment].Damage + Weapon->SwordDamageBonus;
+    const bool bCleave = ActiveTechnique == EAelorSkill::Cleave;
+    const int32 Damage = (bCleave ? 61 : bWhirlwind ? 16 : Attacks[SwordSegment].Damage) + Weapon->SwordDamageBonus;
     for (const FOverlapResult& Overlap : Potential)
     {
         AActor* Target = Overlap.GetActor();
@@ -410,7 +501,7 @@ void AAelorOpeningPawn::ResolveStrike()
 
         const FVector Offset = Target->GetActorLocation() - Center;
         const FVector Direction = Offset.GetSafeNormal2D();
-        if (FVector::DotProduct(Forward, Direction) < (Boss ? .55f : .63f)) continue;
+        if (!bWhirlwind && FVector::DotProduct(Forward, Direction) < (Boss ? .55f : .63f)) continue;
         if (Guard && (Offset.SizeSquared2D() > FMath::Square(Reach + 24.f) || FMath::Abs(Offset.Z) > 95.f)) continue;
 
         const FVector To = Boss ? FVector(Target->GetActorLocation().X, Target->GetActorLocation().Y, Center.Z) :
@@ -419,9 +510,9 @@ void AAelorOpeningPawn::ResolveStrike()
         const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, Center, To, ECC_Visibility, Query);
         if ((bHit && Hit.GetActor() != Target) || (Boss && (!bHit || Hit.Distance > Reach + 24.f))) continue;
 
-        if (Guard)
+        if (Guard || bWhirlwind)
         {
-            const UCapsuleComponent* Capsule = Guard->GetCapsuleComponent();
+            const UCapsuleComponent* Capsule = Guard ? Guard->GetCapsuleComponent() : Boss->GetCapsuleComponent();
             const double Radius = Capsule->GetScaledCapsuleRadius() + 12.;
             const FVector Axis = Capsule->GetUpVector() *
                 (Capsule->GetScaledCapsuleHalfHeight() - Capsule->GetScaledCapsuleRadius());
@@ -436,13 +527,14 @@ void AAelorOpeningPawn::ResolveStrike()
             Hit.ImpactPoint = BladeContact;
         }
         const bool bShield = Guard && Guard->BlocksStrikeFrom(GetActorLocation());
-        const bool bDamaged = !bShield && (Guard ? Guard->ReceiveStrike(*this, Damage) : Boss->ReceiveStrike(*this, Damage));
+        const bool bDamaged = Guard ? (bCleave ? Guard->ReceiveHeavyStrike(*this, Damage) :
+            !bShield && Guard->ReceiveStrike(*this, Damage)) : Boss->ReceiveStrike(*this, Damage);
         if (!bShield && !bDamaged) continue;
         // Some reactions start a cinematic and release the montage inside ReceiveStrike.
         if (!bStriking) return;
         StrikeHitActors.Add(Target);
         PlaySwordContact(bShield ? EAelorSwordContact::Shield : EAelorSwordContact::Flesh, Target,
-            bHit || Guard ? FVector(Hit.ImpactPoint) : To - Direction * 28.f,
+            bHit || Guard || bWhirlwind ? FVector(Hit.ImpactPoint) : To - Direction * 28.f,
             bHit ? FVector(Hit.ImpactNormal) : -Direction);
     }
 
@@ -484,6 +576,7 @@ void AAelorOpeningPawn::CancelStrike()
     UAnimMontage* StrikeToStop = SwordMontage;
     UAnimMontage* HurtToStop = HurtMontage;
     SwordMontage = HurtMontage = nullptr;
+    ActiveTechnique = EAelorSkill::Count;
     SwordActionOwner.Reset();
     bStriking = bStrikeWindow = bStrikeSamplePending = bComboWindow = bComboBuffered = false;
     StrikeHitActors.Reset();

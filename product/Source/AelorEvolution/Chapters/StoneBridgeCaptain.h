@@ -15,6 +15,8 @@ public:
     virtual void LoseAttackTarget() override;
     virtual bool TryWindup(APawn& Target) override;
     virtual bool ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage) override;
+    virtual bool ReceiveHeavyStrike(AAelorOpeningPawn& Attacker, int32 Damage) override;
+    virtual bool ReceiveElement(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger) override;
     virtual bool BlocksStrikeFrom(const FVector& Origin) const override;
     virtual bool IsBridgeCaptain() const override { return true; }
     virtual bool IsGuardian() const { return false; }
@@ -26,6 +28,7 @@ public:
     static constexpr int32 MaxHealth = 238;
 
 private:
+    bool ReceiveTechniqueDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
     void UpdateLocomotionPose(float Speed) override;
     enum class EPhase : uint8 { Intro, Guard, Sweep, ReadyCharge, Charge, Recovery };
     void Recover(double Now, double Seconds, const TCHAR* Outcome);

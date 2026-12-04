@@ -113,11 +113,12 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> Progression;
     UPROPERTY() TObjectPtr<UTextBlock> ProgressionReward;
     UPROPERTY() TObjectPtr<UTextBlock> SkillStatus;
-    UPROPERTY() TObjectPtr<UOverlay> PierceSlot;
-    UPROPERTY() TObjectPtr<UImage> PierceIcon;
-    UPROPERTY() TObjectPtr<UTextBlock> PierceKey;
-    UPROPERTY() TObjectPtr<UTextBlock> PierceTime;
-    float PierceCooldownFraction = 0.f;
+    UPROPERTY() TObjectPtr<UHorizontalBox> SkillRow;
+    UPROPERTY() TArray<TObjectPtr<UOverlay>> SkillSlots;
+    UPROPERTY() TArray<TObjectPtr<UImage>> SkillIcons;
+    UPROPERTY() TArray<TObjectPtr<UTextBlock>> SkillKeys;
+    UPROPERTY() TArray<TObjectPtr<UTextBlock>> SkillTimes;
+    float SkillCooldownFractions[5]{};
     UPROPERTY() TObjectPtr<UProgressBar> Experience;
     FDelegateHandle ProgressionSubscription;
     float ProgressionRewardRemaining = 0.f;
