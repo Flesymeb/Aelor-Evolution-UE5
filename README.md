@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 42 | 109 | 151 |
+| 41 | 114 | 155 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,14 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 39 is partial. Independent PIE verified keyboard Continue, corrupt-peer recovery, persistent gameplay remapping, warm Outpost navigation, and Meadow Gate crossing. Sustained fence melee still obscures the fight at 720p and 1080p. Four new issues cover dialogue placement, Controls button clearance, sprint and shoulder switch. The Pause Controls retry was inconclusive.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/unreal-role-tools.md`
+  - Cycle 36 Developer and Cycle 38 Tester submitted fixed waits above the existing five-second limit. Both were rejected locally after save fixtures had been installed. The shared guide at the current baseline shows an execution command and a state-wait example but omits the fixed-wait limit and the local preflight available on the same command. Put both at the point of use so invalid recipes can be corrected before fixture setup. Retain the state-wait example for observed readiness.
 
 </details>
 
