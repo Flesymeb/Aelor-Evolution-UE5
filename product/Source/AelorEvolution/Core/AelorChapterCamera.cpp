@@ -34,7 +34,7 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const FVector Focus = Threat ? FMath::Lerp(Torso, Threat->GetActorLocation() + FVector(0, 0, 30), .48) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
     const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), -29., 16.);
-    const double YawLimit = Threat ? 52. : 18.;
+    const double YawLimit = Threat ? 64. : 18.;
     const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, Sight.Yaw), -YawLimit, YawLimit);
     ClosePitchOffset = FMath::FInterpConstantTo(ClosePitchOffset, Pitch * CloseOffset, DeltaTime, 65.f);
     CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * CloseOffset, DeltaTime, 65.f);
@@ -101,6 +101,26 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         return FMath::Min(FMath::PointDistToSegment(HeroCenter, LensPosition, ThreatCenter),
             FMath::PointDistToSegment(ThreatCenter, LensPosition, HeroCenter));
     };
+    // Score occlusion against torso and weapon height. A center-only test lets
+    // a foreground guard cover the sword even when its center clears the ray.
+    const auto BodyObstruction = [&](const FVector& LensPosition, const FVector& Subject, const FVector& Body)
+    {
+        const FVector TorsoRay = Subject - LensPosition;
+        const double Along = FVector::DotProduct(Body - LensPosition, TorsoRay) /
+            FMath::Max(1., TorsoRay.SizeSquared());
+        if (Along <= 0. || Along >= 1.) return 0.;
+        const FVector Offset = Body - (LensPosition + Along * TorsoRay);
+        const double Clearance = FVector(Offset.X, Offset.Y, Offset.Z * .52).Size();
+        return 1. - FMath::SmoothStep(45., 90., Clearance);
+    };
+    const auto FightObstruction = [&](const FVector& LensPosition)
+    {
+        double Amount = BodyObstruction(LensPosition, HeroCenter, ThreatCenter);
+        for (const FVector& Body : NearbyBodies)
+            Amount = FMath::Max3(Amount, BodyObstruction(LensPosition, HeroCenter, Body),
+                BodyObstruction(LensPosition, ThreatCenter, Body));
+        return Amount;
+    };
     const float Contraction = 1.f - FMath::SmoothStep(165.f, 270.f, static_cast<float>(FullDistance * ArmFraction));
     const float Overlap = Threat ? 1.f - FMath::SmoothStep(42.f, 112.f, PairSeparation(Base)) : 0.f;
     const auto ForegroundDistance = [&](const FVector& LensPosition)
@@ -112,7 +132,9 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     };
     const float Foreground = Threat ? 1.f - FMath::SmoothStep(195.f, 325.f,
         static_cast<float>(ForegroundDistance(Base))) : 0.f;
-    CloseOffset = FMath::FInterpTo(CloseOffset, FMath::Max3(Contraction, Overlap, Foreground), DeltaTime, 12.f);
+    const float BodyCover = Threat ? static_cast<float>(FightObstruction(Base)) : 0.f;
+    const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground), BodyCover);
+    CloseOffset = FMath::FInterpTo(CloseOffset, Reframe, DeltaTime, 12.f);
     if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
 
     // Score rear clearance first so a free shoulder keeps both the hero and the space ahead in frame.
@@ -132,6 +154,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             const bool bObscured = GetWorld()->LineTraceTestByChannel(Position, ThreatCenter, ECC_Visibility, Query);
             Score += bObscured ? -155. : 475. * FMath::SmoothStep(28.f, 100.f, PairSeparation(Position));
             Score -= 4.5 * FMath::Max(0., 290. - ForegroundDistance(Position));
+            Score -= 730. * FightObstruction(Position);
             for (const FVector& Body : NearbyBodies)
             {
                 const double BodyClearance = FMath::Min(FMath::PointDistToSegment(Body, Position, HeroCenter),
@@ -157,6 +180,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     };
     FVector OpenView = Base;
     double BestScore = Clearance(OpenView);
+    const double CurrentObstruction = Threat ? FightObstruction(SweepTo(Base + CameraOffset)) : 0.;
     const double PreviousSide = FVector::DotProduct(CameraOffset, Side);
     const auto Consider = [&](const FVector& Candidate)
     {
@@ -167,7 +191,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             const double CandidateSide = FVector::DotProduct(ClearView - Base, Side);
             // Avoid swinging across the fight as the attack owner changes between guards.
             if (PreviousSide * CandidateSide < 0.)
-                Score -= 285. * FMath::SmoothStep(55., 165., FMath::Abs(PreviousSide)) *
+                Score -= 285. * (1. - CurrentObstruction) * FMath::SmoothStep(55., 165., FMath::Abs(PreviousSide)) *
                     FMath::SmoothStep(55., 165., FMath::Abs(CandidateSide));
         }
         if (Score <= BestScore + 4.) return;
@@ -192,10 +216,14 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         const FVector OrbitSide = Shoulder * (2.6 * CloseOffset);
         Consider(OrbitBase + OrbitSide);
         Consider(OrbitBase - OrbitSide);
+        const FVector RaisedRear = Origin + (Rear * 1.65 + FVector::UpVector * 255.) * CloseOffset;
+        Consider(RaisedRear + OrbitSide * .72);
+        Consider(RaisedRear - OrbitSide * .72);
     }
 
     if (Threat)
-        CameraOffset = FMath::VInterpConstantTo(CameraOffset, OpenView - Base, DeltaTime, 520.f);
+        CameraOffset = FMath::VInterpConstantTo(CameraOffset, OpenView - Base, DeltaTime,
+            FMath::Lerp(520.f, 850.f, static_cast<float>(CurrentObstruction)));
     else
         CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 11.f);
     const FVector Smoothed = SweepTo(Base + CameraOffset);

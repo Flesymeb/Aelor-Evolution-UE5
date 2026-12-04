@@ -31,7 +31,9 @@ Cycle 41 pairs readable Patrol Bow feedback with safe arrow resupply on the Vill
 
 ### Developer
 
-No summary has been published.
+Cycle 41 implements Patrol Bow draw and flight effects, spatial draw and release cues, and an eight-arrow top-up at the cleared Outpost bow chest. It also changes fence camera framing, enemy health label edge handling, and Meadow Gate marker spacing. The corrected bow source compiled, but Windows denied replacement of the game DLL while a separate Unreal Editor held it open.
+
+Recorded status: `partial`.
 
 ### Tester
 

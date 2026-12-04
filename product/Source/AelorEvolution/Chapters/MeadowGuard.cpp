@@ -1,6 +1,7 @@
 #include "Chapters/Ch02_Meadow.h"
 #include "Chapters/StoneBridgeCaptain.h"
 #include "Components/WidgetComponent.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "UI/AelorOpeningUI.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/AelorBowCombat.h"
@@ -655,12 +656,26 @@ FText AAelorMeadowGuard::EncounterLabel() const
 
 void AAelorMeadowGuard::UpdateHealthWidget()
 {
-    const auto* PC = LocalController(*this);
+    auto* PC = LocalController(*this);
     const APawn* Player = PC ? PC->GetPawn<APawn>() : nullptr;
-    const bool bVisible = Player && !IsDefeated() && !bRetired && PC->IsRouteGuardActive(*this) &&
+    bool bVisible = Player && !IsDefeated() && !bRetired && PC->IsRouteGuardActive(*this) &&
         (GetWorld()->GetTimeSeconds() < ShowHealthUntil ||
             (FVector::DistSquared(Player->GetActorLocation(), GetActorLocation()) <= FMath::Square(1500.) &&
                 ClearSight(*this, *Player)));
+    if (bVisible)
+    {
+        FVector2D Anchor = FVector2D::ZeroVector;
+        const double Scale = FMath::Max(.01, static_cast<double>(UWidgetLayoutLibrary::GetViewportScale(this)));
+        const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportSize(this) / Scale;
+        const FVector2D DrawSize = FVector2D(EnemyHealthWidget->GetDrawSize()) / FMath::Min(1., Scale);
+        bVisible = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+            PC, EnemyHealthWidget->GetComponentLocation(), Anchor, true);
+        const FVector2D TopLeft = Anchor - DrawSize * EnemyHealthWidget->GetPivot();
+        const FVector2D BottomRight = TopLeft + DrawSize;
+        constexpr double Inset = 8.;
+        bVisible = bVisible && TopLeft.X >= Inset && TopLeft.Y >= Inset &&
+            BottomRight.X <= Viewport.X - Inset && BottomRight.Y <= Viewport.Y - Inset;
+    }
     if (EnemyHealthWidget->IsVisible() != bVisible) EnemyHealthWidget->SetVisibility(bVisible);
     if (bVisible)
         if (auto* Widget = Cast<UAelorRouteHealthWidget>(EnemyHealthWidget->GetUserWidgetObject()))

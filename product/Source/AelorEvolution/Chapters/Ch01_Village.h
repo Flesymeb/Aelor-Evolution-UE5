@@ -131,6 +131,7 @@ public:
 
 class UAnimInstance;
 class UAudioComponent;
+class UParticleSystemComponent;
 class USoundAttenuation;
 class UNiagaraComponent;
 enum class EAelorSwordCue : uint8;
@@ -229,6 +230,7 @@ private:
     void ReleasePierce();
     void CancelPierce();
     void BeginBowDraw(bool bPierce);
+    void ClearBowDrawPresentation();
     void ReleaseBowShot();
     void ToggleSkills();
     void StartBowAim();
@@ -294,6 +296,8 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> WeaponSwapAction;
     UPROPERTY(VisibleAnywhere) TObjectPtr<USkeletalMeshComponent> Bow;
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> NockedArrow;
+    UPROPERTY() TObjectPtr<UParticleSystemComponent> BowChargeEffect;
+    TWeakObjectPtr<UAudioComponent> BowDrawAudio;
     UPROPERTY() TObjectPtr<UAnimSequence> CurrentBowPose;
     TSharedPtr<FStreamableHandle> BowAssets;
     TArray<TWeakObjectPtr<AAelorFieldArrow>> FlyingArrows;

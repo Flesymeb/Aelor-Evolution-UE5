@@ -31,6 +31,8 @@
 
 #define LOCTEXT_NAMESPACE "AelorOutpost"
 
+static constexpr int32 ArrowResupplyFloor = 8;
+
 namespace
 {
 const FName Required[] = {TEXT("Village_Outpost_Watch"), TEXT("Village_Outpost_Reaver")};
@@ -630,6 +632,7 @@ AAelorOpeningLandmark* AAelorOpeningController::FindOutpostFocus() const
             if (Distance < Best) { Best = Distance; Nearest = Drop; }
         }
     if (Nearest) return Nearest;
+    if (auto* Crate = BowChest.Get(); State.bBowChestClaimed && Crate && CanUse(*Crate)) return Crate;
     if (auto* Gate = RidgeMarker.Get(); Gate && CanUseVillagePortal(State) && CanUse(*Gate)) return Gate;
     if (auto* First = Chest.Get(); !bCheckpointWritten && !VillageCombatUncommitted() && First && CanUse(*First))
         return First;
@@ -647,6 +650,11 @@ FText AAelorOpeningController::OutpostPrompt(const AAelorOpeningLandmark& Target
     if (const auto* Drop = Cast<AAelorOutpostLandmark>(&Target); Drop && Target.Kind == EOpeningLandmark::OutpostDrop)
         return Drop->DropId == RidgeId ? WithInteractKey(LOCTEXT("CollectSword", "{0}   Collect Ridgewarden Sword")) :
             WithInteractKey(LOCTEXT("PickUp", "{0}   Collect three field arrows"));
+    if (State.bBowChestClaimed)
+    {
+        if (VillageCombatUncommitted()) return LOCTEXT("ResupplyCombatPrompt", "Resupply available after combat");
+        return WithInteractKey(LOCTEXT("ResupplyPrompt", "{0}   Replenish field arrows"));
+    }
     const int32 Remaining = UE_ARRAY_COUNT(Required) - State.OutpostDefeats.Num();
     if (Remaining > 0) return FText::Format(LOCTEXT("Locked", "Bow chest locked  ·  {0} remaining"), Remaining);
     return State.bBowChestOpened ? WithInteractKey(LOCTEXT("Claim", "{0}   Take bow and arrows")) : WithInteractKey(LOCTEXT("Open", "{0}   Open bow chest"));
@@ -694,7 +702,49 @@ void AAelorOpeningController::UseOutpostTarget(AAelorOpeningLandmark& Target)
         if (!VillageCombatUncommitted()) bCheckpointWritten = SaveVillageProgress();
         SetFeedback(LOCTEXT("PickedUp", "Collected three field arrows."), 3.f);
     }
-    else if (&Target == BowChest.Get() && !State.bBowChestClaimed)
+    else if (&Target == BowChest.Get() && State.bBowChestClaimed)
+    {
+        const auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
+        if (!Hero || !IsPlaying() || State.CurrentHealth <= 0 || Director()->IsPending() ||
+            Hero->IsBusyForInventory() || Hero->IsBowAiming() || VillageCombatUncommitted())
+        {
+            SetFeedback(LOCTEXT("ResupplyBusy", "Resupply when safe and your weapon is lowered."), 3.f);
+            return;
+        }
+
+        const int32 Arrows = State.Inventory.Count(FAelorInventory::FieldArrow);
+        const int32 Missing = ArrowResupplyFloor - Arrows;
+        if (Missing <= 0)
+        {
+            SetFeedback(LOCTEXT("ResupplyFull", "Your quiver has enough field arrows."), 3.f);
+            return;
+        }
+
+        const FAelorInventory Before = State.Inventory;
+        if (!State.Inventory.TryAdd(FAelorInventory::FieldArrow, Missing))
+        {
+            SetFeedback(LOCTEXT("ResupplyPackFull", "Make room in your pack for field arrows."), 4.f);
+            return;
+        }
+
+        // This floor is below the chest grant. The existing journal records the
+        // net drawdown against earned stock, so replenishment credits that balance.
+        static_assert(ArrowResupplyFloor <= FAelorInventory::BowChestArrows);
+        State.FieldArrowsSpent -= Missing;
+        if (!SaveVillageProgress())
+        {
+            State.Inventory = Before;
+            State.FieldArrowsSpent += Missing;
+            SetFeedback(LOCTEXT("ResupplySaveFailed", "Checkpoint unavailable. Arrow resupply can be retried."), 4.f);
+            return;
+        }
+
+        bCheckpointWritten = true;
+        SetFeedback(FText::Format(LOCTEXT("ResupplySaved", "Field arrows replenished to {0}. Checkpoint saved."),
+            FText::AsNumber(ArrowResupplyFloor)), 4.f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: outpost arrow resupply before=%d after=%d saved=1"), Arrows, ArrowResupplyFloor);
+    }
+    else if (&Target == BowChest.Get())
     {
         if (State.OutpostDefeats.Num() != UE_ARRAY_COUNT(Required))
         {

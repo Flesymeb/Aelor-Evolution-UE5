@@ -1264,6 +1264,8 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())
             ReserveWidget(*Label);
     if (PierceSlot->IsVisible()) ReserveWidget(*PierceSlot);
+    if (const UWidget* QuickSlot = QuickSlotPosition->Content; QuickSlot && QuickSlot->IsVisible())
+        ReserveWidget(*QuickSlot);
     if (PlayerVitalsGroup && PlayerVitalsGroup->IsVisible()) ReserveWidget(*PlayerVitalsGroup);
 
     if (const auto* Bar = Target->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible())
@@ -1304,6 +1306,11 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
                 Best = Candidate;
                 Nearest = Distance;
             }
+        if (Nearest == TNumericLimits<double>::Max())
+        {
+            Marker->SetVisibility(ESlateVisibility::Collapsed);
+            return;
+        }
         Screen = Best;
     }
     MarkerSlot->SetPosition(Screen);

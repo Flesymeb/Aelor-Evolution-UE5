@@ -5,6 +5,7 @@
 
 class AAelorOpeningPawn;
 class AAelorMeadowGuard;
+class UParticleSystemComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -22,6 +23,7 @@ private:
     void Settle();
     void InitializeFlight(UStaticMesh& Mesh, const FVector& InitialVelocity, int32 InDamage);
     UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> ArrowMesh;
+    UPROPERTY() TObjectPtr<UParticleSystemComponent> FlightTrail;
     TWeakObjectPtr<AAelorOpeningPawn> SourcePawn;
     TWeakObjectPtr<AAelorMeadowGuard> EnemySource;
     FVector FlightVelocity = FVector::ZeroVector;
