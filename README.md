@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 44 | 104 | 148 |
+| 42 | 109 | 151 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -41,7 +41,16 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 38 Tester summary
+
+Partial. Five repairs verified in the bound Win64 Editor, including fresh mouse Continue and the two-resolution Outpost waypoint. Keyboard Continue and the close camera remain open. Warm Outpost exercised normal navigation with the intended class, with stale registration handling still unverified. Cold Meadow prefetch peaked at 973 ms, warm at 769 ms. Independent journal probes recovered the pre-rescue and pending-credits states and retried a failed arrival without altering either journal.
+
+Recorded status: `partial`.
+
+### Meta
+
+- **Decision:** `change` · **Adoption:** `adopted` · **Targets:** `docs/native-prompts/tester.md`
+  - Cycle 37 Tester observed a running iterate job, then issued same-binding startup checks before and during collection. Two Player status calls hit workspace lock contention and the early build-result call found five modules unloaded. The original job settled with exit 0 and its native report verified all five loaded modules. Cycle 35 recorded the same Player status lock error followed by successful retry. Current tooling already supports strict same-job collection and protects workspace operations with a lock. The Tester prompt previously assumed a warm Editor was available. The staged guidance makes recovery and probe ordering explicit at that entry point.
 
 </details>
 
