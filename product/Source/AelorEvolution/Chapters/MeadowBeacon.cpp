@@ -185,7 +185,7 @@ void AAelorMeadowBeacon::ConfigureReward(FName ItemId)
     if (ItemId == FAelorInventory::RuinsWard)
         Pickup = LoadObject<UStaticMesh>(nullptr,
             TEXT("/Game/Environment/Meshes/WarSpoils/SM_Cave_WarSpoils_Shield.SM_Cave_WarSpoils_Shield"));
-    else if (ItemId.IsNone())
+    else if (ItemId.IsNone() || ItemId == FAelorInventory::HealingDraught)
         Pickup = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::DraughtPickup);
     else if (const auto* Item = FAelorInventory::Find(ItemId); Item && Item->BowMeshPath)
     {

@@ -505,6 +505,7 @@ void AAelorOpeningController::BeginPlay()
 
 void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    StopMeadowScore();
     FinishMeadowCinematic(false);
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     if (HUD) HUD->RemoveFromParent();
@@ -754,6 +755,7 @@ FText AAelorOpeningController::LoadingText() const
 
 void AAelorOpeningController::BeginArrival(FName ChapterId, double RequestTime, bool bDiagnostic)
 {
+    StopMeadowScore();
     bArrivalDiagnostic = bDiagnostic;
     ArrivalRequestTime = RequestTime;
     bArrivalMoveRequested = false;
@@ -1203,6 +1205,7 @@ void AAelorOpeningController::CloseInventory()
 void AAelorOpeningController::ReturnToTitle()
 {
     if (Mode != EMode::Paused && Mode != EMode::Ending) return;
+    StopMeadowScore();
     SetPause(false);
     UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_Frontend")));
 }
@@ -1343,6 +1346,7 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
     if (bMeadowCinematic)
     {
         TickMeadowCinematic(DeltaTime);
+        UpdateMeadowScore();
         return;
     }
     if (bArrivalMoveRequested && GetPawn() &&
@@ -1360,6 +1364,7 @@ void AAelorOpeningController::PlayerTick(float DeltaTime)
     TickOutpost();
     TickRidge();
     if (IsMeadow()) TickMeadow();
+    UpdateMeadowScore();
     if (IsRiverside()) TickRiverside();
     if (ActiveChapter == UChapterDirectorSubsystem::VillageId &&
         (State.Ending == EAelorEnding::Complete || State.Ending == EAelorEnding::None))

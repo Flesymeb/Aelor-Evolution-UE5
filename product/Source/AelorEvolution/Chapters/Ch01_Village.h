@@ -12,6 +12,7 @@
 #include "Core/AelorSkills.h"
 #include "Ch01_Village.generated.h"
 
+class UAudioComponent;
 class UBoxComponent;
 class UCameraComponent;
 class AAelorMeadowWyvern;
@@ -617,6 +618,12 @@ private:
     bool FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera, double Distance,
         double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {}, TConstArrayView<FBox> VisibleObstructions = {});
     void StartMeadowArrivalReveal();
+    void UpdateMeadowScore();
+    void StopMeadowScore();
+    enum class EMeadowScore : uint8 { Silent, Exploration, Captain };
+    EMeadowScore MeadowScore = EMeadowScore::Silent;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> MeadowMusic;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> FadingMeadowMusic;
     void PresentMeadowArrivalObjective();
     bool StartRiversideArrivalReveal();
     void NoteRiversideTravelControl();
@@ -633,6 +640,13 @@ private:
     TWeakObjectPtr<AAelorStoneBridgeCaptain> MeadowBossRevealSubject;
     TWeakObjectPtr<UNiagaraComponent> MeadowRevealDebris;
     TSet<FName> MeadowBossRevealsSeen;
+    struct FMeadowArrivalView
+    {
+        FVector Start, End, Aim;
+        FText Caption;
+    };
+    TArray<FMeadowArrivalView, TInlineAllocator<3>> MeadowArrivalViews;
+    int32 MeadowArrivalViewIndex = INDEX_NONE;
     bool bMeadowArrivalShot = false;
     bool bPillarCrossingShot = false;
     double PillarCrossingSettledAt = 0.;

@@ -8,7 +8,10 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Core/ChapterDirectorSubsystem.h"
+#include "Engine/Level.h"
 #include "Engine/OverlapResult.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -49,18 +52,27 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const float FrameTurnRate = Threat ? 235.f : 65.f;
     ClosePitchOffset = FMath::FInterpConstantTo(ClosePitchOffset, Pitch * FrameWeight, DeltaTime, FrameTurnRate);
     CloseYawOffset = FMath::FInterpConstantTo(CloseYawOffset, Yaw * FrameWeight, DeltaTime, FrameTurnRate);
-    if (FMath::IsNearlyZero(ClosePitchOffset, .05f) && FMath::IsNearlyZero(CloseYawOffset, .05f)) return;
+    if (!Threat && FMath::IsNearlyZero(ClosePitchOffset, .05f) && FMath::IsNearlyZero(CloseYawOffset, .05f)) return;
 
     FRotator View(BaseView.Pitch + ClosePitchOffset, BaseView.Yaw + CloseYawOffset, BaseView.Roll);
     if (Threat)
     {
-        // A rapid retreat or a shoulder change can leave the interpolated look
-        // direction behind the lens position. Keep the hero inside the framing.
-        const FRotator HeroSight = (Torso - Camera.GetLocation()).Rotation();
-        const double HeroYaw = FMath::FindDeltaAngleDegrees(View.Yaw, HeroSight.Yaw);
-        View.Yaw += HeroYaw - FMath::Clamp(HeroYaw, -28., 28.);
-        const double HeroPitch = FMath::FindDeltaAngleDegrees(View.Pitch, HeroSight.Pitch);
-        View.Pitch += HeroPitch - FMath::Clamp(HeroPitch, -19., 19.);
+        // Keep the grip and the engaged guard in the same angular window during a retreat.
+        const FRotator GripSight = (WeaponHand - Camera.GetLocation()).Rotation();
+        const FRotator ThreatSight = (ThreatPosition + FVector(0, 0, 62) - Camera.GetLocation()).Rotation();
+        const double GripYaw = FMath::FindDeltaAngleDegrees(View.Yaw, GripSight.Yaw);
+        const double ThreatYaw = GripYaw + FMath::FindDeltaAngleDegrees(GripSight.Yaw, ThreatSight.Yaw);
+        const double GripPitch = GripSight.Pitch - View.Pitch;
+        const double ThreatPitch = ThreatSight.Pitch - View.Pitch;
+        const double Weight = FMath::SmoothStep(0., .55, static_cast<double>(CloseOffset));
+        const auto Fit = [Weight](double A, double B, double Margin)
+        {
+            const double Center = (A + B) * .5;
+            const double Room = FMath::Max(0., Margin - FMath::Abs(A - B) * .5);
+            return (Center - FMath::Clamp(Center, -Room, Room)) * Weight;
+        };
+        View.Yaw += Fit(GripYaw, ThreatYaw, 29.);
+        View.Pitch += Fit(GripPitch, ThreatPitch, 16.);
     }
     RelativeSocketRotation = GetComponentTransform().GetRotation().Inverse() * View.Quaternion();
     UpdateChildTransforms();
@@ -464,19 +476,19 @@ void ApplyMeadowCameraSettings(UCameraComponent& Camera)
 {
     auto& Settings = Camera.PostProcessSettings;
     Settings.bOverride_BloomIntensity = true;
-    Settings.BloomIntensity = .19f;
+    Settings.BloomIntensity = .10f;
     Settings.bOverride_LensFlareIntensity = true;
     Settings.LensFlareIntensity = 0.f;
     Settings.bOverride_ColorCorrectionHighlightsMax = true;
     Settings.ColorCorrectionHighlightsMax = 1.f;
     Settings.bOverride_ColorGainHighlights = true;
-    Settings.ColorGainHighlights = FVector4(.76, .78, .83, 1.);
+    Settings.ColorGainHighlights = FVector4(.70, .73, .78, 1.);
     Settings.bOverride_LocalExposureHighlightContrastScale = true;
     Settings.LocalExposureHighlightContrastScale = .78f;
     Settings.bOverride_LocalExposureShadowContrastScale = true;
     Settings.LocalExposureShadowContrastScale = .68f;
     Settings.bOverride_BloomThreshold = true;
-    Settings.BloomThreshold = 2.f;
+    Settings.BloomThreshold = 3.f;
 }
 }
 
@@ -601,16 +613,61 @@ void AAelorOpeningController::StartMeadowArrivalReveal()
     const FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowArrivalReveal), false, Hero);
     if (!FrameChapterSubject(LookDownRoad, -Road, FVector::Dist2D(Entry, LookDownRoad) + 265., 425., Query))
         return;
-    const FVector EndAim = FirstLamp->GetActorLocation() + FVector(0, 0, 150);
-    if (!GetWorld()->SweepTestByChannel(MeadowCameraEnd, EndAim, FQuat::Identity,
-        ECC_Visibility, FCollisionShape::MakeSphere(14.f), Query))
-        MeadowCameraEndAim = EndAim;
+    MeadowArrivalViews.Reset();
+    MeadowArrivalViewIndex = INDEX_NONE;
+    MeadowArrivalViews.Add({MeadowCameraStart, MeadowCameraEnd, MeadowCameraAim,
+        NSLOCTEXT("AelorMeadow", "ArrivalSlope", "Slope Camp")});
 
+    const auto AddLandmark = [&](int32 Index, const FVector& Approach, const TCHAR* MeshPrefix,
+        const FText& Caption)
+    {
+        if (!MeadowEncounters.IsValidIndex(Index)) return;
+        const auto* Lamp = MeadowEncounters[Index].Lamp.Get();
+        if (!Lamp) return;
+        const FVector Location = Lamp->GetActorLocation();
+        const FVector LampAim = Location + FVector(0, 0, 105);
+        FBox Composition(LampAim - FVector(70.), LampAim + FVector(70.));
+        for (const AActor* Actor : MeadowLevel->Actors)
+        {
+            const auto* Scenery = Cast<AStaticMeshActor>(Actor);
+            const auto* Component = Scenery ? Scenery->GetStaticMeshComponent() : nullptr;
+            const UStaticMesh* Mesh = Component ? Component->GetStaticMesh() : nullptr;
+            if (!Mesh || !Mesh->GetName().StartsWith(MeshPrefix) ||
+                FVector::DistSquared2D(Location, Scenery->GetActorLocation()) > FMath::Square(2600.))
+                continue;
+            Composition += Component->Bounds.GetBox();
+        }
+        const FVector Aim = Composition.GetCenter() + FVector(0, 0, 45);
+        const FVector FromRoad = (Approach - Location).GetSafeNormal2D();
+        const FVector Side = FromRoad.RotateAngleAxis(Index == 1 ? 72. : -42., FVector::UpVector);
+        const double Span = FMath::Max(Composition.GetExtent().X, Composition.GetExtent().Y);
+        const double Distance = FMath::Max(2100., Span * 2.25);
+        const double Height = FMath::Max(530., Composition.GetExtent().Z * 1.15);
+        FCollisionQueryParams LandmarkQuery = Query;
+        LandmarkQuery.AddIgnoredActor(Lamp);
+        if (FrameChapterSubject(Aim, Side, Distance, Height, LandmarkQuery) ||
+            FrameChapterSubject(Aim, -Side, Distance, Height, LandmarkQuery) ||
+            FrameChapterSubject(LampAim, Side, Distance, Height + 400., LandmarkQuery))
+            MeadowArrivalViews.Add({MeadowCameraStart, MeadowCameraEnd, MeadowCameraAim, Caption});
+    };
+    AddLandmark(1, FirstLamp->GetActorLocation(), TEXT("SM_Arch_Flat"),
+        NSLOCTEXT("AelorMeadow", "ArrivalBridge", "Stone Bridge"));
+    const auto* Bridge = MeadowEncounters.IsValidIndex(1) ? MeadowEncounters[1].Lamp.Get() : nullptr;
+    AddLandmark(2, Bridge ? Bridge->GetActorLocation() : FirstLamp->GetActorLocation(),
+        TEXT("SM_Ruins_Wall"), NSLOCTEXT("AelorMeadow", "ArrivalRuins", "Final Ruins"));
+
+    const auto& Opening = MeadowArrivalViews[0];
+    MeadowCameraStart = Opening.Start;
+    MeadowCameraEnd = Opening.End;
+    MeadowCameraAim = MeadowCameraEndAim = Opening.Aim;
     bMeadowArrivalShot = BeginMeadowCinematic(*MeadowLevel.Get(), 65.f);
-    if (!bMeadowArrivalShot) return;
-    if (MeadowCinematicOverlay)
-        MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorMeadow", "ArrivalReveal", "The Meadow Lamp Road"));
-    UE_LOG(LogTemp, Display, TEXT("Aelor: CG02 Meadow arrival started"));
+    if (!bMeadowArrivalShot)
+    {
+        MeadowArrivalViews.Reset();
+        return;
+    }
+    if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(Opening.Caption);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG02 Meadow arrival started views=%d"), MeadowArrivalViews.Num());
 }
 
 void AAelorOpeningController::PresentMeadowArrivalObjective()

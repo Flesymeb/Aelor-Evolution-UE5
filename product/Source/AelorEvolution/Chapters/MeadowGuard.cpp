@@ -746,7 +746,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
     {
         const double Scale = FMath::Max(.01, static_cast<double>(UWidgetLayoutLibrary::GetViewportScale(this)));
         const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportSize(this) / Scale;
-        constexpr double Inset = 8.;
+        constexpr double Inset = 22.;
         const auto Place = [&](const AAelorMeadowGuard& Guard, TConstArrayView<FBox2D> Occupied, FVector2D& Translation)
             -> TOptional<FBox2D>
         {
@@ -756,6 +756,13 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 return {};
             const FVector2D Size = FVector2D(Component->GetDrawSize()) / FMath::Min(1., Scale);
             const FVector2D Origin = Anchor - Size * Component->GetPivot();
+            const FVector2D Maximum = Viewport - Size - FVector2D(Inset);
+            if (Maximum.X < Inset || Maximum.Y < Inset ||
+                Anchor.X < -Size.X * .5 || Anchor.X > Viewport.X + Size.X * .5 ||
+                Anchor.Y < -Size.Y * .5 || Anchor.Y > Viewport.Y + Size.Y * .5)
+                return {};
+            const FVector2D SafeOrigin(FMath::Clamp(Origin.X, Inset, Maximum.X),
+                FMath::Clamp(Origin.Y, Inset, Maximum.Y));
             const FVector2D Directions[] = {
                 {0, 0}, {0, -1}, {0, 1}, {0, -2}, {-.55, 0}, {.55, 0},
                 {-.55, -1}, {.55, -1}, {0, -3}, {-1., 0}, {1., 0},
@@ -763,10 +770,10 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             };
             for (const FVector2D& Direction : Directions)
             {
-                const FVector2D Position = Origin + Direction * (Size + FVector2D(8., 5.));
+                const FVector2D Position = SafeOrigin + Direction * (Size + FVector2D(8., 5.));
                 const FBox2D Box(Position, Position + Size);
-                if (Box.Min.X < Inset || Box.Min.Y < Inset || Box.Max.X > Viewport.X - Inset ||
-                    Box.Max.Y > Viewport.Y - Inset) continue;
+                if (Box.Min.X < Inset || Box.Min.Y < Inset || Box.Max.X > Viewport.X - Inset + .01 ||
+                    Box.Max.Y > Viewport.Y - Inset + .01) continue;
                 bool bOverlap = false;
                 for (const auto& Other : Occupied) bOverlap |= Other.Intersect(Box);
                 if (bOverlap) continue;

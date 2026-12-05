@@ -721,11 +721,11 @@ void AAelorOpeningPawn::TickBow(float Delta)
     else if (!bBowAiming && !bStriking && !bDrinking) RestoreTravelPose();
 
     const bool bCloseVillageFight = !bBowAiming && PC && PC->VillageCameraThreat();
-    const float MeleeWide = bCloseVillageFight ? 1.f - FMath::SmoothStep(210.f, 400.f,
+    const float MeleeWide = bCloseVillageFight ? 1.f - FMath::SmoothStep(250.f, 505.f,
         static_cast<float>(FVector::Dist2D(View->GetComponentLocation(), GetActorLocation()))) : 0.f;
     View->PostProcessSettings.bOverride_MotionBlurAmount = bCloseVillageFight || bBowAiming;
     View->PostProcessSettings.MotionBlurAmount = bBowAiming ? .02f : .045f;
-    const float FieldOfView = bBowAiming ? 64.f : FMath::Lerp(82.f, 96.f, MeleeWide);
+    const float FieldOfView = bBowAiming ? 64.f : FMath::Lerp(82.f, 101.f, MeleeWide);
     View->SetFieldOfView(FMath::FInterpTo(View->FieldOfView, FieldOfView, Delta, 10.f));
     Boom->TargetArmLength = FMath::FInterpTo(Boom->TargetArmLength, bBowAiming ? 250.f : 355.f, Delta, 12.f);
     Boom->SocketOffset.Y = FMath::FInterpTo(Boom->SocketOffset.Y, 46.f * ShoulderSign, Delta, 12.f);
