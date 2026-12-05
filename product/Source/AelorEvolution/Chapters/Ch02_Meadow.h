@@ -19,7 +19,7 @@ class UAnimSequence;
 class UPointLightComponent;
 class UNiagaraComponent;
 class UTargetPoint;
-class UWidgetComponent;
+class UAelorRouteHealthComponent;
 
 UCLASS()
 class AAelorMeadowNavBounds : public ANavMeshBoundsVolume
@@ -175,7 +175,7 @@ protected:
     bool bRetired = false;
     int32 StartingHealth = 100;
     double ShowHealthUntil = 0.;
-    UPROPERTY() TObjectPtr<UWidgetComponent> EnemyHealthWidget;
+    UPROPERTY() TObjectPtr<UAelorRouteHealthComponent> EnemyHealthWidget;
     TOptional<FBox2D> HealthScreenBox;
     double HealthWidgetHeight = 130.;
     UPROPERTY(VisibleInstanceOnly) int32 Health = 100;

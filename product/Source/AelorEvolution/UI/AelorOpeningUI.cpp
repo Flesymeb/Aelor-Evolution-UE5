@@ -31,6 +31,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/Font.h"
 #include "Engine/FontFace.h"
+#include "Engine/World.h"
 #include "Input/Events.h"
 #include "Engine/Texture2D.h"
 #include "Rendering/DrawElements.h"
@@ -1137,6 +1138,24 @@ void UAelorSlopeRekindleOverlay::ShowCredits()
 {
     if (Caption) Caption->SetVisibility(ESlateVisibility::Collapsed);
     if (Credits) Credits->SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+FVector2D UAelorRouteHealthComponent::ModifyProjectedLocalPosition(const FGeometry& ViewportGeometry,
+    const FVector2D&)
+{
+    // Use the same placed position the objective marker reserves during game tick.
+    // The widget component's fresh projection still controls depth and visibility.
+    const FVector2D Size(GetDrawSize());
+    const FVector2D PivotOffset = Size * GetPivot();
+    const FVector2D Minimum = PivotOffset + FVector2D(ViewportInset);
+    const FVector2D PlayerSize = UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(
+        GetWorld()->GetFirstPlayerController()).GetLocalSize();
+    const FVector2D Extent = PlayerSize.IsNearlyZero()
+        ? ViewportGeometry.GetLocalSize() : PlayerSize;
+    const FVector2D Maximum = Extent - Size + PivotOffset - FVector2D(ViewportInset);
+    const FVector2D Desired = Extent * .5 + ScreenOffset;
+    return FVector2D(FMath::Clamp(Desired.X, Minimum.X, FMath::Max(Minimum.X, Maximum.X)),
+        FMath::Clamp(Desired.Y, Minimum.Y, FMath::Max(Minimum.Y, Maximum.Y)));
 }
 
 TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()

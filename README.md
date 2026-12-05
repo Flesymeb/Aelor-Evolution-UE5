@@ -31,7 +31,9 @@ Cycle 61 prioritizes the earned Meadow route by restoring draught assignment, re
 
 ### Developer
 
-No summary has been published.
+Cycle 61 compiled and loaded the Win64 Editor build and submitted five repairs for independent verification. Normal input confirmed Meadow quickslot persistence, save-failure rollback, readable pack and enemy status, Forest clue handback, and a visible Ruins Ward. Matched positioned Guardian watch and skip routes reached Riverside with 3/3 lamps and one Ward. The original earned Slope and Forest clears remain unverified. One fast pounce still brought two enemy labels together.
+
+Recorded status: `partial`.
 
 ### Tester
 

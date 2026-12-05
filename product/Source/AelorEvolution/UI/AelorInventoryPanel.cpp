@@ -251,6 +251,9 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     QuestLabel->SetPadding(FMargin(12, 0, 0, 0));
     QuestLabel->SetVerticalAlignment(VAlign_Center);
     Row(*BagColumn, *QuestLine, 12);
+    PackQuickText = Label(FText::GetEmpty(), 15, Brass);
+    PackQuickText->SetAutoWrapText(true);
+    Row(*BagColumn, *PackQuickText, 12);
 
     auto* Portrait = Tree.ConstructWidget<UVerticalBox>();
     Column(*Columns, *Fit(Tree, *Portrait, 250, 0), 23);
@@ -277,9 +280,6 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     PutLabel(*ArmorButton, *ArmorText);
     Row(*Portrait, *Fit(Tree, *ArmorButton, 250, 49), 5);
 
-    PackQuickText = Label(FText::GetEmpty(), 15, Brass);
-    PackQuickText->SetAutoWrapText(true);
-    Row(*Portrait, *PackQuickText, 8);
 
     auto* Details = Tree.ConstructWidget<UVerticalBox>();
     Column(*Columns, *Fit(Tree, *Details, 295, 0), 28);
@@ -477,11 +477,8 @@ void UAelorInventoryPanel::ChangeQuickItem()
     const auto& Record = PC->GetOpeningState().Inventory;
     if (!Record.Bag.IsValidIndex(Selection) || Record.Bag[Selection].Id != FAelorInventory::HealingDraught) return;
     if (PC->SetQuickItem(Record.QuickItem.IsNone() ? FAelorInventory::HealingDraught : NAME_None))
-    {
         Refresh();
-        StatusText->SetText(PC->FeedbackText());
-    }
-    else StatusText->SetText(LOCTEXT("QuickNotChanged", "The quickslot could not be changed."));
+    StatusText->SetText(PC->FeedbackText());
 }
 
 void UAelorInventoryPanel::ChangeEquipment()

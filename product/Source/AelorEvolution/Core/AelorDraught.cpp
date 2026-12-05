@@ -279,13 +279,42 @@ void AAelorOpeningController::NotifyDraughtInterrupted()
 
 bool AAelorOpeningController::SetQuickItem(FName Id)
 {
-    if (Mode != EMode::Inventory || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !IsRiverside()) ||
-        State.CurrentHealth <= 0 || Director()->IsPending()) return false;
-    auto* Hero = Cast<AAelorOpeningPawn>(GetPawn());
-    if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || !State.Inventory.TryBindQuickItem(Id)) return false;
+    const bool bMeadow = IsMeadow();
+    auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (Mode != EMode::Inventory || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !bMeadow && !IsRiverside()) ||
+        State.CurrentHealth <= 0 || Director()->IsPending() || !Hero || Hero->IsBusyForInventory() ||
+        VillageCombatUncommitted() || MeadowCombatNearby(*Hero))
+    {
+        SetFeedback(LOCTEXT("QuickUnsafe", "Move to safety to change your quickslot."), 3.f);
+        return false;
+    }
+    if (bMeadow && (bSlopeRekindlePending || bFinalRekindlePending || bBridgeVictoryPending || bRuinsVictoryPending))
+    {
+        SetFeedback(LOCTEXT("QuickCheckpointPending", "Secure the nearby checkpoint before changing your quickslot."), 4.f);
+        return false;
+    }
+    const FName Previous = State.Inventory.QuickItem;
+    if (!State.Inventory.TryBindQuickItem(Id))
+    {
+        SetFeedback(LOCTEXT("QuickUnavailable", "No healing draught available to assign."), 3.f);
+        return false;
+    }
+    if (bMeadow)
+    {
+        // Diagnostic entry can use an in-session binding until it has a checkpoint.
+        const bool bCanSave = bMeadowRunHasCheckpoint || !MeadowDefeated.IsEmpty();
+        if (bCanSave && !WriteMeadowCheckpoint())
+        {
+            State.Inventory.QuickItem = Previous;
+            SetFeedback(LOCTEXT("QuickSaveFailed", "Checkpoint unavailable. Quickslot unchanged."), 4.f);
+            return false;
+        }
+        if (bCanSave) bMeadowCheckpointWritten = true;
+        else MeadowEntryProgress.Inventory.QuickItem = State.Inventory.QuickItem;
+    }
     if (!Id.IsNone()) Hero->PrimeDraughtAssets();
     if (IsRiverside()) bRiversidePackChanged = true;
-    else if (State.Step == EOpeningStep::Checkpoint)
+    else if (!bMeadow && State.Step == EOpeningStep::Checkpoint)
     {
         bCheckpointWritten = false;
         WriteCheckpoint(false);
@@ -293,7 +322,7 @@ bool AAelorOpeningController::SetQuickItem(FName Id)
     }
     SetFeedback(Id.IsNone() ? LOCTEXT("QuickCleared", "Quickslot cleared.") :
         LOCTEXT("QuickAssigned", "Healing draught assigned."), 3.f);
-    UE_LOG(LogTemp, Display, TEXT("Aelor: pack quickslot id=%s saved=%d"), *Id.ToString(), bCheckpointWritten);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: pack quickslot id=%s meadow=%d"), *Id.ToString(), bMeadow);
     return true;
 }
 

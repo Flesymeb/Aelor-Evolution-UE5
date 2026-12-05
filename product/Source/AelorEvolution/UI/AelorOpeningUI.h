@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "CommonActivatableWidget.h"
+#include "Components/WidgetComponent.h"
 #include "AelorOpeningUI.generated.h"
 
 class UButton;
@@ -168,6 +169,18 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> Caption;
     UPROPERTY() TObjectPtr<UTextBlock> ControlHints;
     UPROPERTY() TObjectPtr<UVerticalBox> Credits;
+};
+
+UCLASS()
+class UAelorRouteHealthComponent : public UWidgetComponent
+{
+    GENERATED_BODY()
+public:
+    static constexpr double ViewportInset = 22.;
+    FVector2D ScreenOffset = FVector2D::ZeroVector;
+
+    virtual FVector2D ModifyProjectedLocalPosition(const FGeometry& ViewportGeometry,
+        const FVector2D& LocalPosition) override;
 };
 
 UCLASS()

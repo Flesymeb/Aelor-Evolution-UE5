@@ -494,10 +494,11 @@ bool AAelorOpeningPawn::SetArmorVisual(FName Id)
     // Fit in Greystone mesh space before converting to the spine's local transform.
     const FTransform Spine = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, SpineIndex);
     const FQuat MeshOrientation = GetMesh()->GetRelativeRotation().Quaternion().Inverse();
-    const FVector Center = Spine.GetLocation() + MeshOrientation.RotateVector(FVector(2., 0., -4.));
+    // Clear Greystone's existing cuirass at the front while keeping the plate between the pauldrons.
+    const FVector Center = Spine.GetLocation() + MeshOrientation.RotateVector(FVector(9., 0., 1.));
     WornArmor->SetStaticMesh(Plate);
     WornArmor->SetRelativeTransform(FTransform(Spine.GetRotation().Inverse() * MeshOrientation,
-        Spine.InverseTransformPosition(Center), FVector(1.13, 1.28, .81)));
+        Spine.InverseTransformPosition(Center), FVector(1.22, 1.34, .91)));
     WornArmor->SetVisibility(true);
     return true;
 }
@@ -1562,7 +1563,11 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         SwordEquippedAt = FPlatformTime::Seconds();
         CSV_EVENT_GLOBAL(TEXT("AelorOutpostSwordEquipped"));
     }
-    if (IsRiverside()) bRiversidePackChanged = true;
+    if (IsRiverside())
+    {
+        bRiversidePackChanged = true;
+        SetFeedback(LOCTEXT("RiversideEquipmentUpdated", "Equipment updated."), 3.f);
+    }
     else if (bMeadow)
     {
         bMeadowCheckpointWritten = true;

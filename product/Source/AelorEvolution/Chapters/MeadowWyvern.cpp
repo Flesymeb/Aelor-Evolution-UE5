@@ -5,7 +5,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Components/WidgetComponent.h"
+#include "UI/AelorOpeningUI.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Engine/AssetManager.h"
 #include "Engine/SkeletalMesh.h"

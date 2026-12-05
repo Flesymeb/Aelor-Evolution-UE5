@@ -558,7 +558,7 @@ AAelorMeadowGuard::AAelorMeadowGuard()
     AIControllerClass = AAelorMeadowGuardBrain::StaticClass();
     AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
-    EnemyHealthWidget = CreateDefaultSubobject<UWidgetComponent>(TEXT("EnemyHealthBar"));
+    EnemyHealthWidget = CreateDefaultSubobject<UAelorRouteHealthComponent>(TEXT("EnemyHealthBar"));
     EnemyHealthWidget->SetupAttachment(GetCapsuleComponent());
     EnemyHealthWidget->SetRelativeLocation(FVector(0, 0, HealthWidgetHeight));
     EnemyHealthWidget->SetWidgetSpace(EWidgetSpace::Screen);
@@ -728,14 +728,12 @@ void AAelorMeadowGuard::UpdateHealthWidget()
     auto* PC = LocalController(*this);
     const APawn* Player = PC ? PC->GetPawn<APawn>() : nullptr;
     bool bVisible = Player && CanShowHealth(*PC, *Player);
-    FVector2D Offset = FVector2D::ZeroVector;
     FVector WorldAnchor = FVector::ZeroVector;
     HealthScreenBox.Reset();
     if (bVisible)
     {
-        const double Scale = FMath::Max(.01, static_cast<double>(UWidgetLayoutLibrary::GetViewportScale(this)));
-        const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportSize(this) / Scale;
-        constexpr double Inset = 22.;
+        const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).GetLocalSize();
+        constexpr double Inset = UAelorRouteHealthComponent::ViewportInset;
         FVector Eye;
         FRotator View;
         PC->GetPlayerViewPoint(Eye, View);
@@ -743,7 +741,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
         const FBox2D Frame(FVector2D::ZeroVector, Viewport);
         const FCollisionQueryParams Sight(SCENE_QUERY_STAT(VisibleGuardStatus), false, Player);
         const auto Place = [&](const AAelorMeadowGuard& Guard, TConstArrayView<FBox2D> Occupied,
-            FVector2D& Translation, FVector& WorldAnchor) -> TOptional<FBox2D>
+            FVector& WorldAnchor) -> TOptional<FBox2D>
         {
             const auto* Component = Guard.EnemyHealthWidget.Get();
             const auto* Capsule = Guard.GetCapsuleComponent();
@@ -751,10 +749,10 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 FVector(0, 0, Guard.HealthWidgetHeight));
             FVector2D HeadScreen;
             const bool bHeadProjected = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
-                PC, HeadAnchor, HeadScreen, true);
+                PC, HeadAnchor, HeadScreen, false);
             const auto IsVisiblePoint = [&](const FVector& Point, FVector2D& Screen)
             {
-                if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Point, Screen, true) ||
+                if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Point, Screen, false) ||
                     !Frame.IsInside(Screen)) return false;
                 FHitResult Block;
                 return !GetWorld()->LineTraceSingleByChannel(Block, Eye, Point, ECC_Visibility, Sight) ||
@@ -785,7 +783,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 }
                 if (!bFound) return {};
             }
-            const FVector2D Size = FVector2D(Component->GetDrawSize()) / FMath::Min(1., Scale);
+            const FVector2D Size = FVector2D(Component->GetDrawSize());
             const FVector2D Origin = Anchor - Size * Component->GetPivot();
             const FVector2D DesiredOrigin = bHeadProjected ? HeadScreen - Size * Component->GetPivot() : Origin;
             const FVector2D Maximum = Viewport - Size - FVector2D(Inset);
@@ -806,7 +804,6 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 bool bOverlap = false;
                 for (const auto& Other : Occupied) bOverlap |= Other.Intersect(Box);
                 if (bOverlap) continue;
-                Translation = Position - Origin;
                 return Box;
             }
             return {};
@@ -826,7 +823,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                     {
                         FVector2D Point;
                         if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
-                            PC, Center + CameraRight * Horizontal + Up * Vertical, Point, true))
+                            PC, Center + CameraRight * Horizontal + Up * Vertical, Point, false))
                             Projected += Point;
                     }
                 if (Projected.bIsValid) Occupied.Add(Projected.ExpandBy(8.));
@@ -873,22 +870,23 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             { return StatusId(A).LexicalLess(StatusId(B)); });
         for (const auto* Guard : Earlier)
         {
-            FVector2D OtherOffset;
             FVector OtherAnchor;
-            if (const auto Box = Place(*Guard, Occupied, OtherOffset, OtherAnchor)) Occupied.Add(Box.GetValue());
+            if (const auto Box = Place(*Guard, Occupied, OtherAnchor)) Occupied.Add(Box.GetValue());
         }
-        HealthScreenBox = Place(*this, Occupied, Offset, WorldAnchor);
+        HealthScreenBox = Place(*this, Occupied, WorldAnchor);
         bVisible = HealthScreenBox.IsSet();
+        if (bVisible)
+        {
+            const FVector2D WidgetDrawPivot = FVector2D(EnemyHealthWidget->GetDrawSize()) * EnemyHealthWidget->GetPivot();
+            EnemyHealthWidget->ScreenOffset = HealthScreenBox->Min + WidgetDrawPivot - Viewport * .5;
+        }
     }
     if (EnemyHealthWidget->IsVisible() != bVisible) EnemyHealthWidget->SetVisibility(bVisible);
     if (bVisible)
     {
         EnemyHealthWidget->SetWorldLocation(WorldAnchor);
         if (auto* Widget = Cast<UAelorRouteHealthWidget>(EnemyHealthWidget->GetUserWidgetObject()))
-        {
-            Widget->SetRenderTranslation(Offset);
             Widget->SetStatus(EncounterLabel(), HealthFraction());
-        }
     }
 }
 

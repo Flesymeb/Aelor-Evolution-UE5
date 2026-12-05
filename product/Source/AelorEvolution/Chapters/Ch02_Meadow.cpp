@@ -731,7 +731,7 @@ void AAelorOpeningController::TickRuinsApproach()
     {
         bRuinsClueSeen = true;
         SetFeedback(FText::Format(LOCTEXT("ForestClue", "Dark tracks cross the road. {0}  ·  Reveal with the Old Lamp"),
-            AelorControls::GetKey(EKeys::F).GetDisplayName()), 5.f);
+            AelorControls::GetKey(EKeys::F).GetDisplayName()), 5.f, EFeedbackLane::ForestClue);
     }
     if (RuinsAmbushStarts == 0. && Offset.SizeSquared2D() <= FMath::Square(430.))
     {
@@ -746,12 +746,13 @@ void AAelorOpeningController::TickRuinsApproach()
             && BeginMeadowCinematic(*Clue->GetLevel(), 64.f))
         {
             bRuinsAmbushShot = true;
+            if (FeedbackLane == EFeedbackLane::ForestClue) SetFeedback(FText::GetEmpty(), 0.f);
             if (MeadowCinematicOverlay)
                 MeadowCinematicOverlay->SetCaption(LOCTEXT("ForestBrush", "Movement in the brush."));
             UE_LOG(LogTemp, Display, TEXT("Aelor: Forest Edge ambush camera started"));
             return;
         }
-        SetFeedback(LOCTEXT("ForestWarning", "Movement in the brush. Ready your weapon."), 3.f);
+        SetFeedback(LOCTEXT("ForestWarning", "Movement in the brush. Ready your weapon."), 3.f, EFeedbackLane::ForestClue);
         RuinsAmbushStarts = Now + 1.;
     }
     if (RuinsAmbushStarts == 0. || Now < RuinsAmbushStarts || Now < NextRuinsSpawnAttempt) return;
@@ -768,6 +769,7 @@ void AAelorOpeningController::TickRuinsApproach()
     bRuinsSquadActive = true;
     if (bRuinsLampScouted)
         SetFeedback(LOCTEXT("LampRevealed", "The Old Lamp reveals a forest patrol. Strike first."), 3.f);
+    else if (FeedbackLane == EFeedbackLane::ForestClue) SetFeedback(FText::GetEmpty(), 0.f);
     else OnStateChanged.Broadcast();
     UE_LOG(LogTemp, Display, TEXT("Aelor: Final Ruins ambush activated members=%d"), Node.Squad.Num());
 }

@@ -507,7 +507,7 @@ private:
     bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
     void EnterVillage(bool bContinue);
     void OpenMenu();
-    enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue, Skill };
+    enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue, Skill, ForestClue };
     void SetFeedback(FText Text, float Seconds, EFeedbackLane Lane = EFeedbackLane::Status);
     void AwardExperience(int32 Amount);
     void BindGameInput();
