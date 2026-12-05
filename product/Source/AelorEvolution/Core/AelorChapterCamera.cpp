@@ -35,12 +35,14 @@ void UAelorOpeningSpringArm::UpdateDesiredArmLocation(
     const AActor* Threat = Controller ? Controller->VillageCameraThreat() : nullptr;
     const FVector WeaponHand = Hero->GetMesh()->GetSocketLocation(TEXT("hand_r"));
     const FVector HeroFocus = FMath::Lerp(Torso, WeaponHand, .31);
+    const FVector ThreatPosition = Threat ? Threat->GetActorLocation() : Torso;
+    const double NearThreat = 1. - FMath::SmoothStep(440., 650., FVector::Dist2D(Torso, ThreatPosition));
     const FVector Focus = Threat
-        ? FMath::Lerp(HeroFocus, Threat->GetActorLocation() + FVector(0, 0, 28), .43) : Torso;
+        ? FMath::Lerp(HeroFocus, ThreatPosition + FVector(0, 0, 28), FMath::Lerp(.26, .43, NearThreat)) : Torso;
     const FRotator Sight = (Focus - Camera.GetLocation()).Rotation();
     const double DownLimit = Threat ? -76. : -48.;
     const float Pitch = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Pitch, Sight.Pitch), DownLimit, 16.);
-    const double YawLimit = Threat ? 140. : 18.;
+    const double YawLimit = Threat ? FMath::Lerp(52., 140., NearThreat) : 18.;
     const float Yaw = FMath::Clamp(FMath::FindDeltaAngleDegrees(BaseView.Yaw, Sight.Yaw), -YawLimit, YawLimit);
     const float FrameWeight = Threat ? FMath::SmoothStep(0.f, .65f, CloseOffset) : CloseOffset;
     const float FrameTurnRate = Threat ? 235.f : 65.f;
@@ -219,15 +221,18 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     };
     const float Foreground = Threat ? 1.f - FMath::SmoothStep(195.f, 325.f,
         static_cast<float>(ForegroundDistance(Base))) : 0.f;
+    FCollisionQueryParams SightQuery = Query;
+    SightQuery.bTraceComplex = true;
     const auto BehindTimber = [&](const FVector& LensPosition, const FVector& Subject)
     {
-        return GetWorld()->LineTraceTestByChannel(LensPosition, Subject, ECC_Visibility, Query);
+        return GetWorld()->LineTraceTestByChannel(LensPosition, Subject, ECC_Visibility, SightQuery);
     };
     const float BodyCover = Threat ? static_cast<float>(FightObstruction(Base)) : 0.f;
     const auto SceneObstruction = [&](const FVector& LensPosition)
     {
         return (BehindTimber(LensPosition, HeroCenter) ? 2. : 0.) +
-            (BehindTimber(LensPosition, WeaponHand) ? 2. : 0.) +
+            (BehindTimber(LensPosition, WeaponHand) ? 3. : 0.) +
+            (BehindTimber(LensPosition, WeaponRead) ? 2. : 0.) +
             (BehindTimber(LensPosition, BladeMid) ? 1. : 0.) +
             (BehindTimber(LensPosition, ThreatCenter) ? 2. : 0.);
     };
@@ -405,7 +410,16 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             FMath::Lerp(620.f, 1550.f, static_cast<float>(CurrentObstruction)));
     else
         CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 11.f);
-    const FVector Smoothed = SweepTo(Base + CameraOffset);
+    FVector Smoothed = SweepTo(Base + CameraOffset);
+    if (Threat && SceneObstruction(Smoothed) > SceneObstruction(OpenView))
+    {
+        // The interpolated shoulder can pass behind a rail even when both endpoints are clear.
+        // Move toward the selected view along a swept path from the current lens.
+        const FVector ClearLane = SweepFrom(CurrentView, OpenView);
+        const FVector Step = FMath::VInterpConstantTo(CurrentView, ClearLane, DeltaTime, 1550.f);
+        if (SceneObstruction(Step) < SceneObstruction(Smoothed))
+            Smoothed = Step;
+    }
     CameraOffset = Smoothed - Base;
     return Smoothed;
 }

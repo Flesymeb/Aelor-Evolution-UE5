@@ -406,12 +406,14 @@ const AActor* AAelorOpeningController::VillageCameraThreat() const
     const APawn* Hero = GetPawn();
     if (!Hero) return nullptr;
     const AAelorMeadowGuard* Threat = nullptr;
-    double Best = 440.;
-    const auto Consider = [&](const AAelorMeadowGuard* Guard)
+    constexpr double CloseThreatRange = 440.;
+    constexpr double OutpostRetreatRange = 650.;
+    double Best = OutpostRetreatRange;
+    const auto Consider = [&](const AAelorMeadowGuard* Guard, double Range)
     {
         if (!Guard || Guard->IsDefeated()) return;
         const double Distance = FVector::Distance(Guard->GetActorLocation(), Hero->GetActorLocation());
-        if (Distance >= 440.) return;
+        if (Distance >= Range) return;
         // Prefer a nearby guard in its attack window when another guard is
         // only marginally closer. Camera interpolation handles token changes.
         const double Score = Distance - (HoldsMeadowAttack(*Guard) ? 70. : 0.);
@@ -419,9 +421,10 @@ const AActor* AAelorOpeningController::VillageCameraThreat() const
         Threat = Guard;
         Best = Score;
     };
-    if (bRidgeEngaged) Consider(RidgeGuard.Get());
+    if (bRidgeEngaged) Consider(RidgeGuard.Get(), CloseThreatRange);
+    // A player moving back along the timber fence still needs to see the pursuing group.
     if (bOutpostEngaged)
-        for (const auto& Guard : OutpostGuards) Consider(Guard.Value.Get());
+        for (const auto& Guard : OutpostGuards) Consider(Guard.Value.Get(), OutpostRetreatRange);
     return Threat;
 }
 

@@ -12,12 +12,16 @@
 #include "Components/Image.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
+#include "Components/PointLightComponent.h"
+#include "Components/MeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Containers/Ticker.h"
 #include "Engine/SceneCapture2D.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -486,8 +490,21 @@ void UAelorInventoryPanel::ChangeEquipment()
     if (!Item || Item->Group != EAelorItemGroup::Equipment || Item->Slot == EAelorEquipmentSlot::None) return;
     if (PC->SetInventoryEquipment(Id, Item->Slot, Record.InSlot(Item->Slot) != Id))
     {
+        if (Item->Slot == EAelorEquipmentSlot::Melee)
+            if (auto* Hero = PC->GetPawn<AAelorOpeningPawn>())
+                // The paused pawn has no animation tick to publish the new sword bone visibility.
+                Hero->GetMesh()->RefreshBoneTransforms();
         Refresh();
         CaptureHero();
+        if (Item->Slot == EAelorEquipmentSlot::Melee)
+        {
+            // Let the replacement mesh's render state settle while the world is paused.
+            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
+            {
+                if (CaptureActor.IsValid()) CaptureHero();
+                return false;
+            }), .1f);
+        }
         StatusText->SetText(PC->FeedbackText());
     }
     else StatusText->SetText(PC->IsBowPreparing() && Item->Slot == EAelorEquipmentSlot::Ranged
@@ -523,20 +540,40 @@ void UAelorInventoryPanel::CaptureHero()
         auto* Scene = Camera->GetCaptureComponent2D();
         Scene->TextureTarget = HeroTexture;
         Scene->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-        Scene->ShowOnlyActorComponents(Pawn);
         Scene->bCaptureEveryFrame = false;
         Scene->bCaptureOnMovement = false;
         Scene->CaptureSource = SCS_FinalColorLDR;
-        Scene->FOVAngle = 32.f;
+        // Keep portrait lights out of the player's view and chapter lights out of the portrait.
+        Scene->ViewLightingChannels.bViewChannel0 = false;
+        Scene->ViewLightingChannels.bViewChannel1 = true;
         Scene->ShowFlags.SetAtmosphere(false);
         Scene->ShowFlags.SetFog(false);
         Scene->ShowFlags.SetVolumetricFog(false);
         Scene->ShowFlags.SetEyeAdaptation(false);
         Scene->ShowFlags.SetMotionBlur(false);
         Scene->ShowFlags.SetBloom(false);
+        Scene->ShowFlags.SetDynamicShadows(false);
+        Scene->ShowFlags.SetSkyLighting(false);
+        Scene->ShowFlags.SetGlobalIllumination(false);
         Scene->ShowFlags.SetVignette(false);
-        Scene->PostProcessSettings.bOverride_AutoExposureBias = true;
-        Scene->PostProcessSettings.AutoExposureBias = .5f;
+        const auto AddPortraitLight = [&](const FVector& Position, const FLinearColor& Color, float Lumens)
+        {
+            auto* Light = NewObject<UPointLightComponent>(Camera, NAME_None, RF_Transient);
+            Camera->AddInstanceComponent(Light);
+            Light->SetupAttachment(Scene);
+            Light->SetRelativeLocation(Position);
+            Light->SetMobility(EComponentMobility::Movable);
+            Light->ViewLightingChannels.bViewChannel0 = false;
+            Light->ViewLightingChannels.bViewChannel1 = true;
+            Light->SetIntensityUnits(ELightUnits::Lumens);
+            Light->SetIntensity(Lumens);
+            Light->SetAttenuationRadius(550.f);
+            Light->SetLightColor(Color);
+            Light->SetCastShadows(false);
+            Light->RegisterComponent();
+        };
+        AddPortraitLight(FVector(124, -95, 98), FLinearColor(1.f, .88f, .75f), 620.f);
+        AddPortraitLight(FVector(133, 110, 18), FLinearColor(.77f, .87f, 1.f), 260.f);
         FSlateBrush Portrait;
         Portrait.SetResourceObject(HeroTexture);
         Portrait.DrawAs = ESlateBrushDrawType::Image;
@@ -545,15 +582,35 @@ void UAelorInventoryPanel::CaptureHero()
         HeroImage->SetVisibility(ESlateVisibility::HitTestInvisible);
     }
     const FVector Centre = Pawn->GetActorLocation() + FVector(0, 0, 3);
-    const FVector At = Centre + Pawn->GetActorForwardVector() * 285. + Pawn->GetActorRightVector() * 104. + FVector(0, 0, 16);
-    Camera->SetActorLocationAndRotation(At, (Centre - At).Rotation());
-    Camera->GetCaptureComponent2D()->CaptureScene();
+    const auto* Hero = Cast<AAelorOpeningPawn>(Pawn);
+    const double Side = Hero && Hero->IsBowActive() ? -154. : 154.;
+    const FVector At = Centre + Pawn->GetActorForwardVector() * 265. +
+        Pawn->GetActorRightVector() * Side + FVector(0, 0, 16);
+    auto* Scene = Camera->GetCaptureComponent2D();
+    FVector Focus = Centre;
+    const auto* Blade = Pawn->FindComponentByClass<UAelorPatrolBladeComponent>();
+    const bool bBladeInHand = Blade && Blade->IsVisible() && Blade->DoesSocketExist(UAelorPatrolBladeComponent::BladeTip);
+    Scene->FOVAngle = bBladeInHand ? 41.f : 37.f;
+    if (bBladeInHand)
+    {
+        const FVector ViewRight = FRotationMatrix((Centre - At).Rotation()).GetUnitAxis(EAxis::Y);
+        const FVector BladeTip = Blade->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip);
+        const double BladeWidth = FVector::DotProduct(BladeTip - Centre, ViewRight);
+        Focus += ViewRight * FMath::Clamp(BladeWidth * .35, -54., 54.);
+    }
+    Camera->SetActorLocationAndRotation(At, (Focus - At).Rotation());
+    Scene->ClearShowOnlyComponents();
+    TInlineComponentArray<UMeshComponent*> Meshes(Pawn);
+    for (UMeshComponent* Mesh : Meshes)
+        if (Mesh->IsVisible()) Scene->ShowOnlyComponent(Mesh);
+    Scene->CaptureScene();
 }
 
 void UAelorInventoryPanel::ReleaseHero()
 {
     if (auto* Camera = CaptureActor.Get()) Camera->Destroy();
     CaptureActor.Reset();
+    if (HeroImage) HeroImage->SetBrush(FSlateBrush());
     HeroTexture = nullptr;
 }
 

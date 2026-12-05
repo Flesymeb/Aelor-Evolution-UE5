@@ -756,9 +756,13 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 return {};
             const FVector2D Size = FVector2D(Component->GetDrawSize()) / FMath::Min(1., Scale);
             const FVector2D Origin = Anchor - Size * Component->GetPivot();
-            for (const double Row : {0., -1., 1., -2., -3.})
+            const FVector2D Directions[] = {
+                {0, 0}, {0, -1}, {0, 1}, {0, -2}, {-.55, 0}, {.55, 0},
+                {-.55, -1}, {.55, -1}, {0, -3}, {-1., 0}, {1., 0}
+            };
+            for (const FVector2D& Direction : Directions)
             {
-                const FVector2D Position = Origin + FVector2D(0., Row * (Size.Y + 5.));
+                const FVector2D Position = Origin + Direction * (Size + FVector2D(8., 5.));
                 const FBox2D Box(Position, Position + Size);
                 if (Box.Min.X < Inset || Box.Min.Y < Inset || Box.Max.X > Viewport.X - Inset ||
                     Box.Max.Y > Viewport.Y - Inset) continue;
@@ -771,7 +775,28 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             return {};
         };
 
-        TArray<FBox2D, TInlineAllocator<4>> Occupied;
+        TArray<FBox2D, TInlineAllocator<5>> Occupied;
+        const auto* Hero = Cast<ACharacter>(Player);
+        const auto* HeroMesh = Hero ? Hero->GetMesh() : nullptr;
+        if (HeroMesh && HeroMesh->DoesSocketExist(TEXT("head")))
+        {
+            FVector Eye;
+            FRotator View;
+            PC->GetPlayerViewPoint(Eye, View);
+            const FRotationMatrix ViewBasis(View);
+            const FVector Right = ViewBasis.GetUnitAxis(EAxis::Y) * 26.;
+            const FVector Up = ViewBasis.GetUnitAxis(EAxis::Z) * 28.;
+            const FVector Head = HeroMesh->GetSocketLocation(TEXT("head")) + FVector(0, 0, 8);
+            FVector2D FirstCorner, SecondCorner;
+            if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Head - Right + Up, FirstCorner, true) &&
+                UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Head + Right - Up, SecondCorner, true))
+            {
+                const FBox2D Face(
+                    FVector2D(FMath::Min(FirstCorner.X, SecondCorner.X), FMath::Min(FirstCorner.Y, SecondCorner.Y)),
+                    FVector2D(FMath::Max(FirstCorner.X, SecondCorner.X), FMath::Max(FirstCorner.Y, SecondCorner.Y)));
+                Occupied.Add(Face.ExpandBy(8.));
+            }
+        }
         if (const UAelorOpeningHUD* OpeningHUD = PC->HUD.Get())
             if (const TOptional<FBox2D> Slot = OpeningHUD->HealingSlotBounds(Viewport))
                 Occupied.Add(Slot->ExpandBy(8.));

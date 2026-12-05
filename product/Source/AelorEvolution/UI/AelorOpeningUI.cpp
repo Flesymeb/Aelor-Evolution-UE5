@@ -810,12 +810,11 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         WeaponIcon = Image(*WidgetTree, TEXT("T_SwordIcon"), false, FVector2D(48, 48));
         SwordIconArt = Cast<UTexture2D>(WeaponIcon->GetBrush().GetResourceObject());
         WeaponArt->AddChildToOverlay(WeaponIcon)->SetPadding(FMargin(8));
-        WeaponKey = Text(*WidgetTree, FText::GetEmpty(), 14.f, Gold);
-        auto* WeaponBadge = WeaponArt->AddChildToOverlay(WeaponKey);
-        WeaponBadge->SetHorizontalAlignment(HAlign_Right);
-        WeaponBadge->SetVerticalAlignment(VAlign_Bottom);
-        WeaponBadge->SetPadding(FMargin(0, 0, 7, 3));
         Weapon->AddChildToHorizontalBox(Fit(*WidgetTree, *WeaponArt, 64, 64));
+        WeaponKey = Text(*WidgetTree, FText::GetEmpty(), 16.f, Gold);
+        auto* WeaponBadge = Weapon->AddChildToHorizontalBox(WeaponKey);
+        WeaponBadge->SetVerticalAlignment(VAlign_Center);
+        WeaponBadge->SetPadding(FMargin(8, 0, 2, 0));
         Ammo = WidgetTree->ConstructWidget<UHorizontalBox>();
         Ammo->AddChildToHorizontalBox(Fit(*WidgetTree,
             *Image(*WidgetTree, TEXT("T_ArrowIcon"), false, FVector2D(24, 24)), 24, 24));
@@ -1027,7 +1026,9 @@ void UAelorOpeningHUD::RefreshState()
         RidgeSwordIconArt = LoadObject<UTexture2D>(nullptr, EquippedSword->IconPath);
     UTexture2D* MeleeArt = bRidgeSword && RidgeSwordIconArt ? RidgeSwordIconArt.Get() : SwordIconArt.Get();
     WeaponIcon->SetBrushFromTexture(bBow ? BowIconArt.Get() : MeleeArt);
-    WeaponKey->SetText(Hero && State.Inventory.HasBowEquipped() ? Hero->WeaponSwapGlyph() : FText::GetEmpty());
+    const FText SwapKey = Hero && State.Inventory.HasBowEquipped() ? Hero->WeaponSwapGlyph() : FText::GetEmpty();
+    WeaponKey->SetText(SwapKey);
+    WeaponKey->SetVisibility(SwapKey.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
     Ammo->SetVisibility(bBow ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     AmmoCount->SetText(FText::AsNumber(State.Inventory.Count(FAelorInventory::FieldArrow)));
     const FName Bound = State.Inventory.QuickItem;
