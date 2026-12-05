@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 60</summary>
+
+
+### Planner
+
+Cycle 60 advances the earned Meadow save from 2/3 through the Guardian and the Pillar to Riverside. The plan assigns four repairs for shield armor, Forest HUD and the wearable Ruins Ward, and adds a licensed Guardian score with a normal-speed balance comparison.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 59</summary>
 
 
