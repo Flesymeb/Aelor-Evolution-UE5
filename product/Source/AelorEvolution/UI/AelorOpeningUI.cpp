@@ -1,6 +1,7 @@
 #include "Chapters/RiversideRampage.h"
 #include "UI/AelorOpeningUI.h"
 #include "Chapters/StoneBridgeCaptain.h"
+#include "Chapters/MeadowWyvern.h"
 #include "UI/AelorTheme.h"
 #include "Chapters/Ch01_Village.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
@@ -26,7 +27,6 @@
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
-#include "Components/WidgetComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/Font.h"
@@ -1305,22 +1305,20 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         Reserved.Emplace(HealingBounds->Min - MarkerPadding, HealingBounds->Max + MarkerPadding);
     if (PlayerVitalsGroup && PlayerVitalsGroup->IsVisible()) ReserveWidget(*PlayerVitalsGroup);
 
-    // The objective points to the camp landmark while the Watch can retreat
-    // in front of it. Reserve each guard's placed box, including its row offset.
-    for (const auto& Entry : PC->OutpostGuards)
-        if (const auto* Guard = Entry.Value.Get(); Guard && !Guard->IsDefeated())
+    // Avoid the placed health boxes, including guards other than the current objective target.
+    const auto ReserveGuard = [&](const AAelorMeadowGuard* Guard)
+    {
+        if (Guard && !Guard->IsDefeated())
             if (const auto& Box = Guard->HealthScreenBounds(); Box.IsSet())
                 Reserved.Emplace(Box->Min - MarkerPadding, Box->Max + MarkerPadding);
-    if (const auto* Bar = Target->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible())
+    };
+    for (const auto& Entry : PC->OutpostGuards) ReserveGuard(Entry.Value.Get());
+    for (const auto& Encounter : PC->MeadowEncounters)
     {
-        FVector2D BarPoint;
-        if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Bar->GetComponentLocation(), BarPoint, false))
-        {
-            const FVector2D BarSize = Bar->GetDrawSize();
-            const FVector2D BarStart = BarPoint - BarSize * Bar->GetPivot();
-            Reserved.Emplace(BarStart - MarkerPadding, BarStart + BarSize + MarkerPadding);
-        }
+        ReserveGuard(Encounter.Enemy.Get());
+        for (const auto& Guard : Encounter.Squad) ReserveGuard(Guard.Get());
     }
+    ReserveGuard(PC->BridgeWyvern.Get());
 
     const FVector2D MarkerHalf = Marker->GetDesiredSize() * .5;
     const FVector2D Min(FMath::Min(Center.X, MarkerHalf.X + 30), 110);

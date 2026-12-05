@@ -31,7 +31,11 @@ Cycle 58 follows the earned Meadow route from CG02 through Stone Bridge, repairs
 
 ### Developer
 
-No summary has been published.
+# Cycle 58 Developer summary
+
+Built and loaded the Win64 Editor candidate. The updated CG02 shows a traversable stone deck, the exact 720p Outpost retreat keeps the grip and Reaver visible, and the Captain cue releases within the configured fade in watched and skipped trials. A 1× Rampage victory reached level 30 and retained 56,550 XP and the Homeward Gate objective on fresh Continue. Six repairs are pending independent verification. The full earned Slope-to-Captain route and packaged Windows play remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 

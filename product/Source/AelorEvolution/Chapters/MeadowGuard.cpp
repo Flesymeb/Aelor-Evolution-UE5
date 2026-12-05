@@ -757,10 +757,26 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             const FVector2D Size = FVector2D(Component->GetDrawSize()) / FMath::Min(1., Scale);
             const FVector2D Origin = Anchor - Size * Component->GetPivot();
             const FVector2D Maximum = Viewport - Size - FVector2D(Inset);
-            if (Maximum.X < Inset || Maximum.Y < Inset ||
-                Anchor.X < -Size.X * .5 || Anchor.X > Viewport.X + Size.X * .5 ||
-                Anchor.Y < -Size.Y * .5 || Anchor.Y > Viewport.Y + Size.Y * .5)
-                return {};
+            if (Maximum.X < Inset || Maximum.Y < Inset) return {};
+            const FBox2D AnchorBounds(-Size * .5, Viewport + Size * .5);
+            if (!AnchorBounds.IsInside(Anchor))
+            {
+                // The head can leave the frame before the guard's tell or torso.
+                const auto* Mesh = Guard.GetMesh();
+                const FVector Chest = Mesh->GetSocketLocation(TEXT("spine_03"));
+                FVector2D Torso;
+                FVector Eye;
+                FRotator View;
+                PC->GetPlayerViewPoint(Eye, View);
+                const FCollisionQueryParams Sight(SCENE_QUERY_STAT(VisibleGuardStatus), false, Player);
+                const FBox2D Frame(FVector2D::ZeroVector, Viewport);
+                const bool bTorsoInView = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+                    PC, Chest, Torso, true) && Frame.IsInside(Torso);
+                if (!bTorsoInView) return {};
+                FHitResult Block;
+                if (GetWorld()->LineTraceSingleByChannel(Block, Eye, Chest, ECC_Visibility, Sight) &&
+                    Block.GetActor() != &Guard) return {};
+            }
             const FVector2D SafeOrigin(FMath::Clamp(Origin.X, Inset, Maximum.X),
                 FMath::Clamp(Origin.Y, Inset, Maximum.Y));
             const FVector2D Directions[] = {

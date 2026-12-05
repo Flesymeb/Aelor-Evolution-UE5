@@ -1,4 +1,5 @@
 #include "Chapters/Ch01_Village.h"
+#include "Chapters/RiversideRampage.h"
 #include "Chapters/StoneBridgeCaptain.h"
 
 #include "Components/AudioComponent.h"
@@ -7,47 +8,78 @@
 #include "Sound/SoundClass.h"
 #include "Sound/SoundWave.h"
 
+namespace
+{
+constexpr float ScoreFadeIn = .65f;
+constexpr float ScoreFadeOut = .8f;
+
+void ReleaseScoreComponent(TObjectPtr<UAudioComponent>& Component)
+{
+    if (IsValid(Component))
+    {
+        UE_LOG(LogTemp, Display, TEXT("Aelor: chapter score release id=%u cue=%s time=%.3f"),
+            Component->GetUniqueID(), *GetNameSafe(Component->Sound),
+            Component->GetWorld() ? Component->GetWorld()->GetTimeSeconds() : 0.);
+        Component->Stop();
+        Component->DestroyComponent();
+    }
+    Component = nullptr;
+}
+}
+
 void AAelorOpeningController::StopMeadowScore()
 {
-    if (IsValid(MeadowMusic)) MeadowMusic->DestroyComponent();
-    if (IsValid(FadingMeadowMusic)) FadingMeadowMusic->DestroyComponent();
-    MeadowMusic = FadingMeadowMusic = nullptr;
+    ReleaseScoreComponent(MeadowMusic);
+    ReleaseScoreComponent(FadingMeadowMusic);
+    MeadowScoreFadeDeadline = 0.;
     MeadowScore = EMeadowScore::Silent;
 }
 
 void AAelorOpeningController::UpdateMeadowScore()
 {
-    if (!IsLocalController() || !IsMeadow() || !GetPawn() || State.CurrentHealth <= 0.f)
+    const APawn* Hero = GetPawn();
+    if (!IsLocalController() || (!IsMeadow() && !IsRiverside()) || !Hero || State.CurrentHealth <= 0.f)
     {
         if (MeadowScore != EMeadowScore::Silent) StopMeadowScore();
         return;
     }
 
-    if (IsValid(FadingMeadowMusic) && FadingMeadowMusic->GetPlayState() == EAudioComponentPlayState::Stopped)
-    {
-        FadingMeadowMusic->DestroyComponent();
-        FadingMeadowMusic = nullptr;
-    }
-    const auto* ActiveCaptain = MeadowRouteIndex() == 1
-        ? Cast<AAelorStoneBridgeCaptain>(ActiveMeadowBoss()) : nullptr;
-    const auto* Reveal = MeadowBossRevealSubject.Get();
-    const bool bCaptainReveal = Reveal && !Reveal->IsGuardian();
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (IsValid(FadingMeadowMusic) && (Now >= MeadowScoreFadeDeadline ||
+        FadingMeadowMusic->GetPlayState() == EAudioComponentPlayState::Stopped))
+        ReleaseScoreComponent(FadingMeadowMusic);
 
-    // Give the active cue a wider exit radius than the HUD's entry radius.
-    // Crossing the HUD boundary while retreating should not restart playback.
-    constexpr double CaptainScoreExitRadius = 1550.;
-    const auto* RouteCaptain = MeadowRouteIndex() == 1 && MeadowEncounters.IsValidIndex(1)
-        ? Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[1].Enemy.Get()) : nullptr;
-    const bool bContinueCaptain = MeadowScore == EMeadowScore::Captain && RouteCaptain &&
-        RouteCaptain->IsReady() && !RouteCaptain->IsDefeated() &&
-        FVector::DistSquared2D(GetPawn()->GetActorLocation(), RouteCaptain->GetActorLocation()) <=
-            FMath::Square(CaptainScoreExitRadius);
-    const EMeadowScore Desired = bMeadowArrivalShot ? EMeadowScore::Silent :
-        (ActiveCaptain || bCaptainReveal || bContinueCaptain) ? EMeadowScore::Captain : EMeadowScore::Exploration;
+    EMeadowScore Desired = EMeadowScore::Exploration;
+    if (IsMeadow())
+    {
+        const auto* Captain = MeadowRouteIndex() == 1 && MeadowEncounters.IsValidIndex(1)
+            ? Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[1].Enemy.Get()) : nullptr;
+        const auto* Reveal = MeadowBossRevealSubject.Get();
+        const bool bCaptainReveal = Reveal && !Reveal->IsGuardian() && !Reveal->IsDefeated();
+
+        // Avoid restarting the cue as the player crosses the HUD boundary.
+        constexpr double CaptainScoreExitRadius = 1550.;
+        const bool bContinueCaptain = MeadowScore == EMeadowScore::Captain && Captain &&
+            Captain->IsReady() && !Captain->IsDefeated() &&
+            FVector::DistSquared2D(Hero->GetActorLocation(), Captain->GetActorLocation()) <=
+                FMath::Square(CaptainScoreExitRadius);
+        if (bMeadowArrivalShot) Desired = EMeadowScore::Silent;
+        else if ((Captain && ActiveMeadowBoss() == Captain) || bCaptainReveal || bContinueCaptain)
+            Desired = EMeadowScore::Captain;
+    }
+    else if (bRiversideArrivalShot)
+        Desired = EMeadowScore::Silent;
+    else if (!bRiversideRampageDefeated && (bRiversideScene || ActiveRiversideBoss() ||
+        (MeadowScore == EMeadowScore::Rampage && bRiversideBossRevealed &&
+         FVector::DistSquared2D(Hero->GetActorLocation(), RiversideArenaCenter) <=
+             FMath::Square(AAelorRiversideRampage::Leash))))
+        Desired = EMeadowScore::Rampage;
+
+    const float Volume = Desired == EMeadowScore::Exploration ? .29f : .24f;
     if (Desired == MeadowScore)
     {
         if (IsValid(MeadowMusic) && MeadowMusic->GetPlayState() == EAudioComponentPlayState::Stopped)
-            MeadowMusic->FadeIn(.65f, Desired == EMeadowScore::Captain ? .24f : .29f);
+            MeadowMusic->FadeIn(ScoreFadeIn, Volume);
         return;
     }
     if (Desired == EMeadowScore::Silent)
@@ -56,18 +88,22 @@ void AAelorOpeningController::UpdateMeadowScore()
         return;
     }
 
-    if (IsValid(FadingMeadowMusic)) FadingMeadowMusic->DestroyComponent();
+    ReleaseScoreComponent(FadingMeadowMusic);
     FadingMeadowMusic = MeadowMusic;
-    if (IsValid(FadingMeadowMusic)) FadingMeadowMusic->FadeOut(.8f, 0.f);
+    if (IsValid(FadingMeadowMusic))
+    {
+        FadingMeadowMusic->FadeOut(ScoreFadeOut, 0.f);
+        MeadowScoreFadeDeadline = Now + ScoreFadeOut;
+    }
     MeadowMusic = nullptr;
     MeadowScore = Desired;
 
-    const bool bBattle = Desired == EMeadowScore::Captain;
-    const TCHAR* Path = bBattle
-        ? TEXT("/Game/Assets/Sounds/Music/Dungeons_EndBossBattle.Dungeons_EndBossBattle")
-        : TEXT("/Game/Evolution/Audio/Meadow/S_LongRoadAhead.S_LongRoadAhead");
-    auto* Track = LoadObject<USoundWave>(nullptr, Path);
-    if (Track)
+    const TCHAR* Path = TEXT("/Game/Evolution/Audio/Meadow/S_LongRoadAhead.S_LongRoadAhead");
+    if (Desired == EMeadowScore::Captain)
+        Path = TEXT("/Game/Assets/Sounds/Music/Dungeons_EndBossBattle.Dungeons_EndBossBattle");
+    else if (Desired == EMeadowScore::Rampage)
+        Path = TEXT("/Game/Assets/Sounds/Music/Ice_BossBattle01.Ice_BossBattle01");
+    if (auto* Track = LoadObject<USoundWave>(nullptr, Path))
     {
         MeadowMusic = UGameplayStatics::CreateSound2D(this, Track, 1.f, 1.f, 0.f, nullptr, false, false);
         if (IsValid(MeadowMusic))
@@ -75,9 +111,9 @@ void AAelorOpeningController::UpdateMeadowScore()
             MeadowMusic->SoundClassOverride = LoadObject<USoundClass>(nullptr,
                 TEXT("/Game/CommonUI/Settings/Sound/Music.Music"));
             MeadowMusic->SetUISound(false);
-            MeadowMusic->FadeIn(.65f, bBattle ? .24f : .29f);
+            MeadowMusic->FadeIn(ScoreFadeIn, Volume);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: chapter score start id=%u cue=%s time=%.3f"),
+                MeadowMusic->GetUniqueID(), *GetNameSafe(Track), Now);
         }
     }
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow score %s component=%d time=%.3f"),
-        bBattle ? TEXT("Captain") : TEXT("exploration"), IsValid(MeadowMusic), GetWorld()->GetTimeSeconds());
 }

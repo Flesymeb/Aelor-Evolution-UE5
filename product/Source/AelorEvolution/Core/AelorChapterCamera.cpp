@@ -268,8 +268,11 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     const float BodyCover = Threat ? static_cast<float>(FightObstruction(Base)) : 0.f;
     const auto SceneObstruction = [&](const FVector& LensPosition)
     {
+        const auto GripRadius = FCollisionShape::MakeSphere(14.f);
+        const bool bGripBlocked = GetWorld()->SweepTestByChannel(LensPosition, WeaponHand,
+            FQuat::Identity, ECC_Visibility, GripRadius, SightQuery);
         return (BehindTimber(LensPosition, HeroCenter) ? 2. : 0.) +
-            (BehindTimber(LensPosition, WeaponHand) ? 3. : 0.) +
+            (bGripBlocked ? 4. : 0.) +
             (BehindTimber(LensPosition, WeaponRead) ? 2. : 0.) +
             (BehindTimber(LensPosition, BladeMid) ? 1. : 0.) +
             (BehindTimber(LensPosition, ThreatTell) ? 2. : 0.);
@@ -650,9 +653,44 @@ void AAelorOpeningController::StartMeadowArrivalReveal()
             FrameChapterSubject(LampAim, Side, Distance, Height + 400., LandmarkQuery))
             MeadowArrivalViews.Add({MeadowCameraStart, MeadowCameraEnd, MeadowCameraAim, Caption});
     };
-    AddLandmark(1, FirstLamp->GetActorLocation(), TEXT("SM_Arch_Flat"),
-        NSLOCTEXT("AelorMeadow", "ArrivalBridge", "Stone Bridge"));
     const auto* Bridge = MeadowEncounters.IsValidIndex(1) ? MeadowEncounters[1].Lamp.Get() : nullptr;
+    if (Bridge)
+    {
+        const FVector Crossing = Bridge->GetActorLocation();
+        const auto* Approach = BridgeApproach();
+        const FVector NearSide = Approach ? Approach->GetActorLocation() : FirstLamp->GetActorLocation();
+        const auto* Ruins = MeadowEncounters.IsValidIndex(2) ? MeadowEncounters[2].Lamp.Get() : nullptr;
+        const FVector Forward = Ruins ? (Ruins->GetActorLocation() - Crossing).GetSafeNormal2D()
+            : (Crossing - NearSide).GetSafeNormal2D();
+        const FVector IntoCrossing = (Crossing - NearSide).GetSafeNormal2D();
+        FCollisionQueryParams RoadQuery = Query;
+        RoadQuery.AddIgnoredActor(Bridge);
+        const auto FindRoad = [&](const FVector& Point, FVector& Focus)
+        {
+            FHitResult Floor;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor, Point + FVector(0, 0, 600),
+                Point - FVector(0, 0, 1000), ECC_Visibility, RoadQuery) || Floor.ImpactNormal.Z < .65)
+                return false;
+            Focus = Floor.ImpactPoint + FVector(0, 0, 64);
+            return true;
+        };
+        FVector Near, Deck, Far;
+        const bool bRouteFound = FindRoad(Crossing - IntoCrossing * 1000., Near) &&
+            FindRoad(Crossing - IntoCrossing * 260., Deck) &&
+            FindRoad(Crossing + Forward * 1650., Far);
+        const FText Caption = NSLOCTEXT("AelorMeadow", "ArrivalBridge", "Stone Bridge");
+        if (bRouteFound)
+        {
+            const FVector Aim = (Near + Deck + Far) / 3. + FVector(0, 0, 32);
+            const FVector Shoulder = FVector::CrossProduct(FVector::UpVector, IntoCrossing);
+            const FVector RouteFocus[] = {Near, Deck, Far};
+            if (FrameChapterSubject(Aim, -IntoCrossing + Shoulder * .64, 2650., 1150., RoadQuery, RouteFocus) ||
+                FrameChapterSubject(Aim, -IntoCrossing - Shoulder * .64, 2650., 1150., RoadQuery, RouteFocus))
+                MeadowArrivalViews.Add({MeadowCameraStart, MeadowCameraEnd, MeadowCameraAim, Caption});
+        }
+        if (MeadowArrivalViews.Num() == 1)
+            AddLandmark(1, NearSide, TEXT("SM_Arch_Flat"), Caption);
+    }
     AddLandmark(2, Bridge ? Bridge->GetActorLocation() : FirstLamp->GetActorLocation(),
         TEXT("SM_Ruins_Wall"), NSLOCTEXT("AelorMeadow", "ArrivalRuins", "Final Ruins"));
 

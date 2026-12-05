@@ -732,7 +732,8 @@ void AAelorOpeningController::OnRiversideRampageDefeated(AAelorRiversideRampage&
     if (!IsRiverside() || RiversideBoss.Get() != &Boss || bRiversideRampageDefeated) return;
     bRiversideRampageDefeated = true;
     RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 2.5;
-    AwardExperience(1300);
+    // Fixed victory award takes an earned 34,400 XP Meadow checkpoint to level 30.
+    AwardExperience(22150);
     CommitRiversideState();
     SetFeedback(bRiversideSavePending
         ? WithInteractKey(LOCTEXT("RampageSaveRetry", "Rampage defeated. Checkpoint unavailable. Press {0} to retry."))
