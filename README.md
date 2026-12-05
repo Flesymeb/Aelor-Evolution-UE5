@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 24 | 150 | 174 |
+| 22 | 154 | 176 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,13 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 54 QA summary
+
+**Partial.** Independently verified four repairs covering the CG01 abduction, the Watch’s armor, Outpost waypoint separation and distinct bow icons. At 1080p the crowded fence still obscures the sword grip. Filed two HUD defects and added Meadow evidence to the existing inventory preview issue.
+
+Fresh play reached two Outpost defeats. A separate copied pickup verified 12 arrows after cancel, 11 after one legal shot and Continue with the equipped Patrol Bow, all three defeats and Watch Ridge. All four original journals were restored.
+
+Recorded status: `partial`.
 
 </details>
 
