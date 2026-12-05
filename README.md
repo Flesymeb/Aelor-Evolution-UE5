@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 61</summary>
+
+
+### Planner
+
+Cycle 61 prioritizes the earned Meadow route by restoring draught assignment, repairing Forest HUD issues, and making Ruins Ward visibly distinct. The plan asks Developer to measure combat against 1× play and verify Guardian cinematics, score transitions and Riverside Continue.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 60</summary>
 
 
