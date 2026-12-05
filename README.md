@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 24 | 161 | 185 |
+| 20 | 166 | 186 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 58 QA summary
+
+Partial. Five repairs passed independent PIE retest. The Reaver display still disappears in a close-contact viewport-edge sample. The bridge deck is visible in CG02, but collision blocks its far arch. Rampage victory and a fresh Continue both kept level 30 and 56,550 XP. The earned Windgap route reached the Captain. The current Slope clear and Captain victory remain incomplete.
+
+Recorded status: `partial`.
 
 </details>
 
