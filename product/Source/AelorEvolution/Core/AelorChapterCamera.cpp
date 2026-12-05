@@ -104,7 +104,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         double Radius;
     };
     TArray<FPoseSample, TInlineAllocator<32>> GuardSilhouettes;
-    TArray<FPoseSample, TInlineAllocator<3>> HeroSilhouette;
+    TArray<FPoseSample, TInlineAllocator<4>> HeroSilhouette;
     const auto AddPoseSample = [](const USkeletalMeshComponent& Mesh, FName Bone, double Radius, auto& Samples)
     {
         if (Mesh.DoesSocketExist(Bone)) Samples.Add({Mesh.GetSocketLocation(Bone), Radius});
@@ -140,6 +140,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         AddPoseSample(*Hero->GetMesh(), TEXT("head"), 22., HeroSilhouette);
         AddPoseSample(*Hero->GetMesh(), TEXT("spine_03"), 31., HeroSilhouette);
         AddPoseSample(*Hero->GetMesh(), TEXT("upperarm_l"), 23., HeroSilhouette);
+        AddPoseSample(*Hero->GetMesh(), TEXT("upperarm_r"), 23., HeroSilhouette);
     }
     const FVector ClearDesired = SweepFrom(Origin, Desired);
     const float SafeFraction = FMath::Clamp(
@@ -201,8 +202,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         }
         for (const FPoseSample& Sample : HeroSilhouette)
         {
-            const double GripCover = FMath::Max(PoseCoverage(Sample, WeaponHand), PoseCoverage(Sample, WeaponRead));
-            Amount = FMath::Max(Amount, .82 * GripCover + .18 * PoseCoverage(Sample, BladeMid));
+            const double GripCover = .6 * PoseCoverage(Sample, WeaponRead) + .4 * PoseCoverage(Sample, WeaponHand);
+            Amount = FMath::Max(Amount, .7 * GripCover + .3 * PoseCoverage(Sample, BladeMid));
         }
         return Amount;
     };
@@ -256,7 +257,10 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         const double ShoulderLimit = Threat ? 335. : FMath::Max(72., RearClearance * .55);
         const double RearScore = Threat ? FMath::Min(RearClearance, 320.) : RearClearance;
         const double ExcessShoulder = FMath::Max(0., LateralClearance - ShoulderLimit);
-        double Score = RearScore + LateralClearance * .40 + Offset.Z * .43 - ExcessShoulder * 2.;
+        double Score = RearScore + LateralClearance * .40 - ExcessShoulder * 2.;
+        // Favor a three-quarter angle before resorting to a steep overhead view.
+        Score += Threat ? FMath::Min(Offset.Z, 180.) * .43 - FMath::Max(0., Offset.Z - 180.) * .85
+                        : Offset.Z * .43;
         if (Threat)
         {
             const double HeroDistance = FVector::Distance(Position, HeroCenter);
@@ -322,6 +326,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         if (Threat)
         {
             const double CandidateSide = FVector::DotProduct(ClearView - Base, Side);
+            const double Travel = FVector::Distance(CurrentView, ClearView);
+            Score -= .65 * FMath::Min(Travel, 400.) * (1. - CurrentObstruction);
             // Avoid swinging across the fight as the attack owner changes between guards.
             if (PreviousSide * CandidateSide < 0.)
                 Score -= 285. * (1. - CurrentObstruction) * FMath::SmoothStep(55., 165., FMath::Abs(PreviousSide)) *
@@ -368,10 +374,18 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         // direction is nearly parallel to the fence or a foreground guard.
         const FVector FightAxis = (ThreatCenter - HeroCenter).GetSafeNormal2D();
         const FVector Broadside = FVector::CrossProduct(FVector::UpVector, FightAxis) * (370. * CloseOffset);
+        const FVector GripSide = (WeaponHand - HeroCenter).GetSafeNormal2D();
         const FVector FightCenter = FMath::Lerp(Origin, ThreatCenter, .25) +
             FVector::UpVector * (195. * CloseOffset);
         Consider(FightCenter + Broadside);
         Consider(FightCenter - Broadside);
+        // Give the weapon side of the current pose a clear shot around the shoulder.
+        if (!GripSide.IsNearlyZero())
+        {
+            const FVector GripFlank = Origin + (GripSide * 315. + FVector::UpVector * 152.) * CloseOffset;
+            Consider(GripFlank + Rear * (.55 * CloseOffset));
+            Consider(GripFlank - Rear * (.55 * CloseOffset));
+        }
         if (FMath::Max(BodyCover, CurrentObstruction) > .14)
         {
             const FVector AboveFight = FightCenter + FVector::UpVector * (96. * CloseOffset);
