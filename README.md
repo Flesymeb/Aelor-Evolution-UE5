@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 58</summary>
+
+
+### Planner
+
+Cycle 58 follows the earned Meadow route from CG02 through Stone Bridge, repairs six evidenced issues, and extends audible score coverage to Rampage. The plan pairs a three-chapter balance model with normal-speed play and targets the final level shortfall while retaining the three Meadow milestones.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 57</summary>
 
 
