@@ -758,7 +758,8 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             const FVector2D Origin = Anchor - Size * Component->GetPivot();
             const FVector2D Directions[] = {
                 {0, 0}, {0, -1}, {0, 1}, {0, -2}, {-.55, 0}, {.55, 0},
-                {-.55, -1}, {.55, -1}, {0, -3}, {-1., 0}, {1., 0}
+                {-.55, -1}, {.55, -1}, {0, -3}, {-1., 0}, {1., 0},
+                {-.55, -2}, {.55, -2}, {-1., -1}, {1., -1}, {-1., -2}, {1., -2}
             };
             for (const FVector2D& Direction : Directions)
             {
@@ -775,7 +776,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             return {};
         };
 
-        TArray<FBox2D, TInlineAllocator<5>> Occupied;
+        TArray<FBox2D, TInlineAllocator<8>> Occupied;
         const auto* Hero = Cast<ACharacter>(Player);
         const auto* HeroMesh = Hero ? Hero->GetMesh() : nullptr;
         if (HeroMesh && HeroMesh->DoesSocketExist(TEXT("head")))
@@ -784,17 +785,30 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             FRotator View;
             PC->GetPlayerViewPoint(Eye, View);
             const FRotationMatrix ViewBasis(View);
-            const FVector Right = ViewBasis.GetUnitAxis(EAxis::Y) * 26.;
-            const FVector Up = ViewBasis.GetUnitAxis(EAxis::Z) * 28.;
-            const FVector Head = HeroMesh->GetSocketLocation(TEXT("head")) + FVector(0, 0, 8);
-            FVector2D FirstCorner, SecondCorner;
-            if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Head - Right + Up, FirstCorner, true) &&
-                UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Head + Right - Up, SecondCorner, true))
+            const FVector Right = ViewBasis.GetUnitAxis(EAxis::Y);
+            const FVector Up = ViewBasis.GetUnitAxis(EAxis::Z);
+            const auto ReservePose = [&](const FVector& Center, double Radius, double Height)
             {
-                const FBox2D Face(
-                    FVector2D(FMath::Min(FirstCorner.X, SecondCorner.X), FMath::Min(FirstCorner.Y, SecondCorner.Y)),
-                    FVector2D(FMath::Max(FirstCorner.X, SecondCorner.X), FMath::Max(FirstCorner.Y, SecondCorner.Y)));
-                Occupied.Add(Face.ExpandBy(8.));
+                FBox2D Projected(ForceInit);
+                for (const double Horizontal : {-Radius, Radius})
+                    for (const double Vertical : {-Height, Height})
+                    {
+                        FVector2D Point;
+                        if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+                            PC, Center + Right * Horizontal + Up * Vertical, Point, true))
+                            Projected += Point;
+                    }
+                if (Projected.bIsValid) Occupied.Add(Projected.ExpandBy(8.));
+            };
+            ReservePose(HeroMesh->GetSocketLocation(TEXT("head")) + FVector(0, 0, 8), 26., 28.);
+            if (IsOutpostGuard())
+            {
+                // A low Hound anchor can land across the player even when the face is clear.
+                // Follow the posed armor and weapon hand through turns and crouched attacks.
+                ReservePose(HeroMesh->GetSocketLocation(TEXT("spine_03")), 39., 43.);
+                for (const FName Bone : {FName(TEXT("upperarm_l")), FName(TEXT("upperarm_r")), FName(TEXT("hand_r"))})
+                    if (HeroMesh->DoesSocketExist(Bone))
+                        ReservePose(HeroMesh->GetSocketLocation(Bone), 24., 24.);
             }
         }
         if (const UAelorOpeningHUD* OpeningHUD = PC->HUD.Get())

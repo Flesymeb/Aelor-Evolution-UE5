@@ -27,6 +27,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshSocket.h"
+#include "Engine/TargetPoint.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -986,6 +987,9 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
             return;
         }
     }
+    const bool bPresentMeadowEntry = !bDirect && !bMeadowEntrySeeded &&
+        ActiveChapter == UChapterDirectorSubsystem::VillageId &&
+        ArrivalChapter == UChapterDirectorSubsystem::MeadowId;
     State = ArrivalProgress;
     if (State.bBowChestClaimed)
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
@@ -1027,8 +1031,8 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         ClearOutpostRuntime(true);
         ClearRidge(true);
         if (MeadowLit.Num() >= 2) Director()->PrefetchRiverside();
-        if (MeadowLit.IsEmpty())
-            SetFeedback(LOCTEXT("MeadowArrival", "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."), 10.f, EFeedbackLane::Dialogue);
+        if (bPresentMeadowEntry) StartMeadowArrivalReveal();
+        if (MeadowLit.IsEmpty() && !bMeadowArrivalShot) PresentMeadowArrivalObjective();
         UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=%d direct=%d defeated=%d beacons=%d/3 xp=%d"),
             bMeadowEntrySeeded, bDirect, MeadowDefeated.Num(), MeadowLit.Num(), State.XP);
         return;
@@ -1224,7 +1228,8 @@ FVector AAelorOpeningController::ObjectivePoint() const
     if (const auto* Waypoint = VillageApproachWaypoint())
         return Waypoint->GetActorLocation() + FVector(0, 0, 115);
     if (const auto* Target = Cast<AAelorOpeningLandmark>(ObjectiveTarget())) return Target->GetMarkerPoint();
-    if (const auto* Actor = ObjectiveTarget()) return Actor->GetActorLocation() + FVector(0, 0, 170);
+    if (const auto* Actor = ObjectiveTarget())
+        return Actor->GetActorLocation() + FVector(0, 0, Cast<AAelorMeadowGuard>(Actor) ? 120. : 115.);
     return FVector::ZeroVector;
 }
 
@@ -1234,9 +1239,15 @@ FText AAelorOpeningController::ObjectiveName() const
     if (IsMeadow()) return MeadowObjectiveName();
     if (State.Ending != EAelorEnding::None) return FText::GetEmpty();
     if (State.Step == EOpeningStep::Checkpoint)
+    {
+        if (State.bBowChestClaimed && !State.bRidgeGuardDefeated)
+            if (const AActor* Approach = RidgeApproachObjective())
+                return Approach == RidgeApproach.Get() ? LOCTEXT("RidgeApproach", "Ridge Approach") :
+                    LOCTEXT("RidgeOpening", "Fence Opening");
         return CanUseVillagePortal(State) && RidgeMarker.IsValid() ? LOCTEXT("PortalName", "Meadow Gate") :
             !HasClearedOutpost(State) ? LOCTEXT("OutpostName", "Abandoned Outpost") :
             State.bBowChestClaimed ? LOCTEXT("RidgeName", "Watch Ridge") : LOCTEXT("BowChestName", "Bow Chest");
+    }
     if (FindVillageMarketDetour().IsSet()) return LOCTEXT("MarketLane", "Market Lane");
     if (const auto* Waypoint = VillageApproachWaypoint())
         return Waypoint->ActorHasTag(TEXT("CH01ApproachVillageGate"))

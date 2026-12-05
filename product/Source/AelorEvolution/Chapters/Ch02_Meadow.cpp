@@ -1161,7 +1161,7 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
 {
     constexpr float FinalGripDuration = 2.8f;
     const float GripTime = FinalLampGripView.IsSet() ? FinalGripDuration : 0.f;
-    const float ShotDuration = bVillageRaidShot ? 15.f : bFirstSwordDrawShot ? 2.9f : bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : bRiversideArrivalShot ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f + GripTime : MeadowBossRevealSubject.IsValid() ? 5.f
+    const float ShotDuration = bVillageRaidShot ? 15.f : bFirstSwordDrawShot ? 2.9f : bVillageReunionShot ? 16.f : bPillarCrossingShot ? 4.f : (bMeadowArrivalShot || bRiversideArrivalShot) ? 6.f : bRiversideRescueScene ? 9.f : bRiversideScene ? 6.f : bFinalLampShot ? 8.f + GripTime : MeadowBossRevealSubject.IsValid() ? 5.f
         : bSlopeLampShot ? 4.f : bRuinsAmbushShot ? 2.1f : 3.6f;
     auto* Camera = MeadowCamera.Get();
     const float PreviousElapsed = MeadowShotElapsed;
@@ -1283,6 +1283,8 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
         RuinsAmbushStarts = GetWorld()->GetTimeSeconds() + .35;
         UE_LOG(LogTemp, Display, TEXT("Aelor: Forest Edge ambush handback elapsed=%.2f"), MeadowShotElapsed);
     }
+    const bool bMeadowEntryReveal = bMeadowArrivalShot;
+    bMeadowArrivalShot = false;
     const bool bCrossing = bPillarCrossingShot;
     const bool bReunion = bVillageReunionShot;
     const bool bArrivalReveal = bRiversideArrivalShot;
@@ -1342,6 +1344,11 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
         }
         if (HUD && Mode == EMode::Playing) HUD->SetVisibility(ESlateVisibility::HitTestInvisible);
         if (Mode == EMode::Playing) BindGameInput();
+        if (bMeadowEntryReveal)
+        {
+            PresentMeadowArrivalObjective();
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG02 Meadow arrival handback elapsed=%.2f"), MeadowShotElapsed);
+        }
         if (bFinal) SetFeedback(LOCTEXT("PillarOpen", "The three lights have opened the Riverside pillar."), 4.f);
         if (bSlope)
         {

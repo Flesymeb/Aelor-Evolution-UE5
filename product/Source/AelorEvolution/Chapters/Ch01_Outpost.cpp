@@ -659,9 +659,30 @@ void AAelorOpeningController::PresentVillageGate()
         }));
 }
 
-AAelorOpeningLandmark* AAelorOpeningController::OutpostObjective() const
+AActor* AAelorOpeningController::RidgeApproachObjective() const
 {
-    if (State.bBowChestClaimed) return RidgeMarker.Get();
+    const APawn* RoutePawn = GetPawn();
+    if (!RoutePawn || !RidgeApproach.IsValid() || !RidgeOpening.IsValid()) return nullptr;
+    const FVector Entrance = RidgeApproach->GetActorLocation();
+    const FVector Opening = RidgeOpening->GetActorLocation();
+    const FVector Inward = (Opening - Entrance).GetSafeNormal2D();
+    const FVector Position = RoutePawn->GetActorLocation();
+    const double Along = FVector::DotProduct(Position - Entrance, Inward);
+    const double Width = FMath::Abs(FVector::DotProduct(Position - Entrance,
+        FVector::CrossProduct(Inward, FVector::UpVector)));
+    if (Along >= FVector::Dist2D(Entrance, Opening) - 30.) return nullptr;
+    return (Along < -45. || Width > 72.) ? RidgeApproach.Get() : RidgeOpening.Get();
+}
+
+AActor* AAelorOpeningController::OutpostObjective() const
+{
+    if (State.bBowChestClaimed)
+    {
+        if (State.bRidgeGuardDefeated) return RidgeMarker.Get();
+        if (AActor* Approach = RidgeApproachObjective()) return Approach;
+        if (RidgeGuard.IsValid()) return RidgeGuard.Get();
+        return RidgeSite.Get();
+    }
     if (HasClearedOutpost(State)) return BowChest.Get();
     return OutpostMarker.Get();
 }
@@ -895,6 +916,8 @@ void AAelorOpeningController::BindRidge(ULevel& Level)
         Gate->Interaction->SetGenerateOverlapEvents(true);
         Gate->Interaction->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     }
+    RidgeApproach = UniqueTagged<ATargetPoint>(Level, TEXT("Village_WatchRidgeApproach"));
+    RidgeOpening = UniqueTagged<ATargetPoint>(Level, TEXT("Village_WatchRidgeOpening"));
     RidgeSite = UniqueTagged<ATargetPoint>(Level, RidgeId);
     RidgePatrol = UniqueTagged<ATargetPoint>(Level, TEXT("Village_WatchRidgePatrol"));
 }
@@ -914,6 +937,8 @@ void AAelorOpeningController::ClearRidge(bool bClearSites)
     bRidgeEngaged = false;
     if (bClearSites)
     {
+        RidgeApproach.Reset();
+        RidgeOpening.Reset();
         RidgeSite.Reset();
         RidgePatrol.Reset();
         RidgeMarker.Reset();

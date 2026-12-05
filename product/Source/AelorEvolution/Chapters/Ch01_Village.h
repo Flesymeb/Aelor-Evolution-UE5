@@ -616,6 +616,8 @@ private:
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
     bool FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera, double Distance,
         double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {}, TConstArrayView<FBox> VisibleObstructions = {});
+    void StartMeadowArrivalReveal();
+    void PresentMeadowArrivalObjective();
     bool StartRiversideArrivalReveal();
     void NoteRiversideTravelControl();
     bool BeginMeadowCinematic(ULevel& Level, float FieldOfView);
@@ -631,6 +633,7 @@ private:
     TWeakObjectPtr<AAelorStoneBridgeCaptain> MeadowBossRevealSubject;
     TWeakObjectPtr<UNiagaraComponent> MeadowRevealDebris;
     TSet<FName> MeadowBossRevealsSeen;
+    bool bMeadowArrivalShot = false;
     bool bPillarCrossingShot = false;
     double PillarCrossingSettledAt = 0.;
     bool bFinalLampShot = false;
@@ -660,7 +663,8 @@ private:
     void RestoreOutpostCheckpoint();
     bool SaveVillageProgress();
     bool VillageCombatUncommitted() const;
-    AAelorOpeningLandmark* OutpostObjective() const;
+    AActor* OutpostObjective() const;
+    AActor* RidgeApproachObjective() const;
     AAelorOpeningLandmark* FindOutpostFocus() const;
     FText OutpostObjectiveText() const;
     FText OutpostPrompt(const AAelorOpeningLandmark& Target) const;
@@ -677,6 +681,8 @@ private:
     TSharedPtr<FStreamableHandle> OutpostAssets;
     TWeakObjectPtr<AAelorOpeningLandmark> RidgeMarker;
     TSharedPtr<FStreamableHandle> VillageGateAssets;
+    TWeakObjectPtr<ATargetPoint> RidgeApproach;
+    TWeakObjectPtr<ATargetPoint> RidgeOpening;
     TWeakObjectPtr<ATargetPoint> RidgeSite;
     TWeakObjectPtr<ATargetPoint> RidgePatrol;
     TWeakObjectPtr<AAelorMeadowGuard> RidgeGuard;

@@ -1,4 +1,5 @@
 #include "Chapters/Ch01_Village.h"
+#include "Chapters/Ch02_Meadow.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -104,13 +105,19 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     {
         FVector Center;
         double Radius;
+        bool bThreat;
     };
-    TArray<FPoseSample, TInlineAllocator<32>> GuardSilhouettes;
+    TArray<FPoseSample, TInlineAllocator<48>> GuardSilhouettes;
     TArray<FPoseSample, TInlineAllocator<4>> HeroSilhouette;
-    const auto AddPoseSample = [](const USkeletalMeshComponent& Mesh, FName Bone, double Radius, auto& Samples)
+    const auto AddPoseSample = [](const USkeletalMeshComponent& Mesh, FName Bone, double Radius,
+        auto& Samples, bool bThreat = false)
     {
-        if (Mesh.DoesSocketExist(Bone)) Samples.Add({Mesh.GetSocketLocation(Bone), Radius});
+        if (Mesh.DoesSocketExist(Bone)) Samples.Add({Mesh.GetSocketLocation(Bone), Radius, bThreat});
     };
+    FVector ThreatTell = Threat ? Threat->GetActorLocation() + FVector(0, 0, 42) : Origin;
+    if (const auto* ThreatCharacter = Cast<ACharacter>(Threat))
+        if (const auto* ThreatMesh = ThreatCharacter->GetMesh(); ThreatMesh->DoesSocketExist(TEXT("head")))
+            ThreatTell = ThreatMesh->GetSocketLocation(TEXT("head"));
     if (Threat)
     {
         TArray<FOverlapResult> Overlaps;
@@ -134,8 +141,20 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
                 {TEXT("lowerarm_l"), 23.}, {TEXT("lowerarm_r"), 23.},
                 {TEXT("hand_l"), 21.}, {TEXT("hand_r"), 21.}
             };
+            const USkeletalMeshComponent& Mesh = *NearbyPawn->GetMesh();
+            const bool bActiveThreat = NearbyPawn == Threat;
             for (const auto& Point : PosePoints)
-                AddPoseSample(*NearbyPawn->GetMesh(), Point.Key, Point.Value, GuardSilhouettes);
+                AddPoseSample(Mesh, Point.Key, Point.Value, GuardSilhouettes, bActiveThreat);
+            // A shoulder, bent forearm or shield arm can cover the grip between joint samples.
+            const TPair<FName, FName> Limbs[] = {
+                {TEXT("pelvis"), TEXT("spine_03")},
+                {TEXT("upperarm_l"), TEXT("lowerarm_l")}, {TEXT("lowerarm_l"), TEXT("hand_l")},
+                {TEXT("upperarm_r"), TEXT("lowerarm_r")}, {TEXT("lowerarm_r"), TEXT("hand_r")}
+            };
+            for (const auto& Limb : Limbs)
+                if (Mesh.DoesSocketExist(Limb.Key) && Mesh.DoesSocketExist(Limb.Value))
+                    GuardSilhouettes.Add({(Mesh.GetSocketLocation(Limb.Key) + Mesh.GetSocketLocation(Limb.Value)) * .5,
+                        Limb.Key == FName(TEXT("pelvis")) ? 40. : 27., bActiveThreat});
             Query.AddIgnoredActor(NearbyPawn);
         }
         Query.AddIgnoredActor(Threat);
@@ -191,22 +210,29 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         }
         const auto PoseCoverage = [&](const FPoseSample& Sample, const FVector& Subject)
         {
-            // Score foreground occlusion while allowing the blade to
-            // meet the target over the last few centimeters.
-            const FVector ToLens = LensPosition - Subject;
-            const FVector End = Subject + ToLens.GetSafeNormal() * FMath::Min(18., .2 * ToLens.Size());
-            const double Clearance = FMath::PointDistToSegment(Sample.Center, LensPosition, End);
-            return 1. - FMath::SmoothStep(Sample.Radius, Sample.Radius + 19., Clearance);
+            const FVector Ray = Subject - LensPosition;
+            const double Depth = Ray.Size();
+            if (Depth <= UE_SMALL_NUMBER) return 0.;
+            const FVector Direction = Ray / Depth;
+            const double OccluderDepth = FVector::DotProduct(Sample.Center - LensPosition, Direction);
+            if (OccluderDepth >= Depth) return 0.;
+            const double Clearance = FMath::PointDistToSegment(Sample.Center, LensPosition, Subject);
+            return (1. - FMath::SmoothStep(Sample.Radius - 4., Sample.Radius + 20., Clearance)) *
+                FMath::SmoothStep(0., 24., Depth - OccluderDepth);
         };
         for (const FPoseSample& Sample : GuardSilhouettes)
         {
             const double GripCover = FMath::Max(PoseCoverage(Sample, WeaponHand), PoseCoverage(Sample, WeaponRead));
-            Amount = FMath::Max(Amount, .76 * GripCover + .24 * PoseCoverage(Sample, BladeMid));
+            const double BladeCover = .80 * GripCover + .15 * PoseCoverage(Sample, BladeMid) +
+                .05 * PoseCoverage(Sample, BladeTip);
+            const double TellCover = Sample.bThreat ? 0. : .67 * PoseCoverage(Sample, ThreatTell);
+            Amount = FMath::Max3(Amount, BladeCover, TellCover);
         }
         for (const FPoseSample& Sample : HeroSilhouette)
         {
             const double GripCover = .6 * PoseCoverage(Sample, WeaponRead) + .4 * PoseCoverage(Sample, WeaponHand);
-            Amount = FMath::Max(Amount, .7 * GripCover + .3 * PoseCoverage(Sample, BladeMid));
+            Amount = FMath::Max3(Amount, .7 * GripCover + .3 * PoseCoverage(Sample, BladeMid),
+                .64 * PoseCoverage(Sample, ThreatTell));
         }
         return Amount;
     };
@@ -234,10 +260,11 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             (BehindTimber(LensPosition, WeaponHand) ? 3. : 0.) +
             (BehindTimber(LensPosition, WeaponRead) ? 2. : 0.) +
             (BehindTimber(LensPosition, BladeMid) ? 1. : 0.) +
-            (BehindTimber(LensPosition, ThreatCenter) ? 2. : 0.);
+            (BehindTimber(LensPosition, ThreatTell) ? 2. : 0.);
     };
     const float GripCover = Threat && SceneObstruction(Base) > 0. ? 1.f : BodyCover;
-    const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground), GripCover);
+    const float Reframe = FMath::Max(FMath::Max3(Contraction, Overlap, Foreground),
+        FMath::SmoothStep(0.f, .53f, GripCover));
     CloseOffset = FMath::FInterpTo(CloseOffset, Reframe, DeltaTime, 12.f);
     if (CloseOffset < .01f && CameraOffset.SizeSquared() < 1.) return Base;
 
@@ -411,14 +438,21 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     else
         CameraOffset = FMath::VInterpTo(CameraOffset, OpenView - Base, DeltaTime, 11.f);
     FVector Smoothed = SweepTo(Base + CameraOffset);
-    if (Threat && SceneObstruction(Smoothed) > SceneObstruction(OpenView))
+    if (Threat)
     {
-        // The interpolated shoulder can pass behind a rail even when both endpoints are clear.
-        // Move toward the selected view along a swept path from the current lens.
-        const FVector ClearLane = SweepFrom(CurrentView, OpenView);
-        const FVector Step = FMath::VInterpConstantTo(CurrentView, ClearLane, DeltaTime, 1550.f);
-        if (SceneObstruction(Step) < SceneObstruction(Smoothed))
-            Smoothed = Step;
+        const auto Obstruction = [&](const FVector& Position)
+        {
+            return SceneObstruction(Position) + FightObstruction(Position);
+        };
+        const double SmoothedObstruction = Obstruction(Smoothed);
+        if (SmoothedObstruction > Obstruction(OpenView) + .08)
+        {
+            // The interpolated shoulder may cross a rail or a foreground guard.
+            // Prefer a clearer swept step while keeping the existing slew limit.
+            const FVector ClearLane = SweepFrom(CurrentView, OpenView);
+            const FVector Step = FMath::VInterpConstantTo(CurrentView, ClearLane, DeltaTime, 1550.f);
+            if (Obstruction(Step) < SmoothedObstruction) Smoothed = Step;
+        }
     }
     CameraOffset = Smoothed - Base;
     return Smoothed;
@@ -552,6 +586,38 @@ void AAelorOpeningController::PlayForestWarning(const FVector& Position)
     Attenuation->Attenuation.FalloffDistance = 1500.f;
     UGameplayStatics::PlaySoundAtLocation(this, Sound, Position, FRotator::ZeroRotator,
         .9f, 1.f, 0.f, Attenuation);
+}
+
+void AAelorOpeningController::StartMeadowArrivalReveal()
+{
+    const APawn* Hero = GetPawn();
+    const auto* FirstLamp = MeadowEncounters.IsEmpty() ? nullptr : MeadowEncounters[0].Lamp.Get();
+    if (!Hero || !FirstLamp || !MeadowLevel.IsValid()) return;
+    const FVector Entry = Hero->GetActorLocation();
+    const FVector Road = (FirstLamp->GetActorLocation() - Entry).GetSafeNormal2D();
+    if (Road.IsNearlyZero()) return;
+
+    const FVector LookDownRoad = FMath::Lerp(Entry, FirstLamp->GetActorLocation(), .55) + FVector(0, 0, 190);
+    const FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowArrivalReveal), false, Hero);
+    if (!FrameChapterSubject(LookDownRoad, -Road, FVector::Dist2D(Entry, LookDownRoad) + 265., 425., Query))
+        return;
+    const FVector EndAim = FirstLamp->GetActorLocation() + FVector(0, 0, 150);
+    if (!GetWorld()->SweepTestByChannel(MeadowCameraEnd, EndAim, FQuat::Identity,
+        ECC_Visibility, FCollisionShape::MakeSphere(14.f), Query))
+        MeadowCameraEndAim = EndAim;
+
+    bMeadowArrivalShot = BeginMeadowCinematic(*MeadowLevel.Get(), 65.f);
+    if (!bMeadowArrivalShot) return;
+    if (MeadowCinematicOverlay)
+        MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorMeadow", "ArrivalReveal", "The Meadow Lamp Road"));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG02 Meadow arrival started"));
+}
+
+void AAelorOpeningController::PresentMeadowArrivalObjective()
+{
+    SetFeedback(NSLOCTEXT("AelorOpening", "MeadowArrival",
+        "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."),
+        10.f, EFeedbackLane::Dialogue);
 }
 
 bool AAelorOpeningController::StartRiversideArrivalReveal()
