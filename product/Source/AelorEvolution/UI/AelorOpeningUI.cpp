@@ -1302,7 +1302,17 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         const FVector2D BottomRight = Geometry.AbsoluteToLocal(Layout.LocalToAbsolute(Layout.GetLocalSize()));
         Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
     };
-    ReserveWidget(*ObjectiveGroup);
+    // Current canvas placement and desired size account for this frame's
+    // objective text and icon even before Slate updates the cached geometry.
+    if (const auto* ObjectiveSlot = Cast<UCanvasPanelSlot>(ObjectiveGroup->Slot))
+    {
+        ObjectiveGroup->ForceLayoutPrepass();
+        const FVector2D ObjectiveSize = ObjectiveGroup->GetDesiredSize();
+        const FVector2D ObjectiveOrigin = Size * ObjectiveSlot->GetAnchors().Minimum +
+            ObjectiveSlot->GetPosition() - ObjectiveSize * ObjectiveSlot->GetAlignment();
+        const FVector2D Clearance = MarkerPadding + FVector2D(8.);
+        Reserved.Emplace(ObjectiveOrigin - Clearance, ObjectiveOrigin + ObjectiveSize + Clearance);
+    }
     for (const UTextBlock* Label : {Prompt.Get(), Message.Get(), ProgressionReward.Get(),
         Progression.Get(), SkillStatus.Get()})
         if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())

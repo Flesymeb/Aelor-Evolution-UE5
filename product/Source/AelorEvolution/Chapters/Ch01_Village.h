@@ -182,6 +182,7 @@ public:
     virtual void PawnClientRestart() override;
     virtual void UnPossessed() override;
     bool EquipSwordVisual(FName Id);
+    bool SetArmorVisual(FName Id);
     void PrimeBowAssets();
     bool IsBowReady(FName ItemId = NAME_None) const;
     const FAelorItemDefinition& CurrentBow() const;
@@ -359,6 +360,7 @@ private:
     UPROPERTY() TObjectPtr<UInputAction> QuickUseAction;
     UPROPERTY() TObjectPtr<UAnimMontage> DraughtMontage;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> DraughtProp;
+    UPROPERTY() TObjectPtr<UStaticMeshComponent> WornArmor;
     bool bDrinking = false;
     bool bDraughtCommitted = false;
     double GameplayInputResumedAt = 0.;
@@ -620,7 +622,7 @@ private:
     void StartMeadowArrivalReveal();
     void UpdateMeadowScore();
     void StopMeadowScore();
-    enum class EMeadowScore : uint8 { Silent, Exploration, Captain, Rampage };
+    enum class EMeadowScore : uint8 { Silent, Exploration, Captain, Guardian, Rampage };
     EMeadowScore MeadowScore = EMeadowScore::Silent;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> MeadowMusic;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> FadingMeadowMusic;

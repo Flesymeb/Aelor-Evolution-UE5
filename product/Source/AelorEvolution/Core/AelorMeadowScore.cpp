@@ -52,20 +52,23 @@ void AAelorOpeningController::UpdateMeadowScore()
     EMeadowScore Desired = EMeadowScore::Exploration;
     if (IsMeadow())
     {
-        const auto* Captain = MeadowRouteIndex() == 1 && MeadowEncounters.IsValidIndex(1)
-            ? Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[1].Enemy.Get()) : nullptr;
+        const int32 RouteIndex = MeadowRouteIndex();
+        const auto* Boss = RouteIndex > 0 && MeadowEncounters.IsValidIndex(RouteIndex)
+            ? Cast<AAelorStoneBridgeCaptain>(MeadowEncounters[RouteIndex].Enemy.Get()) : nullptr;
         const auto* Reveal = MeadowBossRevealSubject.Get();
-        const bool bCaptainReveal = Reveal && !Reveal->IsGuardian() && !Reveal->IsDefeated();
-
-        // Avoid restarting the cue as the player crosses the HUD boundary.
-        constexpr double CaptainScoreExitRadius = 1550.;
-        const bool bContinueCaptain = MeadowScore == EMeadowScore::Captain && Captain &&
-            Captain->IsReady() && !Captain->IsDefeated() &&
-            FVector::DistSquared2D(Hero->GetActorLocation(), Captain->GetActorLocation()) <=
-                FMath::Square(CaptainScoreExitRadius);
-        if (bMeadowArrivalShot) Desired = EMeadowScore::Silent;
-        else if ((Captain && ActiveMeadowBoss() == Captain) || bCaptainReveal || bContinueCaptain)
-            Desired = EMeadowScore::Captain;
+        const auto* Subject = Reveal ? Reveal : Boss;
+        if (bMeadowArrivalShot)
+            Desired = EMeadowScore::Silent;
+        else if (Subject && !Subject->IsDefeated())
+        {
+            const EMeadowScore BossScore = Subject->IsGuardian() ? EMeadowScore::Guardian : EMeadowScore::Captain;
+            // Keep the score steady around the HUD threshold, then release on retreat.
+            constexpr double ScoreExitRadius = 1550.;
+            const bool bRetainScore = MeadowScore == BossScore && Subject->IsReady() &&
+                FVector::DistSquared2D(Hero->GetActorLocation(), Subject->GetActorLocation()) <=
+                    FMath::Square(ScoreExitRadius);
+            if (Reveal || ActiveMeadowBoss() == Subject || bRetainScore) Desired = BossScore;
+        }
     }
     else if (bRiversideArrivalShot)
         Desired = EMeadowScore::Silent;
@@ -75,7 +78,8 @@ void AAelorOpeningController::UpdateMeadowScore()
              FMath::Square(AAelorRiversideRampage::Leash))))
         Desired = EMeadowScore::Rampage;
 
-    const float Volume = Desired == EMeadowScore::Exploration ? .29f : .24f;
+    const float Volume = Desired == EMeadowScore::Guardian ? .19f :
+        (Desired == EMeadowScore::Exploration ? .29f : .24f);
     if (Desired == MeadowScore)
     {
         if (IsValid(MeadowMusic) && MeadowMusic->GetPlayState() == EAudioComponentPlayState::Stopped)
@@ -101,6 +105,8 @@ void AAelorOpeningController::UpdateMeadowScore()
     const TCHAR* Path = TEXT("/Game/Evolution/Audio/Meadow/S_LongRoadAhead.S_LongRoadAhead");
     if (Desired == EMeadowScore::Captain)
         Path = TEXT("/Game/Assets/Sounds/Music/Dungeons_EndBossBattle.Dungeons_EndBossBattle");
+    else if (Desired == EMeadowScore::Guardian)
+        Path = TEXT("/Game/Evolution/Audio/Meadow/S_TheDescent.S_TheDescent");
     else if (Desired == EMeadowScore::Rampage)
         Path = TEXT("/Game/Assets/Sounds/Music/Ice_BossBattle01.Ice_BossBattle01");
     if (auto* Track = LoadObject<USoundWave>(nullptr, Path))

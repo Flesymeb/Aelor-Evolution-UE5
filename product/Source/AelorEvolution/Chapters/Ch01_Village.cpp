@@ -47,6 +47,7 @@ namespace
 const FString OpeningSlot(TEXT("Aelor_Opening_Auto_v1"));
 const FString CampaignSlots[] = { TEXT("Aelor_Campaign_Auto_A"), TEXT("Aelor_Campaign_Auto_B") };
 const FName SwordSocket(TEXT("hand_r"));
+const FName ArmorBone(TEXT("spine_03"));
 constexpr float Reach = 215.f;
 
 const UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
@@ -135,6 +136,13 @@ AAelorOpeningPawn::AAelorOpeningPawn()
     DraughtProp->SetupAttachment(GetMesh());
     DraughtProp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     DraughtProp->SetVisibility(false);
+
+    WornArmor = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RuinsWardArmor"));
+    WornArmor->SetupAttachment(GetMesh(), ArmorBone);
+    WornArmor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    WornArmor->SetCanEverAffectNavigation(false);
+    WornArmor->SetVisibility(false);
+    WornArmor->SetLightingChannels(true, true, false);
 
     Mapping = CreateDefaultSubobject<UInputMappingContext>(TEXT("OpeningInput"));
     MoveAction = CreateDefaultSubobject<UInputAction>(TEXT("Move"));
@@ -463,6 +471,34 @@ bool AAelorOpeningPawn::EquipSwordVisual(FName Id)
         *Heel.ToCompactString(), *Tip.ToCompactString(), *Id.ToString(), *Grip.ToCompactString());
     SetSwordVisible(!bBowActive);
     PrimeSwordAssets();
+    return true;
+}
+
+bool AAelorOpeningPawn::SetArmorVisual(FName Id)
+{
+    if (Id.IsNone())
+    {
+        WornArmor->SetVisibility(false);
+        WornArmor->SetStaticMesh(nullptr);
+        return true;
+    }
+    const USkeletalMesh* Rig = GetMesh()->GetSkeletalMeshAsset();
+    if (Id != FAelorInventory::RuinsWard || !Rig) return false;
+    const FReferenceSkeleton& Skeleton = Rig->GetRefSkeleton();
+    const int32 SpineIndex = Skeleton.FindBoneIndex(ArmorBone);
+    if (SpineIndex == INDEX_NONE) return false;
+    UStaticMesh* Plate = LoadObject<UStaticMesh>(nullptr, AelorArrivalAssets::RuinsWardPlate);
+    if (!Plate) return false;
+
+    // The centered Fallen Soldier plate follows the upper torso in the live pose.
+    // Fit in Greystone mesh space before converting to the spine's local transform.
+    const FTransform Spine = FAnimationRuntime::GetComponentSpaceTransformRefPose(Skeleton, SpineIndex);
+    const FQuat MeshOrientation = GetMesh()->GetRelativeRotation().Quaternion().Inverse();
+    const FVector Center = Spine.GetLocation() + MeshOrientation.RotateVector(FVector(2., 0., -4.));
+    WornArmor->SetStaticMesh(Plate);
+    WornArmor->SetRelativeTransform(FTransform(Spine.GetRotation().Inverse() * MeshOrientation,
+        Spine.InverseTransformPosition(Center), FVector(1.13, 1.28, .81)));
+    WornArmor->SetVisibility(true);
     return true;
 }
 
@@ -932,6 +968,8 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
         OpeningPawn->Destroy();
         return false;
     }
+    if (!OpeningPawn->SetArmorVisual(Progress.Inventory.InSlot(EAelorEquipmentSlot::Armor)))
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: saved armor visual could not attach at chapter arrival"));
     Possess(OpeningPawn);
     if (GetPawn() != OpeningPawn || !Commit())
     {
@@ -1491,6 +1529,11 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
         SetFeedback(LOCTEXT("EquipFailed", "The sword could not be equipped. Try again."), 4.f);
         return false;
     }
+    if (bArmor && !Hero->SetArmorVisual(Proposed.InSlot(EAelorEquipmentSlot::Armor)))
+    {
+        SetFeedback(LOCTEXT("ArmorEquipFailed", "The armor could not be equipped. Try again."), 4.f);
+        return false;
+    }
     const FName PreviousSword = State.Inventory.InSlot(EAelorEquipmentSlot::Melee);
     const bool bCommitRidgeEquip = !bMeadow && !IsRiverside() && bMelee &&
         (Id == FAelorInventory::RidgeSword || PreviousSword == FAelorInventory::RidgeSword);
@@ -1498,8 +1541,12 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
     if ((bMeadow && !WriteMeadowCheckpoint()) || (bCommitRidgeEquip && !SaveVillageProgress()))
     {
         Swap(State.Inventory, Proposed);
-        if (PreviousSword.IsNone()) Hero->HideSwordVisual();
-        else Hero->EquipSwordVisual(PreviousSword);
+        if (bMelee)
+        {
+            if (PreviousSword.IsNone()) Hero->HideSwordVisual();
+            else Hero->EquipSwordVisual(PreviousSword);
+        }
+        if (bArmor) Hero->SetArmorVisual(State.Inventory.InSlot(EAelorEquipmentSlot::Armor));
         SetFeedback(LOCTEXT("RidgeEquipmentSaveFailed", "Checkpoint unavailable. Equipment was restored."), 4.f);
         return false;
     }

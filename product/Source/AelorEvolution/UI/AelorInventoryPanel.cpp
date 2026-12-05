@@ -418,7 +418,12 @@ void UAelorInventoryPanel::Refresh()
                 Info, FText::AsNumber(EquippedBow->BowDrawSeconds, &Seconds), 48 + EquippedBow->BowDamageBonus);
     }
     if (bArmor)
+    {
         Info = FText::Format(LOCTEXT("ArmorStats", "Incoming damage reduced by {0}%"), Item->ArmorReductionPercent);
+        if (!bEquipped)
+            Info = FText::Format(LOCTEXT("ArmorComparison", "{0}\nEquipped damage reduction   {1}%"),
+                Info, EquippedArmor ? EquippedArmor->ArmorReductionPercent : 0);
+    }
     StateText->SetText(Info);
     SwordAction->SetVisibility(bEquipment ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     SwordActionText->SetText(bBow
@@ -496,7 +501,7 @@ void UAelorInventoryPanel::ChangeEquipment()
                 Hero->GetMesh()->RefreshBoneTransforms();
         Refresh();
         CaptureHero();
-        if (Item->Slot == EAelorEquipmentSlot::Melee)
+        if (Item->Slot == EAelorEquipmentSlot::Melee || Item->Slot == EAelorEquipmentSlot::Armor)
         {
             // Let the replacement mesh's render state settle while the world is paused.
             FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)

@@ -620,12 +620,13 @@ void AAelorMeadowGuard::BeginPlay()
         AttackTell->SetLightColor(FLinearColor(.43f, .68f, 1.f));
         SetStartingHealth(68);
     }
-    else if (Role == EMeadowTacticalRole::Shield && IsOutpostGuard())
+    else if (Role == EMeadowTacticalRole::Shield)
     {
         USkeletalMesh* Armor = FindLoaded<USkeletalMesh>(WatchMesh);
         GetMesh()->SetSkeletalMesh(Armor);
         Idle = FindLoaded<UAnimSequence>(WatchIdle);
-        Walk = FindLoaded<UAnimSequence>(OrenWalk);
+        if (IsOutpostGuard()) Walk = FindLoaded<UAnimSequence>(OrenWalk);
+        else SetStartingHealth(136);
         Jog = FindLoaded<UAnimSequence>(WatchJog);
         Attack = FindLoaded<UAnimSequence>(WatchAttack);
         ChargeWindup = FindLoaded<UAnimSequence>(WatchChargeWindup);
@@ -642,19 +643,6 @@ void AAelorMeadowGuard::BeginPlay()
         GetMesh()->RefreshBoneTransforms();
         const FQuat Palm = GetMesh()->GetSocketTransform(TEXT("hand_l"), RTS_Component).GetRotation();
         EquipMeasuredShield(Palm, .90f);
-    }
-    else if (Role == EMeadowTacticalRole::Shield)
-    {
-        GetMesh()->SetSkeletalMesh(FindLoaded<USkeletalMesh>(BorisMesh));
-        Idle = FindLoaded<UAnimSequence>(BorisIdle);
-        Jog = FindLoaded<UAnimSequence>(BorisJog);
-        Attack = FindLoaded<UAnimSequence>(BorisAttack);
-        ChargeWindup = FindLoaded<UAnimSequence>(BorisChargeWindup);
-        Flinch = FindLoaded<UAnimSequence>(BorisFlinch);
-        Death = FindLoaded<UAnimSequence>(BorisDeath);
-        SetStartingHealth(136);
-        // Component-space left hand sampled from the deployed Boris rig in PIE.
-        EquipMeasuredShield(FQuat(.462344, .794699, -.344950, .188948), .90f);
     }
     PlayClip(Idle, true);
 }
@@ -844,7 +832,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 if (Projected.bIsValid) Occupied.Add(Projected.ExpandBy(8.));
             };
             ReservePose(HeroMesh->GetSocketLocation(TEXT("head")) + FVector(0, 0, 8), 26., 28.);
-            if (IsOutpostGuard())
+            if (IsOutpostGuard() || !MeadowId.IsNone())
             {
                 // A low Hound anchor can land across the player even when the face is clear.
                 // Follow the posed armor and weapon hand through turns and crouched attacks.
@@ -857,20 +845,37 @@ void AAelorMeadowGuard::UpdateHealthWidget()
         if (const UAelorOpeningHUD* OpeningHUD = PC->HUD.Get())
             if (const TOptional<FBox2D> Slot = OpeningHUD->HealingSlotBounds(Viewport))
                 Occupied.Add(Slot->ExpandBy(8.));
-        if (PC->OutpostGuards.FindRef(OutpostId).Get() == this)
+        const bool bVillage = IsOutpostGuard();
+        const FName Id = bVillage ? OutpostId : MeadowId;
+        const auto StatusId = [bVillage](const AAelorMeadowGuard& Guard)
         {
-            TArray<const AAelorMeadowGuard*, TInlineAllocator<3>> Earlier;
-            for (const auto& Pair : PC->OutpostGuards)
-                if (const auto* Other = Pair.Value.Get(); Other && Pair.Key.LexicalLess(OutpostId) &&
-                    Other->CanShowHealth(*PC, *Player)) Earlier.Add(Other);
-            Earlier.Sort([](const AAelorMeadowGuard& A, const AAelorMeadowGuard& B)
-                { return A.OutpostId.LexicalLess(B.OutpostId); });
-            for (const auto* Guard : Earlier)
+            return bVillage ? Guard.OutpostId : Guard.MeadowId;
+        };
+        TArray<const AAelorMeadowGuard*, TInlineAllocator<4>> Earlier;
+        const auto Consider = [&](const AAelorMeadowGuard* Other)
+        {
+            if (Other && !Other->IsBridgeCaptain() && StatusId(*Other).LexicalLess(Id) &&
+                Other->CanShowHealth(*PC, *Player)) Earlier.Add(Other);
+        };
+        if (bVillage && PC->OutpostGuards.FindRef(Id).Get() == this)
+        {
+            for (const auto& Pair : PC->OutpostGuards) Consider(Pair.Value.Get());
+        }
+        else if (!bVillage && !Id.IsNone())
+        {
+            for (const auto& Encounter : PC->MeadowEncounters)
             {
-                FVector2D OtherOffset;
-                FVector OtherAnchor;
-                if (const auto Box = Place(*Guard, Occupied, OtherOffset, OtherAnchor)) Occupied.Add(Box.GetValue());
+                Consider(Encounter.Enemy.Get());
+                for (const auto& Guard : Encounter.Squad) Consider(Guard.Get());
             }
+        }
+        Earlier.Sort([&](const AAelorMeadowGuard& A, const AAelorMeadowGuard& B)
+            { return StatusId(A).LexicalLess(StatusId(B)); });
+        for (const auto* Guard : Earlier)
+        {
+            FVector2D OtherOffset;
+            FVector OtherAnchor;
+            if (const auto Box = Place(*Guard, Occupied, OtherOffset, OtherAnchor)) Occupied.Add(Box.GetValue());
         }
         HealthScreenBox = Place(*this, Occupied, Offset, WorldAnchor);
         bVisible = HealthScreenBox.IsSet();

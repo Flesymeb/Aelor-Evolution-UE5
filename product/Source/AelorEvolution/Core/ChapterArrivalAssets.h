@@ -23,14 +23,8 @@ inline constexpr TCHAR GuardAttack[] = TEXT("/Game/ParagonGrux/Characters/Heroes
 inline constexpr TCHAR GuardFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Grux_Skeleton_Absolute20261105.Hit_Grux_Skeleton_Absolute20261105");
 inline constexpr TCHAR GuardDeath[] = TEXT("/Game/ParagonGrux/Characters/Heroes/Grux/Animations/Death_A.Death_A");
 
-inline constexpr TCHAR BorisMesh[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Meshes/Boris.Boris");
-inline constexpr TCHAR BorisIdle[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Idle.Idle");
-inline constexpr TCHAR BorisJog[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Jog_Fwd.Jog_Fwd");
-inline constexpr TCHAR BorisAttack[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Primary_A.Primary_A");
-inline constexpr TCHAR BorisChargeWindup[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Primary_B.Primary_B");
-inline constexpr TCHAR BorisDeath[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Death.Death");
-inline constexpr TCHAR BorisFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Boris_Skeleton_Absolute20261105.Hit_Boris_Skeleton_Absolute20261105");
 
+inline constexpr TCHAR RuinsWardPlate[] = TEXT("/Game/CustomAssets/Characters/FallenSoldier/Armour/SM_ArmourBody_N1.SM_ArmourBody_N1");
 inline constexpr TCHAR WatchMesh[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard.RoyalGuard");
 inline constexpr TCHAR WatchIdle[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Shield_Loop.Shield_Loop");
 inline constexpr TCHAR WatchJog[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Shield_Jog_Fwd.Shield_Jog_Fwd");
@@ -110,7 +104,7 @@ inline constexpr const TCHAR* Meadow[] = {
     GuardMesh, GuardIdle, GuardJog, GuardRun, GuardAttack, GuardFlinch, GuardDeath, GuardTell,
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,
-    BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup, BorisDeath, BorisFlinch,
+    WatchMesh, WatchIdle, WatchJog, WatchAttack, WatchChargeWindup, WatchDeath, WatchFlinch,
     GuardianMesh, GuardianIdle, GuardianJog, GuardianWalk, GuardianAttack, GuardianChargeTell, GuardianDeath, GuardianFlinch, RiversideCore, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
 };
 
