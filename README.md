@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 172 | 186 |
+| 14 | 174 | 188 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 60 summary
+
+Partial. The bound Win64 Editor verified three Forest repairs. Diagnostic Guardian watch and skip victories each led to one Pillar, level 25 and Riverside Continue. Foreground audio confirmed the Guardian and exploration score transition. Ruins Ward mitigated real damage and persisted. Its inventory portrait still lacks a distinct armor appearance. Earned Forest and Slope runs reached combat without a clear. Submitted three closures, two new defects, one regression and a Ward follow-up. PIE is stopped and all four shared saves and settings were restored.
+
+Recorded status: `partial`.
 
 </details>
 
