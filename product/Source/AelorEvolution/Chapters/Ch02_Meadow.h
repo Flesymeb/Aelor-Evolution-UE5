@@ -155,6 +155,7 @@ public:
     FName OutpostId = NAME_None;
     FVector OutpostPatrolEnd = FVector::ZeroVector;
     bool IsOutpostGuard() const { return !OutpostId.IsNone(); }
+    const TOptional<FBox2D>& HealthScreenBounds() const { return HealthScreenBox; }
 protected:
     bool ApplyStrikeDamage(AAelorOpeningPawn& Attacker, int32 Damage, bool bStagger);
     double ElementStaggerReadyAt = 0.;
@@ -175,6 +176,7 @@ protected:
     int32 StartingHealth = 100;
     double ShowHealthUntil = 0.;
     UPROPERTY() TObjectPtr<UWidgetComponent> EnemyHealthWidget;
+    TOptional<FBox2D> HealthScreenBox;
     UPROPERTY(VisibleInstanceOnly) int32 Health = 100;
     UPROPERTY(VisibleInstanceOnly) int32 Staggers = 0;
     UPROPERTY() TObjectPtr<UPointLightComponent> AttackTell;

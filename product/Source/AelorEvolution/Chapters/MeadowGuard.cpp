@@ -620,6 +620,29 @@ void AAelorMeadowGuard::BeginPlay()
         AttackTell->SetLightColor(FLinearColor(.43f, .68f, 1.f));
         SetStartingHealth(68);
     }
+    else if (Role == EMeadowTacticalRole::Shield && IsOutpostGuard())
+    {
+        USkeletalMesh* Armor = FindLoaded<USkeletalMesh>(WatchMesh);
+        GetMesh()->SetSkeletalMesh(Armor);
+        Idle = FindLoaded<UAnimSequence>(WatchIdle);
+        Walk = FindLoaded<UAnimSequence>(OrenWalk);
+        Jog = FindLoaded<UAnimSequence>(WatchJog);
+        Attack = FindLoaded<UAnimSequence>(WatchAttack);
+        ChargeWindup = FindLoaded<UAnimSequence>(WatchChargeWindup);
+        Flinch = FindLoaded<UAnimSequence>(WatchFlinch);
+        Death = FindLoaded<UAnimSequence>(WatchDeath);
+        const int32 Glaive = GetMesh()->GetMaterialIndex(TEXT("M06_Weapon_skin07"));
+        for (int32 LOD = 0; Armor && Glaive != INDEX_NONE && LOD < Armor->GetLODNum(); ++LOD)
+            GetMesh()->ShowMaterialSection(Glaive, INDEX_NONE, false, LOD);
+
+        // Evaluate the equipped guard pose before reading the live palm
+        // orientation. The same shield asset keeps its measured back grip.
+        PlayClip(Idle, true);
+        GetMesh()->TickAnimation(0.f, false);
+        GetMesh()->RefreshBoneTransforms();
+        const FQuat Palm = GetMesh()->GetSocketTransform(TEXT("hand_l"), RTS_Component).GetRotation();
+        EquipMeasuredShield(Palm, .90f);
+    }
     else if (Role == EMeadowTacticalRole::Shield)
     {
         GetMesh()->SetSkeletalMesh(FindLoaded<USkeletalMesh>(BorisMesh));
@@ -629,12 +652,7 @@ void AAelorMeadowGuard::BeginPlay()
         ChargeWindup = FindLoaded<UAnimSequence>(BorisChargeWindup);
         Flinch = FindLoaded<UAnimSequence>(BorisFlinch);
         Death = FindLoaded<UAnimSequence>(BorisDeath);
-        if (IsOutpostGuard())
-        {
-            // Keep the opening encounter's health budget while adopting the shield moves.
-            Walk = nullptr;
-        }
-        else SetStartingHealth(136);
+        SetStartingHealth(136);
         // Component-space left hand sampled from the deployed Boris rig in PIE.
         EquipMeasuredShield(FQuat(.462344, .794699, -.344950, .188948), .90f);
     }
@@ -723,6 +741,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
     const APawn* Player = PC ? PC->GetPawn<APawn>() : nullptr;
     bool bVisible = Player && CanShowHealth(*PC, *Player);
     FVector2D Offset = FVector2D::ZeroVector;
+    HealthScreenBox.Reset();
     if (bVisible)
     {
         const double Scale = FMath::Max(.01, static_cast<double>(UWidgetLayoutLibrary::GetViewportScale(this)));
@@ -770,7 +789,8 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 if (const auto Box = Place(*Guard, Occupied, OtherOffset)) Occupied.Add(Box.GetValue());
             }
         }
-        bVisible = Place(*this, Occupied, Offset).IsSet();
+        HealthScreenBox = Place(*this, Occupied, Offset);
+        bVisible = HealthScreenBox.IsSet();
     }
     if (EnemyHealthWidget->IsVisible() != bVisible) EnemyHealthWidget->SetVisibility(bVisible);
     if (bVisible)

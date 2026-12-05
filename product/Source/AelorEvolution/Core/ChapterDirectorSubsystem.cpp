@@ -439,6 +439,7 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
         for (const TCHAR* Path : {AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenBound,
             AelorArrivalAssets::OrenWalk, AelorArrivalAssets::GuardJog, AelorArrivalAssets::OrenReunion,
             AelorArrivalAssets::OrenIdle, AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle,
+            AelorArrivalAssets::GuardTell,
             AelorArrivalAssets::GuardAttack, AelorArrivalAssets::IshaReach, AelorArrivalAssets::IshaIdle,
             AelorArrivalAssets::QuartermasterMesh, AelorArrivalAssets::QuartermasterIdle,
             AelorArrivalAssets::QuartermasterGreeting, AelorArrivalAssets::SparrowMesh, AelorArrivalAssets::SparrowIdle})

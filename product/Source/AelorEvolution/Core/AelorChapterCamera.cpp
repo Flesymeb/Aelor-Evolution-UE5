@@ -155,10 +155,11 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         return FMath::Min(FMath::PointDistToSegment(HeroCenter, LensPosition, ThreatCenter),
             FMath::PointDistToSegment(ThreatCenter, LensPosition, HeroCenter));
     };
-    const FVector WeaponRead = Hero && Hero->Sword->IsVisible()
+    const bool bBladeVisible = Hero && Hero->Sword->IsVisible();
+    const FVector WeaponRead = bBladeVisible
         ? Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel)
         : HeroCenter - FVector::UpVector * 44.;
-    const FVector BladeTip = Hero && Hero->Sword->IsVisible()
+    const FVector BladeTip = bBladeVisible
         ? Hero->Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip) : WeaponRead;
     const FVector BladeMid = FMath::Lerp(WeaponRead, BladeTip, .5);
     const FVector WeaponHand = Threat ? Hero->GetMesh()->GetSocketLocation(TEXT("hand_r")) : HeroCenter;
@@ -264,6 +265,7 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
         if (Threat)
         {
             const double HeroDistance = FVector::Distance(Position, HeroCenter);
+            Score -= 3.8 * FMath::Max(0., 260. - HeroDistance);
             // Read the hand and telegraph together without choosing a shot
             // that puts the camera inside the nearer combatant.
             const double ThreatDistance = FVector::Distance(Position, ThreatCenter);
@@ -285,7 +287,6 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
             }
             Score -= 4.5 * FMath::Max(0., 290. - ForegroundDistance(Position));
             Score -= 1050. * FightObstruction(Position);
-            Score -= 2.8 * FMath::Max(0., 150. - HeroDistance);
         }
         return Score;
     };
@@ -317,7 +318,8 @@ FVector UAelorOpeningSpringArm::BlendLocations(const FVector& Desired, const FVe
     double BestScore = ScoreView(OpenView);
     const FVector CurrentView = SweepTo(Base + CameraOffset);
     const double CurrentObstruction = Threat
-        ? FMath::Max(FightObstruction(CurrentView), FMath::Min(1., SceneObstruction(CurrentView) * .5)) : 0.;
+        ? FMath::Max3(FightObstruction(CurrentView), FMath::Min(1., SceneObstruction(CurrentView) * .5),
+            1. - FMath::SmoothStep(115., 255., FVector::Distance(CurrentView, HeroCenter))) : 0.;
     const double PreviousSide = FVector::DotProduct(CameraOffset, Side);
     const auto Consider = [&](const FVector& Candidate)
     {

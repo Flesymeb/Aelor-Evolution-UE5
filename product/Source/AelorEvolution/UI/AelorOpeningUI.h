@@ -135,6 +135,7 @@ private:
     UPROPERTY() TObjectPtr<UTexture2D> SwordIconArt;
     UPROPERTY() TObjectPtr<UTexture2D> RidgeSwordIconArt;
     UPROPERTY() TObjectPtr<UTexture2D> BowIconArt;
+    FName BowIconItem = NAME_None;
     UPROPERTY() TObjectPtr<UTextBlock> WeaponKey;
     UPROPERTY() TObjectPtr<UHorizontalBox> Ammo;
     UPROPERTY() TObjectPtr<UTextBlock> AmmoCount;

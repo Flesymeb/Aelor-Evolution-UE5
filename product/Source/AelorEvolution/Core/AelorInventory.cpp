@@ -28,7 +28,7 @@ const FAelorItemDefinition* FAelorInventory::Find(FName Id)
             TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/SkeletalMeshes/Object_41.Object_41")},
         {CaptainBow, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Ranged, 1, false,
             LOCTEXT("CaptainBow", "Captain's Horn Bow"), LOCTEXT("CaptainBowDesc", "A horn bow from Stone Bridge. Its longer draw delivers a heavier arrow."),
-            TEXT("/Game/Aelor/UI/Icons65/T_Bow.T_Bow"), 0, 1.f,
+            TEXT("/Game/Evolution/UI/T_HornBowIcon.T_HornBowIcon"), 0, 1.f,
             TEXT("/Game/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/SkeletalMeshes/Object_169.Object_169"), 1.15f, 12},
         {RuinsWard, EAelorItemGroup::Equipment, EAelorEquipmentSlot::Armor, 1, false,
             LOCTEXT("RuinsWard", "Ruins Ward"), LOCTEXT("RuinsWardDesc", "An old protective plate recovered from the Corrupted Guardian."),

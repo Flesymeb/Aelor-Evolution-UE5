@@ -1015,9 +1015,12 @@ void UAelorOpeningHUD::RefreshState()
     const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
     const bool bBow = Hero && Hero->IsBowActive();
     Weapon->SetVisibility(bBow || State.Inventory.HasSwordEquipped() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-    if (bBow && !BowIconArt)
-        if (const auto* Item = FAelorInventory::Find(FAelorInventory::PatrolBow))
+    if (bBow)
+        if (const auto* Item = State.Inventory.EquippedBow(); Item && Item->Id != BowIconItem)
+        {
             BowIconArt = LoadObject<UTexture2D>(nullptr, Item->IconPath);
+            BowIconItem = Item->Id;
+        }
     const auto* EquippedSword = State.Inventory.EquippedSword();
     const bool bRidgeSword = EquippedSword && EquippedSword->Id == FAelorInventory::RidgeSword;
     if (bRidgeSword && !RidgeSwordIconArt)
@@ -1301,6 +1304,12 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         Reserved.Emplace(HealingBounds->Min - MarkerPadding, HealingBounds->Max + MarkerPadding);
     if (PlayerVitalsGroup && PlayerVitalsGroup->IsVisible()) ReserveWidget(*PlayerVitalsGroup);
 
+    // The objective points to the camp landmark while the Watch can retreat
+    // in front of it. Reserve each guard's placed box, including its row offset.
+    for (const auto& Entry : PC->OutpostGuards)
+        if (const auto* Guard = Entry.Value.Get(); Guard && !Guard->IsDefeated())
+            if (const auto& Box = Guard->HealthScreenBounds(); Box.IsSet())
+                Reserved.Emplace(Box->Min - MarkerPadding, Box->Max + MarkerPadding);
     if (const auto* Bar = Target->FindComponentByClass<UWidgetComponent>(); Bar && Bar->IsVisible())
     {
         FVector2D BarPoint;

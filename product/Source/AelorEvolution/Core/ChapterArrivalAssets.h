@@ -31,6 +31,14 @@ inline constexpr TCHAR BorisChargeWindup[] = TEXT("/Game/ParagonBoris/Characters
 inline constexpr TCHAR BorisDeath[] = TEXT("/Game/ParagonBoris/Characters/Heroes/Boris/Animations/Death.Death");
 inline constexpr TCHAR BorisFlinch[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Hit_Boris_Skeleton_Absolute20261105.Hit_Boris_Skeleton_Absolute20261105");
 
+inline constexpr TCHAR WatchMesh[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Skins/Tier_2/RoyalGuard/Meshes/RoyalGuard.RoyalGuard");
+inline constexpr TCHAR WatchIdle[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Shield_Loop.Shield_Loop");
+inline constexpr TCHAR WatchJog[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Shield_Jog_Fwd.Shield_Jog_Fwd");
+inline constexpr TCHAR WatchAttack[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Fast_Attack_Var_A.Fast_Attack_Var_A");
+inline constexpr TCHAR WatchChargeWindup[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Shield.Shield");
+inline constexpr TCHAR WatchFlinch[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/HitReact_Bwd.HitReact_Bwd");
+inline constexpr TCHAR WatchDeath[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Death_Fwd.Death_Fwd");
+
 inline constexpr TCHAR GuardianMesh[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Mesh/SKM_StoneGolem.SKM_StoneGolem");
 inline constexpr TCHAR GuardianIdle[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_idle1.AS_StoneGolem_idle1");
 inline constexpr TCHAR GuardianJog[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/StoneGolem/Animations/AS_StoneGolem_jogF.AS_StoneGolem_jogF");

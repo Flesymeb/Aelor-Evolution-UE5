@@ -16,6 +16,8 @@
 #include "Engine/World.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
 
@@ -312,52 +314,81 @@ void AAelorOpeningController::PresentVillageRaid()
         Market + TowardRoad * 270. + Side * 135., FVector(-1150, 2570, 248)};
     const FVector CaptorSites[] = {FVector(-1200, 2640, 236), FVector(-1100, 2600, 248),
         FVector(-1310, 2830, 205), Market + TowardRoad * 415. + Side * 135.};
-    RaidOren = Stage(AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenIdle, OrenSites, nullptr);
-    if (auto* Oren = RaidOren.Get())
-        RaidCaptor = Stage(AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle, CaptorSites, Oren);
     RaidExitDelta = FVector::ZeroVector;
     bRaidWideEscortFrame = false;
-    if (auto* Captor = RaidCaptor.Get(); Captor && RaidOren.IsValid())
+
+    // Check from foot to head against both narrow props and full-height walls.
+    // Trim the staging capsule slightly so uneven stones do not register as walls.
+    const auto Walkable = [&](const FVector& Start, const FVector& Delta)
     {
+        FVector Previous = Start;
+        for (int32 Index = 1; Index <= 8; ++Index)
+        {
+            FVector Sample = Start + Delta * (Index / 8.);
+            FHitResult Floor;
+            if (!GetWorld()->LineTraceSingleByChannel(Floor, Sample + FVector(0, 0, 90),
+                Sample - FVector(0, 0, 190), ECC_Visibility, Query) ||
+                !Floor.GetActor() || Floor.GetActor()->GetLevel() != Host->GetLevel() ||
+                Floor.ImpactNormal.Z < .66) return false;
+            Sample.Z = Floor.ImpactPoint.Z + 89;
+            if (FMath::Abs(Sample.Z - Previous.Z) > 38. || GetWorld()->SweepTestByProfile(
+                Previous + FVector(0, 0, 10), Sample + FVector(0, 0, 10), FQuat::Identity,
+                TEXT("Pawn"), FCollisionShape::MakeCapsule(24.f, 72.f), Query))
+                return false;
+            Previous = Sample;
+        }
+        return true;
+    };
+    const auto StagePair = [&](TConstArrayView<FVector> OrenMarks, TConstArrayView<FVector> CaptorMarks)
+    {
+        RaidCaptor.Reset();
+        RaidOren = Stage(AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenIdle, OrenMarks, nullptr);
+        if (!RaidOren.IsValid()) return;
+        RaidCaptor = Stage(AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle, CaptorMarks, RaidOren.Get());
+        if (!RaidCaptor.IsValid()) return;
         RaidOrenStart = RaidOren->GetActorLocation();
-        RaidCaptorStart = Captor->GetActorLocation();
-        Captor->SetActorRotation((RaidOrenStart - RaidCaptorStart).GetSafeNormal2D().Rotation());
-        // Test both actors' paths, since escaping down the road can take the
-        // captor clear of a stall while Oren would walk through its posts.
-        const auto Walkable = [&](const FVector& Start, const FVector& Delta)
-        {
-            FVector Previous = Start;
-            for (int32 Index = 1; Index <= 6; ++Index)
-            {
-                FVector Sample = Start + Delta * (Index / 6.);
-                FHitResult Floor;
-                if (!GetWorld()->LineTraceSingleByChannel(Floor, Sample + FVector(0, 0, 75),
-                    Sample - FVector(0, 0, 185), ECC_Visibility, Query) ||
-                    !Floor.GetActor() || Floor.GetActor()->GetLevel() != Host->GetLevel() ||
-                    Floor.ImpactNormal.Z < .7) return false;
-                Sample.Z = Floor.ImpactPoint.Z + 89;
-                if (FMath::Abs(Sample.Z - Previous.Z) > 35. || GetWorld()->SweepTestByProfile(
-                    Previous + FVector(0, 0, 7), Sample + FVector(0, 0, 7), FQuat::Identity,
-                    TEXT("Pawn"), FCollisionShape::MakeCapsule(30.f, 76.f), Query))
-                    return false;
-                Previous = Sample;
-            }
-            return true;
-        };
-        for (const double Distance : {440., 335., 235.})
-        {
-            for (const FVector& Axis : {TowardRoad, Side, -Side,
-                (TowardRoad + Side).GetSafeNormal2D(), (TowardRoad - Side).GetSafeNormal2D(), -TowardRoad})
+        RaidCaptorStart = RaidCaptor->GetActorLocation();
+        RaidCaptor->SetActorRotation((RaidOrenStart - RaidCaptorStart).GetSafeNormal2D().Rotation());
+
+        // Prefer the road toward the gate and keep the two actors in a single shot.
+        for (const double Distance : {440., 335., 235., 175.})
+            for (const FVector& Axis : {TowardRoad, (TowardRoad + Side).GetSafeNormal2D(),
+                (TowardRoad - Side).GetSafeNormal2D(), Side, -Side})
             {
                 const FVector Delta = Axis * Distance;
                 if (!Walkable(RaidOrenStart, Delta) || !Walkable(RaidCaptorStart, Delta)) continue;
                 RaidExitDelta = Delta;
-                break;
+                return;
             }
-            if (!RaidExitDelta.IsNearlyZero()) break;
+    };
+    StagePair(OrenSites, CaptorSites);
+    if (RaidExitDelta.IsNearlyZero() && RaidOren.IsValid() && RaidCaptor.IsValid())
+    {
+        // The market stalls can leave both marks individually clear with no
+        // shared line out. Restage on the open approach before showing the cast.
+        const FVector RoadOren[] = {FVector(-2450, 2440, 205), FVector(-2670, 2470, 205),
+            FVector(-3140, 2440, 205), FVector(-3850, 2470, 205)};
+        const FVector RoadCaptor[] = {FVector(-2330, 2540, 205), FVector(-2540, 2555, 205),
+            FVector(-3020, 2540, 205), FVector(-3730, 2570, 205)};
+        AAelorOpeningLandmark* MarketOren = RaidOren.Get();
+        AAelorOpeningLandmark* MarketCaptor = RaidCaptor.Get();
+        StagePair(RoadOren, RoadCaptor);
+        if (RaidExitDelta.IsNearlyZero())
+        {
+            if (RaidOren.IsValid()) RaidOren->Destroy();
+            if (RaidCaptor.IsValid()) RaidCaptor->Destroy();
+            RaidOren = MarketOren;
+            RaidCaptor = MarketCaptor;
+            RaidOrenStart = MarketOren->GetActorLocation();
+            RaidCaptorStart = MarketCaptor->GetActorLocation();
         }
-        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 escort path length_cm=%.1f"), RaidExitDelta.Size2D());
+        else
+        {
+            MarketOren->Destroy();
+            MarketCaptor->Destroy();
+        }
     }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 escort path length_cm=%.1f"), RaidExitDelta.Size2D());
 
     const FVector Aim = Host->GetActorLocation() + FVector(0, 0, 45);
     const FVector OrenFocus = RaidOren.IsValid() ? RaidOren->GetActorLocation() + FVector(0, 0, 38) : Aim;
@@ -393,6 +424,16 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
     {
         PlayVillageClip(RaidCaptor.Get(), AelorArrivalAssets::GuardAttack, false);
         SetVillageRaidReaction(RaidCaptor.Get());
+        if (RaidCaptor.IsValid())
+        {
+            auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::GuardTell);
+            if (Sound)
+            {
+                UGameplayStatics::PlaySound2D(this, Sound, .75f);
+                UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 raid cue=%s elapsed=%.2f"),
+                    *Sound->GetName(), MeadowShotElapsed);
+            }
+        }
     }
     if (Crossed(2.3f))
     {
@@ -416,7 +457,9 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
         bRaidWideEscortFrame = FrameChapterSubject(Aim, Side, 700., 180., LensQuery, EscortFocus) ||
             FrameChapterSubject(Aim, -Side, 700., 180., LensQuery, EscortFocus);
         if (bRaidWideEscortFrame && PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
-        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 escort paired framing=%d"), bRaidWideEscortFrame);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 escort framing=%d elapsed=%.2f oren=%s captor=%s"),
+            bRaidWideEscortFrame, MeadowShotElapsed, *RaidOrenStart.ToCompactString(),
+            *RaidCaptorStart.ToCompactString());
         PlayVillageClip(RaidOren.Get(), AelorArrivalAssets::OrenWalk, true);
         PlayVillageClip(RaidCaptor.Get(), AelorArrivalAssets::GuardJog, true);
         if (auto* Captor = RaidCaptor.Get())
@@ -447,8 +490,12 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
     {
         if (const auto* Oren = RaidOren.Get())
         {
-            UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 escort response displacement_cm=%.1f"),
-                FVector::Dist2D(Oren->GetActorLocation(), RaidOrenStart));
+            const AActor* Captor = RaidCaptor.Get();
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 reaction elapsed=%.2f oren_cm=%.1f captor_cm=%.1f oren=%s captor=%s"),
+                MeadowShotElapsed, FVector::Dist2D(Oren->GetActorLocation(), RaidOrenStart),
+                Captor ? FVector::Dist2D(Captor->GetActorLocation(), RaidCaptorStart) : 0.,
+                *Oren->GetActorLocation().ToCompactString(),
+                Captor ? *Captor->GetActorLocation().ToCompactString() : TEXT("absent"));
             Host->SetActorRotation((Oren->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
         }
         FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageRaidReaction), false, GetPawn());

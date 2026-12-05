@@ -221,8 +221,8 @@ void AAelorOpeningController::PrimeOutpost()
         for (const TCHAR* Path : {WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath, FlankQuery})
             Paths.Emplace(Path);
     if (!State.OutpostDefeats.Contains(Required[0]))
-        for (const TCHAR* Path : {BorisMesh, BorisIdle, BorisJog, BorisAttack, BorisChargeWindup,
-            BorisFlinch, BorisDeath, MeadowShield})
+        for (const TCHAR* Path : {WatchMesh, WatchIdle, WatchJog, WatchAttack, WatchChargeWindup,
+            WatchFlinch, WatchDeath, OrenWalk, MeadowShield})
             Paths.Emplace(Path);
     for (const TCHAR* Path : {GuardTell, BeaconChime, DropMesh}) Paths.Emplace(Path);
     OutpostRequestedAt = FPlatformTime::Seconds();
@@ -332,6 +332,16 @@ void AAelorOpeningController::RestoreOutpostActors()
             const FPathFindingResult Result = Nav->FindPathSync(Route);
             if (Result.IsSuccessful() && Result.Path.IsValid()) RouteLength = Result.Path->GetLength();
         }
+        const bool bWatch = Id == Required[0];
+        if (bWatch && (!FindLoaded<USkeletalMesh>(WatchMesh) || !FindLoaded<UAnimSequence>(WatchIdle) ||
+            !FindLoaded<UAnimSequence>(WatchJog) || !FindLoaded<UAnimSequence>(WatchAttack) ||
+            !FindLoaded<UAnimSequence>(WatchChargeWindup) || !FindLoaded<UAnimSequence>(WatchFlinch) ||
+            !FindLoaded<UAnimSequence>(WatchDeath) || !FindLoaded<UAnimSequence>(OrenWalk) ||
+            !FindLoaded<UStaticMesh>(MeadowShield)))
+        {
+            bReady = false;
+            continue;
+        }
         if (bHound ? !FindLoaded<USkeletalMesh>(WolfMesh) || !FindLoaded<UAnimSequence>(WolfWalk) ||
             !FindLoaded<UAnimSequence>(WolfRun) || !FindLoaded<UAnimSequence>(WolfBite) :
             !FindLoaded<USkeletalMesh>(GuardMesh) || !FindLoaded<UAnimSequence>(GuardIdle) ||
@@ -396,14 +406,18 @@ const AActor* AAelorOpeningController::VillageCameraThreat() const
     const APawn* Hero = GetPawn();
     if (!Hero) return nullptr;
     const AAelorMeadowGuard* Threat = nullptr;
-    double Best = FMath::Square(440.);
+    double Best = 440.;
     const auto Consider = [&](const AAelorMeadowGuard* Guard)
     {
         if (!Guard || Guard->IsDefeated()) return;
-        const double Distance = Guard->GetSquaredDistanceTo(Hero);
-        if (Distance >= Best) return;
+        const double Distance = FVector::Distance(Guard->GetActorLocation(), Hero->GetActorLocation());
+        if (Distance >= 440.) return;
+        // Prefer a nearby guard in its attack window when another guard is
+        // only marginally closer. Camera interpolation handles token changes.
+        const double Score = Distance - (HoldsMeadowAttack(*Guard) ? 70. : 0.);
+        if (Score >= Best) return;
         Threat = Guard;
-        Best = Distance;
+        Best = Score;
     };
     if (bRidgeEngaged) Consider(RidgeGuard.Get());
     if (bOutpostEngaged)

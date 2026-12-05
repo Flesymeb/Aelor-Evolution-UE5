@@ -404,6 +404,7 @@ class AELOREVOLUTION_API AAelorOpeningController : public APlayerController
     GENERATED_BODY()
     friend class UAelorOpeningSave;
     friend class AAelorMeadowGuard;
+    friend class UAelorOpeningHUD;
 public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
