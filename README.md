@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 20 | 166 | 186 |
+| 14 | 172 | 186 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -41,7 +41,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 59 QA summary
+
+Partial. All five assigned repairs and the existing Meadow token/EQS repair passed. The original gate save reached Slope combat and ended at retry. A separate earned route defeated the Wyvern and Captain and saved two lamps, Lv20, and one Horn Bow. Current Riverside play defeated both Rampage phases and continued at Lv30. The test confirmed distinct exploration, Captain, and Rampage music and Master Volume response. Six closures and one existing-issue follow-up were submitted.
+
+Recorded status: `partial`.
 
 </details>
 
