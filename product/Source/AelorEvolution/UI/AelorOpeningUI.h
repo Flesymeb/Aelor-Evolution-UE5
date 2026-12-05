@@ -107,6 +107,8 @@ private:
     TWeakObjectPtr<AActor> PreviousBoss;
     float BossTrailDelay = 0.f;
     UPROPERTY() TObjectPtr<UTextBlock> Objective;
+    UPROPERTY() TObjectPtr<UVerticalBox> ObjectiveGroup;
+    UPROPERTY() TObjectPtr<UTextBlock> CheckpointNotice;
     UPROPERTY() TObjectPtr<UTextBlock> Compass;
     UPROPERTY() TObjectPtr<UTextBlock> Marker;
     UPROPERTY() TObjectPtr<UTextBlock> Prompt;

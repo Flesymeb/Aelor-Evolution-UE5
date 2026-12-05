@@ -177,6 +177,7 @@ protected:
     double ShowHealthUntil = 0.;
     UPROPERTY() TObjectPtr<UWidgetComponent> EnemyHealthWidget;
     TOptional<FBox2D> HealthScreenBox;
+    double HealthWidgetHeight = 130.;
     UPROPERTY(VisibleInstanceOnly) int32 Health = 100;
     UPROPERTY(VisibleInstanceOnly) int32 Staggers = 0;
     UPROPERTY() TObjectPtr<UPointLightComponent> AttackTell;

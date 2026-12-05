@@ -43,7 +43,7 @@ AAelorMeadowWyvern::AAelorMeadowWyvern()
     AutoPossessAI = EAutoPossessAI::Disabled;
     GetCapsuleComponent()->InitCapsuleSize(CapsuleRadius, CapsuleHeight);
     GetCharacterMovement()->SetMovementMode(MOVE_None);
-    EnemyHealthWidget->SetRelativeLocation(FVector(0, 0, 175));
+    HealthWidgetHeight = 175.;
     GroundCue = CreateDefaultSubobject<UDecalComponent>(TEXT("DiveFootprint"));
     GroundCue->SetupAttachment(GetCapsuleComponent());
     GroundCue->SetAbsolute(true, true, true);

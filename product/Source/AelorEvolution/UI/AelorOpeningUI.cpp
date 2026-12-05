@@ -794,7 +794,12 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         ObjectiveRow->AddChildToHorizontalBox(Image(*WidgetTree, TEXT("T_Objective"), false, FVector2D(27, 27)))->SetPadding(FMargin(0, 0, 9, 0));
         Objective = Text(*WidgetTree, FText::GetEmpty(), 21.f);
         ObjectiveRow->AddChildToHorizontalBox(Objective);
-        At(*Panel, *ObjectiveRow, FVector2D(1, 0), FVector2D(1, 0), FVector2D(-37, 88));
+        ObjectiveGroup = WidgetTree->ConstructWidget<UVerticalBox>();
+        AddLine(*ObjectiveGroup, *ObjectiveRow, 0, HAlign_Right);
+        CheckpointNotice = Text(*WidgetTree, FText::GetEmpty(), 18.f, Gold);
+        CheckpointNotice->SetVisibility(ESlateVisibility::Collapsed);
+        AddLine(*ObjectiveGroup, *CheckpointNotice, 8, HAlign_Right);
+        At(*Panel, *ObjectiveGroup, FVector2D(1, 0), FVector2D(1, 0), FVector2D(-37, 88));
 
         auto* Left = WidgetTree->ConstructWidget<UVerticalBox>();
         Vitals = Text(*WidgetTree, LOCTEXT("Vitals", "100 / 100"), 18.f);
@@ -967,9 +972,8 @@ void UAelorOpeningHUD::RefreshState()
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !Objective) return;
     Objective->SetText(PC->ObjectiveText());
-    if (const auto* Row = Objective->GetParent())
-        if (auto* Position = Cast<UCanvasPanelSlot>(Row->Slot))
-            Position->SetPosition(FVector2D(-37, PC->IsMeadow() ? 118 : 88));
+    if (auto* Position = Cast<UCanvasPanelSlot>(ObjectiveGroup->Slot))
+        Position->SetPosition(FVector2D(-37, PC->IsMeadow() ? 118 : 88));
     Prompt->SetText(PC->FocusText());
     if (auto* PromptSlot = Cast<UCanvasPanelSlot>(Prompt->Slot))
     {
@@ -978,21 +982,23 @@ void UAelorOpeningHUD::RefreshState()
         PromptSlot->SetAlignment(bMeadow ? FVector2D(.5, .5) : FVector2D(1, 0));
         PromptSlot->SetPosition(bMeadow ? FVector2D::ZeroVector : FVector2D(-37, 133));
     }
-    Message->SetText(PC->FeedbackText());
+    const bool bSlopeCheckpoint = PC->IsMeadow() && PC->IsSlopeCheckpointFeedback() && !PC->FeedbackText().IsEmpty();
+    CheckpointNotice->SetVisibility(bSlopeCheckpoint ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    CheckpointNotice->SetText(bSlopeCheckpoint ? PC->FeedbackText() : FText::GetEmpty());
+    Message->SetText(bSlopeCheckpoint ? FText::GetEmpty() : PC->FeedbackText());
     const bool bDialogue = PC->IsDialogueFeedback() && !PC->FeedbackText().IsEmpty();
     QuickSlotPosition->SetPosition(FVector2D(0, bDialogue ? -14 : -36));
     if (auto* MessageFrame = Cast<USizeBox>(Message->GetParent()))
         if (auto* MessageSlot = Cast<UCanvasPanelSlot>(MessageFrame->Slot))
         {
             const bool bRiverside = PC->IsRiverside();
-            const bool bSlopeCheckpoint = PC->IsMeadow() && PC->IsSlopeCheckpointFeedback();
             const bool bSkillMessage = PC->IsSkillFeedback();
-            const bool bSideMessage = !bDialogue && (bRiverside || bSlopeCheckpoint || bSkillMessage);
+            const bool bSideMessage = !bDialogue && (bRiverside || bSkillMessage);
             MessageFrame->SetWidthOverride(bSideMessage ? 320.f : bDialogue ? 1180.f : 590.f);
             Message->SetJustification(bSideMessage ? ETextJustify::Right : ETextJustify::Center);
             MessageSlot->SetAnchors(bSideMessage ? FAnchors(1.f, 0.f) : FAnchors(.5f, 1.f));
             MessageSlot->SetAlignment(bSideMessage ? FVector2D(1, 0) : FVector2D(.5, 1));
-            MessageSlot->SetPosition(bSideMessage ? FVector2D(-37, bRiverside || bSkillMessage ? 192 : 168) : FVector2D(0, bDialogue ? -86 : -116));
+            MessageSlot->SetPosition(bSideMessage ? FVector2D(-37, 192) : FVector2D(0, bDialogue ? -86 : -116));
         }
     const auto& State = PC->GetOpeningState();
     if (State.XP < DisplayedXP)
@@ -1296,7 +1302,8 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         const FVector2D BottomRight = Geometry.AbsoluteToLocal(Layout.LocalToAbsolute(Layout.GetLocalSize()));
         Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
     };
-    for (const UTextBlock* Label : {Objective.Get(), Prompt.Get(), Message.Get(), ProgressionReward.Get(),
+    ReserveWidget(*ObjectiveGroup);
+    for (const UTextBlock* Label : {Prompt.Get(), Message.Get(), ProgressionReward.Get(),
         Progression.Get(), SkillStatus.Get()})
         if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())
             ReserveWidget(*Label);

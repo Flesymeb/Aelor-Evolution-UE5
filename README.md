@@ -31,7 +31,13 @@ Cycle 59 targets the earned Meadow route through Captain victory and a durable s
 
 ### Developer
 
-No summary has been published.
+# Cycle 59 summary
+
+The Win64 Editor build loaded all five modules. Developer checks covered the two-way Stone Bridge crossing, grounded ruins, Meadow glare, the Reaver edge case, and Slope checkpoint feedback at 720p and 1080p. Five repairs are pending independent verification.
+
+Separate earned 1× runs cleared the Wyvern and Captain, retained beacon 2/3 and one Captain’s Horn Bow through Continue, and reached level 20 at 19,000 XP. Foreground recordings identified the distinct exploration and boss cues, including exploration after Continue. The 50% volume setting measured 51.8% of baseline, and mute was silent. The run from the earned Village gate stopped at Slope combat.
+
+Recorded status: `partial`.
 
 ### Tester
 
