@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 22 | 160 | 182 |
+| 24 | 161 | 185 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 57 Tester summary
+
+Partial. Slope loot and reload passed from a copied post-clear save. CG02 handback passed on watched and skipped paths. Three retests remain open for the Stone Bridge view, 720p fence camera and Reaver status. Both music tracks played, and the watched branch exposed a lingering boss cue. The earned Slope clear remains unverified. The modeled campaign finishes 20,690 XP short of level 30.
+
+Recorded status: `partial`.
 
 </details>
 
