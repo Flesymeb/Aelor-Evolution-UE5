@@ -83,7 +83,7 @@ AAelorMeadowBeacon* SpawnRiversidePickup(ULevel& Level, const APlayerStart& Star
 {
     UWorld* World = Start.GetWorld();
     const FVector Anchor = Start.GetActorLocation();
-    TArray<FVector, TInlineAllocator<9>> Offsets = {FVector(285, 0, 0), FVector(290, 200, 0),
+    TArray<FVector, TInlineAllocator<32>> Offsets = {FVector(285, 0, 0), FVector(290, 200, 0),
         FVector(290, -200, 0), FVector(0, 320, 0), FVector(0, -320, 0)};
     if (Tag == VictoryLootTag)
     {
@@ -91,26 +91,47 @@ AAelorMeadowBeacon* SpawnRiversidePickup(ULevel& Level, const APlayerStart& Star
         Offsets.Emplace(-310, 160, 0);
         Offsets.Emplace(-310, -160, 0);
         Offsets.Emplace(-400, 0, 0);
+        // A live rescue can have both the Homeward Gate and unused supplies occupying
+        // the short offsets. Sample the rest of the arrival clearing as well.
+        for (const double Radius : {430., 560., 690.})
+            for (int32 Bearing = 0; Bearing < 8; ++Bearing)
+                Offsets.Add(FRotator(0, Bearing * 45., 0).RotateVector(FVector(Radius, 0, 0)));
     }
     // Two landmark interaction radii must fit between the spoils and the Gate.
     constexpr double HomewardInteractionClearance = 450.;
+    int32 Reserved = 0, Unsupported = 0, Obstructed = 0;
     for (const FVector& Offset : Offsets)
     {
         const FVector Site = Anchor + Start.GetActorRotation().RotateVector(Offset);
         if (FVector::DistSquared2D(Site, Lookout.GetActorLocation()) < FMath::Square(240.) ||
             (Gate && FVector::DistSquared2D(Site, Gate->GetActorLocation()) < FMath::Square(HomewardInteractionClearance)) ||
-            (SupplyToAvoid && FVector::DistSquared2D(Site, SupplyToAvoid->GetActorLocation()) < FMath::Square(235.))) continue;
+            (SupplyToAvoid && FVector::DistSquared2D(Site, SupplyToAvoid->GetActorLocation()) < FMath::Square(235.)))
+        {
+            ++Reserved;
+            continue;
+        }
         FHitResult Floor;
         FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideSupply), false, &Lookout);
+        Query.AddIgnoredActor(&Start);
+        if (Gate) Query.AddIgnoredActor(Gate);
+        if (SupplyToAvoid) Query.AddIgnoredActor(SupplyToAvoid);
         if (APawn* Hero = UGameplayStatics::GetPlayerPawn(World, 0)) Query.AddIgnoredActor(Hero);
         if (!World->LineTraceSingleByChannel(Floor, Site + FVector(0, 0, 60),
             Site - FVector(0, 0, 170), ECC_Visibility, Query) || !Floor.GetActor() ||
             Floor.GetActor()->GetLevel() != &Level || Floor.ImpactNormal.Z < .75 ||
-            FMath::Abs(Anchor.Z - 88. - Floor.ImpactPoint.Z) > 55.) continue;
+            FMath::Abs(Anchor.Z - 88. - Floor.ImpactPoint.Z) > 55.)
+        {
+            ++Unsupported;
+            continue;
+        }
 
         const FVector StandingPoint = Floor.ImpactPoint + FVector(0, 0, 90);
         if (World->SweepTestByProfile(Anchor + FVector(0, 0, 8), StandingPoint, FQuat::Identity,
-            TEXT("Pawn"), FCollisionShape::MakeCapsule(34.f, 80.f), Query)) continue;
+            TEXT("Pawn"), FCollisionShape::MakeCapsule(34.f, 80.f), Query))
+        {
+            ++Obstructed;
+            continue;
+        }
         FActorSpawnParameters Spawn;
         Spawn.OverrideLevel = &Level;
         Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -121,9 +142,13 @@ AAelorMeadowBeacon* SpawnRiversidePickup(ULevel& Level, const APlayerStart& Star
         Supply->Kind = EOpeningLandmark::RiversideSupply;
         Supply->Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Supply->Tags.Add(Tag);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside pickup %s at %s gate_clearance=%.0f"),
+            *Tag.ToString(), *Supply->GetActorLocation().ToCompactString(),
+            Gate ? FVector::Dist2D(Site, Gate->GetActorLocation()) : 0.);
         return Supply;
     }
-    UE_LOG(LogTemp, Warning, TEXT("Aelor: no supported position beside Riverside arrival for %s"), *Tag.ToString());
+    UE_LOG(LogTemp, Warning, TEXT("Aelor: Riverside pickup %s has no supported position reserved=%d unsupported=%d obstructed=%d"),
+        *Tag.ToString(), Reserved, Unsupported, Obstructed);
     return nullptr;
 }
 }
@@ -424,7 +449,7 @@ void AAelorOpeningController::PresentRiversideVictoryLoot()
     const auto* Lookout = RiversideLookout.Get();
     if (Start && Lookout)
         RiversideVictoryLoot = SpawnRiversidePickup(*Start->GetLevel(), *Start, *Lookout, VictoryLootTag,
-            RiversideReturn.Get(), RiversideSupply.Get());
+            RiversideReturn.Get(), bRiversideSupplyClaimed ? nullptr : RiversideSupply.Get());
 }
 
 void AAelorOpeningController::ClaimRiversideVictoryLoot()

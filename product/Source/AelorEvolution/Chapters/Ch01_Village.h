@@ -596,6 +596,8 @@ private:
     FText MeadowObjectiveName() const;
     FText MeadowObjectiveText() const;
     FText MeadowPrompt() const;
+    void PresentMeadowArrivalRest();
+    bool CanRestAtMeadowArrival() const;
     AAelorOpeningLandmark* FindMeadowFocus() const;
     int32 MeadowRouteIndex() const;
     bool MeadowObjectiveIsCombat() const;
@@ -788,6 +790,7 @@ private:
     bool bMeadowPillarUnlocked = false;
     TWeakObjectPtr<ULevel> MeadowLevel;
     TWeakObjectPtr<APlayerStart> MeadowArrival;
+    TWeakObjectPtr<AAelorMeadowBeacon> MeadowArrivalRest;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideLookout;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideSupply;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideVictoryLoot;

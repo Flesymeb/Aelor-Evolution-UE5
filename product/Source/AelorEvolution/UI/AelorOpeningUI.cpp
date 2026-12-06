@@ -1140,6 +1140,8 @@ void UAelorSlopeRekindleOverlay::ShowCredits()
     if (Credits) Credits->SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
+const FVector2D UAelorRouteHealthComponent::PlateSize(190, 42);
+
 FVector2D UAelorRouteHealthComponent::ModifyProjectedLocalPosition(const FGeometry& ViewportGeometry,
     const FVector2D&)
 {
@@ -1154,8 +1156,14 @@ FVector2D UAelorRouteHealthComponent::ModifyProjectedLocalPosition(const FGeomet
         ? ViewportGeometry.GetLocalSize() : PlayerSize;
     const FVector2D Maximum = Extent - Size + PivotOffset - FVector2D(ViewportInset);
     const FVector2D Desired = Extent * .5 + ScreenOffset;
-    return FVector2D(FMath::Clamp(Desired.X, Minimum.X, FMath::Max(Minimum.X, Maximum.X)),
+    const FVector2D Clamped(FMath::Clamp(Desired.X, Minimum.X, FMath::Max(Minimum.X, Maximum.X)),
         FMath::Clamp(Desired.Y, Minimum.Y, FMath::Max(Minimum.Y, Maximum.Y)));
+    const FVector2D TopLeft = Clamped - PivotOffset;
+    if (const auto* Content = GetUserWidgetObject(); Content && Content->IsVisible())
+        UE_LOG(LogTemp, VeryVerbose, TEXT("AelorNameplate frame=%llu actor=%s min=(%.2f,%.2f) max=(%.2f,%.2f) screen=(%.2f,%.2f)"),
+            static_cast<unsigned long long>(GFrameCounter), *GetNameSafe(GetOwner()), TopLeft.X, TopLeft.Y,
+            TopLeft.X + Size.X, TopLeft.Y + Size.Y, Extent.X, Extent.Y);
+    return Clamped;
 }
 
 TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()
@@ -1171,7 +1179,10 @@ TSharedRef<SWidget> UAelorRouteHealthWidget::RebuildWidget()
         Name = Text(*WidgetTree, DisplayName, 14.f, Gold, true);
         AddLine(*Status, *Name, 0, HAlign_Center);
         AddLine(*Status, *Fit(*WidgetTree, *Meter, Size.X, Size.Y), 2, HAlign_Center);
-        WidgetTree->RootWidget = Status;
+        auto* Plate = Fit(*WidgetTree, *Status, UAelorRouteHealthComponent::PlateSize.X,
+            UAelorRouteHealthComponent::PlateSize.Y);
+        Plate->SetClipping(EWidgetClipping::ClipToBounds);
+        WidgetTree->RootWidget = Plate;
     }
     return Super::RebuildWidget();
 }
@@ -1209,6 +1220,26 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     {
         const float Opacity = PC->IsQuickUseAvailable() ? 1.f : .55f;
         if (QuickIcon->GetRenderOpacity() != Opacity) QuickIcon->SetRenderOpacity(Opacity);
+    }
+    // Lay out the whole squad after its movement and committed attacks have ticked.
+    // Every reservation sees the same poses used by the screen-space widgets.
+    const auto UpdatePlate = [](AAelorMeadowGuard* Guard)
+    {
+        if (Guard && !Guard->IsBridgeCaptain()) Guard->UpdateHealthWidget();
+    };
+    if (PC->IsMeadow())
+    {
+        UpdatePlate(PC->BridgeWyvern.Get());
+        for (const auto& Encounter : PC->MeadowEncounters)
+        {
+            UpdatePlate(Encounter.Enemy.Get());
+            for (const auto& Member : Encounter.Squad) UpdatePlate(Member.Get());
+        }
+    }
+    else if (!PC->IsRiverside())
+    {
+        UpdatePlate(PC->RidgeGuard.Get());
+        for (const auto& Pair : PC->OutpostGuards) UpdatePlate(Pair.Value.Get());
     }
     RefreshBoss(Delta);
     ProgressionRewardRemaining = FMath::Max(0.f, ProgressionRewardRemaining - Delta);

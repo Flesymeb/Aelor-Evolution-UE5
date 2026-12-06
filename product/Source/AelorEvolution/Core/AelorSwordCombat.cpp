@@ -497,12 +497,35 @@ void AAelorOpeningPawn::ResolveStrike()
         return false;
     };
     FCollisionQueryParams Query(SCENE_QUERY_STAT(AelorSwordHit), false, this);
-    TArray<FOverlapResult> Potential;
-    GetWorld()->OverlapMultiByObjectType(Potential, bWhirlwind ? Center : Center + Forward * 84.f, FQuat::Identity,
-        FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(bWhirlwind ? Reach : 110.f), Query);
-
     const auto* Weapon = PC->GetOpeningState().Inventory.EquippedSword();
     if (!Weapon) return;
+    // Query the swept blade bounds. The hand offset and blade length differ
+    // between equipment tiers, especially at the sides of the contact window.
+    FBox BladeBounds(ForceInit);
+    BladeBounds += LastHeel;
+    BladeBounds += LastTip;
+    BladeBounds += BladeHeel;
+    BladeBounds += BladeTip;
+    BladeBounds = BladeBounds.ExpandBy(12.);
+    TArray<FOverlapResult> Potential;
+    GetWorld()->OverlapMultiByObjectType(Potential, BladeBounds.GetCenter(), FQuat::Identity,
+        FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(BladeBounds.GetExtent()), Query);
+    // Rampage's ordinary contact uses its visibility surface and boss-specific
+    // reach rule. Include it as before when it is in the forward melee area.
+    if (PC->IsRiverside() && !bWhirlwind)
+    {
+        TArray<FOverlapResult> BossCandidates;
+        GetWorld()->OverlapMultiByObjectType(BossCandidates, Center + Forward * 84.f, FQuat::Identity,
+            FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeSphere(110.f), Query);
+        Potential.RemoveAll([](const FOverlapResult& Candidate)
+            { return Cast<AAelorRiversideRampage>(Candidate.GetActor()) != nullptr; });
+        for (const FOverlapResult& Candidate : BossCandidates)
+            if (Cast<AAelorRiversideRampage>(Candidate.GetActor())) Potential.Add(Candidate);
+    }
+
+    UE_LOG(LogTemp, VeryVerbose,
+        TEXT("Aelor: sword sample id=%s heel=%s tip=%s candidates=%d"),
+        *Weapon->Id.ToString(), *BladeHeel.ToCompactString(), *BladeTip.ToCompactString(), Potential.Num());
     const bool bCleave = ActiveTechnique == EAelorSkill::Cleave;
     const int32 Damage = (bCleave ? 61 : bWhirlwind ? 16 : Attacks[SwordSegment].Damage) + Weapon->SwordDamageBonus;
     for (const FOverlapResult& Overlap : Potential)
@@ -541,6 +564,8 @@ void AAelorOpeningPawn::ResolveStrike()
             Hit.ImpactPoint = BladeContact;
         }
         const bool bShield = Guard && Guard->BlocksStrikeFrom(GetActorLocation());
+        UE_LOG(LogTemp, VeryVerbose, TEXT("Aelor: sword contact id=%s target=%s point=%s shield=%d damage=%d"),
+            *Weapon->Id.ToString(), *Target->GetName(), *Hit.ImpactPoint.ToCompactString(), bShield, Damage);
         const bool bDamaged = Guard ? (bCleave ? Guard->ReceiveHeavyStrike(*this, Damage) :
             !bShield && Guard->ReceiveStrike(*this, Damage)) : Boss->ReceiveStrike(*this, Damage);
         if (!bShield && !bDamaged) continue;

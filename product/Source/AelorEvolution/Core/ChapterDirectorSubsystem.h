@@ -33,6 +33,7 @@ public:
     bool BootDirect(AAelorOpeningController& Controller);
     void PrefetchFrontend(UWorld* World, FName ChapterId);
     void ScheduleMeadowPrefetch(UWorld* World);
+    void ScheduleRiversidePrefetch();
     void PrefetchRiverside();
     void NotePillarInteraction() const;
     void NoteTravelMovement() const;
@@ -69,6 +70,7 @@ private:
     TWeakObjectPtr<ULevelStreamingDynamic> PendingStream;
     FTimerHandle TransitionTimer;
     FTimerHandle MeadowPrefetchTimer;
+    FTimerHandle RiversidePrefetchTimer;
     TWeakObjectPtr<ULevelStreamingDynamic> PrefetchedStream;
     FName PrefetchedId;
     TSharedPtr<FStreamableHandle> PrefetchedArrivalAssets;

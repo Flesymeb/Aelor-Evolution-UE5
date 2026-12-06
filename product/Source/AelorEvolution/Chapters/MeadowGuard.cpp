@@ -563,7 +563,7 @@ AAelorMeadowGuard::AAelorMeadowGuard()
     EnemyHealthWidget->SetRelativeLocation(FVector(0, 0, HealthWidgetHeight));
     EnemyHealthWidget->SetWidgetSpace(EWidgetSpace::Screen);
     EnemyHealthWidget->SetWidgetClass(UAelorRouteHealthWidget::StaticClass());
-    EnemyHealthWidget->SetDrawSize(FVector2D(190, 36));
+    EnemyHealthWidget->SetDrawSize(UAelorRouteHealthComponent::PlateSize);
     EnemyHealthWidget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     EnemyHealthWidget->SetVisibility(false);
 
@@ -657,7 +657,8 @@ void AAelorMeadowGuard::PlayClip(UAnimSequence* Clip, bool bLoop)
 void AAelorMeadowGuard::Tick(float Delta)
 {
     Super::Tick(Delta);
-    if (!IsBridgeCaptain()) UpdateHealthWidget();
+    if (EnemyHealthWidget->IsVisible())
+        if (const auto* PC = LocalController(*this); !PC || !PC->IsPlaying()) UpdateHealthWidget();
     if (CommittedAttackEnd > 0.) StepCommittedAttack(Delta);
     if (bRetired || IsDefeated() || IsRecovering()) return;
     UpdateLocomotionPose(GetVelocity().Size2D());
@@ -732,7 +733,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
     HealthScreenBox.Reset();
     if (bVisible)
     {
-        const FVector2D Viewport = UWidgetLayoutLibrary::GetViewportWidgetGeometry(this).GetLocalSize();
+        const FVector2D Viewport = UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(PC).GetLocalSize();
         constexpr double Inset = UAelorRouteHealthComponent::ViewportInset;
         FVector Eye;
         FRotator View;
@@ -802,7 +803,7 @@ void AAelorMeadowGuard::UpdateHealthWidget()
                 if (Box.Min.X < Inset || Box.Min.Y < Inset || Box.Max.X > Viewport.X - Inset + .01 ||
                     Box.Max.Y > Viewport.Y - Inset + .01) continue;
                 bool bOverlap = false;
-                for (const auto& Other : Occupied) bOverlap |= Other.Intersect(Box);
+                for (const auto& Other : Occupied) bOverlap |= Other.Intersect(Box.ExpandBy(4.));
                 if (bOverlap) continue;
                 return Box;
             }
@@ -881,13 +882,16 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             EnemyHealthWidget->ScreenOffset = HealthScreenBox->Min + WidgetDrawPivot - Viewport * .5;
         }
     }
-    if (EnemyHealthWidget->IsVisible() != bVisible) EnemyHealthWidget->SetVisibility(bVisible);
-    if (bVisible)
+    if (auto* Widget = Cast<UAelorRouteHealthWidget>(EnemyHealthWidget->GetUserWidgetObject()))
     {
-        EnemyHealthWidget->SetWorldLocation(WorldAnchor);
-        if (auto* Widget = Cast<UAelorRouteHealthWidget>(EnemyHealthWidget->GetUserWidgetObject()))
-            Widget->SetStatus(EncounterLabel(), HealthFraction());
+        // The screen layer can still hold the previous slot until the component ticks.
+        // Collapse the content immediately so another guard can take that space this frame.
+        const auto Visibility = bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed;
+        if (Widget->GetVisibility() != Visibility) Widget->SetVisibility(Visibility);
+        if (bVisible) Widget->SetStatus(EncounterLabel(), HealthFraction());
     }
+    if (EnemyHealthWidget->IsVisible() != bVisible) EnemyHealthWidget->SetVisibility(bVisible);
+    if (bVisible) EnemyHealthWidget->SetWorldLocation(WorldAnchor);
 }
 
 bool AAelorMeadowGuard::IsRecovering() const

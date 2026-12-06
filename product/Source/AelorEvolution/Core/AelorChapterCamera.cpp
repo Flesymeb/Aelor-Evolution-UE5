@@ -710,6 +710,12 @@ void AAelorOpeningController::StartMeadowArrivalReveal()
 
 void AAelorOpeningController::PresentMeadowArrivalObjective()
 {
+    if (MeadowArrivalRest.IsValid())
+    {
+        SetFeedback(NSLOCTEXT("AelorOpening", "MeadowArrivalRest",
+            "Recover at the trail cache before heading to Slope Camp."), 7.f);
+        return;
+    }
     SetFeedback(NSLOCTEXT("AelorOpening", "MeadowArrival",
         "Oren kept these lights burning. Rekindle the lamp road to find where Veyn took him."),
         10.f, EFeedbackLane::Dialogue);

@@ -498,15 +498,6 @@ void UAelorInventoryPanel::ChangeEquipment()
                 Hero->GetMesh()->RefreshBoneTransforms();
         Refresh();
         CaptureHero();
-        if (Item->Slot == EAelorEquipmentSlot::Melee || Item->Slot == EAelorEquipmentSlot::Armor)
-        {
-            // Let the replacement mesh's render state settle while the world is paused.
-            FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float)
-            {
-                if (CaptureActor.IsValid()) CaptureHero();
-                return false;
-            }), .1f);
-        }
         StatusText->SetText(PC->FeedbackText());
     }
     else StatusText->SetText(PC->IsBowPreparing() && Item->Slot == EAelorEquipmentSlot::Ranged
@@ -522,6 +513,29 @@ void UAelorInventoryPanel::Close()
 }
 
 void UAelorInventoryPanel::CaptureHero()
+{
+    FTSTicker::GetCoreTicker().RemoveTicker(PortraitTicker);
+    if (!HeroImage) return;
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    APawn* Pawn = PC ? PC->GetPawn().Get() : nullptr;
+    if (!Pawn) return;
+    TInlineComponentArray<UMeshComponent*> Meshes(Pawn);
+    for (UMeshComponent* Mesh : Meshes)
+        if (Mesh->IsVisible()) Mesh->PrestreamTextures(2.f, true);
+    HeroImage->SetRenderOpacity(0.f);
+    // The game world is paused. Let the core ticker advance render commands for
+    // a newly equipped mesh and refresh the first capture after resources settle.
+    PortraitTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this,
+        [this, Frame = 0](float) mutable
+        {
+            ++Frame;
+            if (Frame == 2 || Frame == 5 || Frame == 9) RenderHeroPortrait();
+            if (Frame == 6 && CaptureActor.IsValid() && HeroImage) HeroImage->SetRenderOpacity(1.f);
+            return Frame < 9;
+        }));
+}
+
+void UAelorInventoryPanel::RenderHeroPortrait()
 {
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     APawn* Pawn = PC ? PC->GetPawn().Get() : nullptr;
@@ -610,6 +624,8 @@ void UAelorInventoryPanel::CaptureHero()
 
 void UAelorInventoryPanel::ReleaseHero()
 {
+    FTSTicker::GetCoreTicker().RemoveTicker(PortraitTicker);
+    PortraitTicker.Reset();
     if (auto* Camera = CaptureActor.Get()) Camera->Destroy();
     CaptureActor.Reset();
     if (HeroImage) HeroImage->SetBrush(FSlateBrush());

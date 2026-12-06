@@ -1071,7 +1071,8 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->SetMeadowCameraTreatment(true);
         ClearOutpostRuntime(true);
         ClearRidge(true);
-        if (MeadowLit.Num() >= 2) Director()->PrefetchRiverside();
+        PresentMeadowArrivalRest();
+        if (MeadowLit.Num() >= 2) Director()->ScheduleRiversidePrefetch();
         if (bPresentMeadowEntry) StartMeadowArrivalReveal();
         if (MeadowLit.IsEmpty() && !bMeadowArrivalShot) PresentMeadowArrivalObjective();
         UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow ready diagnostic_seed=%d direct=%d defeated=%d beacons=%d/3 xp=%d"),

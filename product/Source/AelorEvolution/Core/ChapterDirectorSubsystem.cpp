@@ -71,6 +71,7 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
         RestoreLoadingPriority(*Old);
         Old->GetTimerManager().ClearTimer(TransitionTimer);
         Old->GetTimerManager().ClearTimer(MeadowPrefetchTimer);
+        Old->GetTimerManager().ClearTimer(RiversidePrefetchTimer);
     }
     bRestoreLoadingPriority = false;
     RestoreRiversideRegistrationBudget();
@@ -206,6 +207,12 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
     {
         const double Gap = Now - LastFrameAt;
         if (IsPending()) LargestFrame = FMath::Max(LargestFrame, Gap);
+        if (const UWorld* World = StreamWorld.Get(); ActiveId == MeadowId && World &&
+            World->GetTimerManager().TimerExists(RiversidePrefetchTimer) && Gap >= .10)
+        {
+            UE_LOG(LogTemp, Display, TEXT("AelorTravel chapter=Ch02_Meadow stage=prelookahead_frame now=%.6f gap_ms=%.1f engine_frames=%llu"),
+                Now, Gap * 1000., static_cast<unsigned long long>(GFrameCounter - LastObservedEngineFrame));
+        }
         if (const auto* Stream = PrefetchedStream.Get(); Stream &&
             Now - FMath::Max(LastFrameAt, PrefetchStartedAt) > PrefetchLargestFrame)
         {
@@ -292,10 +299,24 @@ void UChapterDirectorSubsystem::PrefetchMeadow()
     CSV_EVENT_GLOBAL(TEXT("AelorMeadowPrefetchQueued"));
 }
 
+void UChapterDirectorSubsystem::ScheduleRiversidePrefetch()
+{
+    auto* World = StreamWorld.Get();
+    if (!World || ActiveId != MeadowId || bDirectActive || PrefetchedStream.IsValid() ||
+        World->GetTimerManager().TimerExists(RiversidePrefetchTimer)) return;
+
+    // Give the incoming Meadow view its own first-render window. In PIE that
+    // rendering can stall on cold D3D12 PSOs even with no assets compiling.
+    World->GetTimerManager().SetTimer(RiversidePrefetchTimer, this,
+        &UChapterDirectorSubsystem::PrefetchRiverside, 3.f, false);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside lookahead scheduled after Meadow render warmup"));
+}
+
 void UChapterDirectorSubsystem::PrefetchRiverside()
 {
     auto* World = StreamWorld.Get();
     if (!World || IsPending() || ActiveId != MeadowId || bDirectActive || PrefetchedStream.IsValid()) return;
+    World->GetTimerManager().ClearTimer(RiversidePrefetchTimer);
     PrefetchedStream = QueueHiddenLevel(*World, RiversideId);
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = RiversideId;
@@ -360,6 +381,7 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     CSV_EVENT_GLOBAL(TEXT("AelorChapterRequest %s"), *ChapterId.ToString());
 
     World->GetTimerManager().ClearTimer(MeadowPrefetchTimer);
+    World->GetTimerManager().ClearTimer(RiversidePrefetchTimer);
     ULevelStreamingDynamic* Stream = PrefetchedId == ChapterId ? PrefetchedStream.Get() : nullptr;
     if (Stream && Stream->GetLevelStreamingState() != ELevelStreamingState::FailedToLoad)
     {

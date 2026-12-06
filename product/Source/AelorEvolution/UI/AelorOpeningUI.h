@@ -177,6 +177,7 @@ class UAelorRouteHealthComponent : public UWidgetComponent
     GENERATED_BODY()
 public:
     static constexpr double ViewportInset = 22.;
+    static const FVector2D PlateSize;
     FVector2D ScreenOffset = FVector2D::ZeroVector;
 
     virtual FVector2D ModifyProjectedLocalPosition(const FGeometry& ViewportGeometry,

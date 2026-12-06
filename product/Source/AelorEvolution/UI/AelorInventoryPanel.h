@@ -2,6 +2,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Components/Button.h"
+#include "Containers/Ticker.h"
 #include "Core/AelorInventory.h"
 #include "AelorInventoryPanel.generated.h"
 
@@ -45,6 +46,8 @@ private:
     void ChangeEquipment();
     void ChangeQuickItem();
     void Close();
+    void RenderHeroPortrait();
+    FTSTicker::FDelegateHandle PortraitTicker;
     void ShowSlot(EAelorEquipmentSlot EquipmentSlot);
     bool Matches(FName Id) const;
 

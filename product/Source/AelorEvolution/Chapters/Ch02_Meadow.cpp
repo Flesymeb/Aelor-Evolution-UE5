@@ -37,6 +37,7 @@
 #define LOCTEXT_NAMESPACE "AelorMeadow"
 namespace
 {
+const FName ArrivalRestClaim(TEXT("Meadow_ArrivalRest"));
 const FString MeadowSlot(TEXT("Aelor_Meadow_Diagnostic_v1"));
 struct FMeadowSite
 {
@@ -336,8 +337,12 @@ bool AAelorOpeningController::SpawnMeadowSquad(const AActor& Site, bool bRuins, 
         const float Radius = MemberRole == EMeadowTacticalRole::Hound ? 49.f : 43.f;
         FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowSquadSpawn), false, &Site);
         if (!bRuins && MeadowEncounters.IsValidIndex(0))
+        {
+            // Restore stages the replacement squad before swapping out the old pawn.
+            Query.AddIgnoredActor(GetPawn());
             for (const auto& Previous : MeadowEncounters[0].Squad)
                 if (const auto* PriorGuard = Previous.Get()) Query.AddIgnoredActor(PriorGuard);
+        }
         if (GetWorld()->OverlapBlockingTestByProfile(Location, FQuat::Identity, TEXT("Pawn"),
             FCollisionShape::MakeCapsule(Radius, HalfHeight), Query))
         {
@@ -403,6 +408,8 @@ void AAelorOpeningController::LockOldMeadow()
     MeadowClaimed.Reset();
     MeadowLevel.Reset();
     MeadowArrival.Reset();
+    if (auto* Rest = MeadowArrivalRest.Get()) Rest->Destroy();
+    MeadowArrivalRest.Reset();
     bMeadowRunHasCheckpoint = bMeadowCheckpointWritten = bMeadowRiversideTravel = false;
     bMeadowEntrySeeded = true;
 #if WITH_EDITOR
@@ -866,8 +873,56 @@ FText AAelorOpeningController::MeadowObjectiveText() const
     return FText::Format(LOCTEXT("MeadowProgress", "{0}  ·  Lamps {1}/3"), Action, FText::AsNumber(MeadowLit.Num()));
 }
 
+bool AAelorOpeningController::CanRestAtMeadowArrival() const
+{
+    return !bMeadowEntrySeeded && MeadowLit.IsEmpty() && !MeadowClaimed.Contains(ArrivalRestClaim) &&
+        State.CurrentHealth > 0 && State.CurrentHealth < State.MaxHealth;
+}
+
+void AAelorOpeningController::PresentMeadowArrivalRest()
+{
+    if (auto* Existing = MeadowArrivalRest.Get())
+    {
+        if (CanRestAtMeadowArrival()) return;
+        Existing->Destroy();
+        MeadowArrivalRest.Reset();
+    }
+    const APlayerStart* Start = MeadowArrival.Get();
+    if (!CanRestAtMeadowArrival() || !Start) return;
+
+    const FVector Origin = Start->GetActorLocation();
+    UWorld* World = GetWorld();
+    FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowArrivalRest), false, GetPawn());
+    Query.AddIgnoredActor(Start);
+    for (const FVector& Offset : {FVector(94, 62, 0), FVector(94, -62, 0), FVector(-72, 0, 0)})
+    {
+        const FVector Site = Origin + Start->GetActorRotation().RotateVector(Offset);
+        FHitResult Floor;
+        if (!World->LineTraceSingleByChannel(Floor, Site, Site - FVector(0, 0, 160), ECC_Visibility, Query) ||
+            !Floor.GetActor() || Floor.GetActor()->GetLevel() != Start->GetLevel() || Floor.ImpactNormal.Z < .75)
+            continue;
+        const FVector Standing = Floor.ImpactPoint + FVector(0, 0, 92);
+        if (World->SweepTestByProfile(Origin + FVector(0, 0, 6), Standing, FQuat::Identity,
+            TEXT("Pawn"), FCollisionShape::MakeCapsule(34.f, 80.f), Query)) continue;
+
+        FActorSpawnParameters Spawn;
+        Spawn.OverrideLevel = Start->GetLevel();
+        Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        if (auto* Rest = World->SpawnActor<AAelorMeadowBeacon>(Floor.ImpactPoint + FVector(0, 0, 20),
+            Start->GetActorRotation(), Spawn))
+        {
+            Rest->ConfigureReward();
+            Rest->Tags.Add(ArrivalRestClaim);
+            MeadowArrivalRest = Rest;
+            return;
+        }
+    }
+    UE_LOG(LogTemp, Warning, TEXT("Aelor: Meadow arrival rest has no supported placement"));
+}
+
 AAelorOpeningLandmark* AAelorOpeningController::FindMeadowFocus() const
 {
+    if (auto* Rest = MeadowArrivalRest.Get(); Rest && CanRestAtMeadowArrival() && CanUse(*Rest)) return Rest;
     auto* Pillar = MeadowPillar.Get();
     if (bMeadowPillarUnlocked && Pillar && CanUse(*Pillar)) return Pillar;
     for (int32 Index = 0; Index < MeadowEncounters.Num(); ++Index)
@@ -884,6 +939,8 @@ FText AAelorOpeningController::MeadowPrompt() const
 {
     auto* Target = Focus.Get();
     if (!Target) return FText::GetEmpty();
+    if (Target == MeadowArrivalRest.Get())
+        return WithInteractKey(LOCTEXT("ArrivalRestPrompt", "{0}   Recover at the trail cache"));
     if (Target == MeadowPillar.Get()) return WithInteractKey(LOCTEXT("UsePillar", "{0}   Cross to Riverside"));
     for (int32 Index = 0; Index < MeadowEncounters.Num(); ++Index)
     {
@@ -901,6 +958,26 @@ FText AAelorOpeningController::MeadowPrompt() const
 
 void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
 {
+    if (MeadowArrivalRest.Get() == &Target)
+    {
+        const auto* Hero = GetPawn<AAelorOpeningPawn>();
+        if (!Hero || !CanRestAtMeadowArrival() || Hero->IsBusyForInventory() || MeadowCombatNearby(*Hero)) return;
+        const int32 Before = State.CurrentHealth;
+        State.CurrentHealth = State.MaxHealth;
+        MeadowClaimed.Add(ArrivalRestClaim);
+        if (!WriteMeadowCheckpoint())
+        {
+            State.CurrentHealth = Before;
+            MeadowClaimed.Remove(ArrivalRestClaim);
+            SetFeedback(LOCTEXT("ArrivalRestFailed", "Checkpoint unavailable. The trail cache can be used again."), 4.f);
+            return;
+        }
+        PresentMeadowArrivalRest();
+        UpdateFocus();
+        SetFeedback(LOCTEXT("ArrivalRestUsed", "Health restored. Checkpoint saved."), 4.f);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow arrival rest saved hp=%d->%d"), Before, State.CurrentHealth);
+        return;
+    }
     if (MeadowPillar.Get() == &Target)
     {
         if (!bMeadowPillarUnlocked || Director()->IsPending()) return;
@@ -955,7 +1032,7 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
                 *Site.Beacon.ToString(), MeadowLit.Num(), State.XP, State.Level);
         }
         bMeadowCheckpointWritten = WriteMeadowCheckpoint();
-        if (bMeadowCheckpointWritten && MeadowLit.Num() >= 2) Director()->PrefetchRiverside();
+        if (bMeadowCheckpointWritten && MeadowLit.Num() >= 2) Director()->ScheduleRiversidePrefetch();
         if (Index == 2 && bMeadowCheckpointWritten && bFinalRekindlePending)
         {
             bFinalRekindlePending = false;
@@ -968,6 +1045,7 @@ void AAelorOpeningController::UseMeadowTarget(AAelorOpeningLandmark& Target)
         }
         if (Index == 0 && bMeadowCheckpointWritten && bSlopeRekindlePending)
         {
+            PresentMeadowArrivalRest();
             bSlopeRekindlePending = false;
             Node.Lamp->SetLit(true, true);
             UpdateFocus();
@@ -1459,6 +1537,7 @@ bool AAelorOpeningController::WriteMeadowCheckpoint()
 bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount)
 {
     TSet<FName> KnownDefeats, KnownBeacons, KnownClaims;
+    KnownClaims.Add(ArrivalRestClaim);
     for (const FName Id : SlopeIds) KnownDefeats.Add(Id);
     if (RouteCount >= 2 && Save.LitBeaconIds.Contains(Sites[0].Beacon)) KnownDefeats.Add(WyvernId);
     if (RouteCount >= 3 && Save.LitBeaconIds.Contains(Sites[1].Beacon))
