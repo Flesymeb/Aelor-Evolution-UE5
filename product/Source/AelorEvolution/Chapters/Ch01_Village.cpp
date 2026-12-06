@@ -1121,9 +1121,10 @@ void AAelorOpeningController::ShowArrivalFailure()
     OpenMenu();
 }
 
-void AAelorOpeningController::BindGameInput()
+void AAelorOpeningController::BindGameInput(bool bRebuildMappings)
 {
-    if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->RebuildGameplayMappings();
+    if (bRebuildMappings)
+        if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->RebuildGameplayMappings();
     FlushPressedKeys();
     bShowMouseCursor = false;
     FInputModeGameOnly Input;
@@ -1151,6 +1152,7 @@ void AAelorOpeningController::OpenMenu()
 void AAelorOpeningController::TogglePause()
 {
     if (Mode != EMode::Playing || !SetPause(true)) return;
+    if (bVillageRaidShot) SetVillageRaidPaused(true);
     if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn()))
     {
         Hero->StopSprint();
@@ -1167,6 +1169,9 @@ void AAelorOpeningController::TogglePause()
 void AAelorOpeningController::ResumeGame()
 {
     if (Mode != EMode::Paused) return;
+    const double ResumeStartedAt = FPlatformTime::Seconds();
+    if (bVillageRaidShot)
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 resume requested elapsed=%.3f"), MeadowShotElapsed);
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
     SetPause(false);
     Mode = EMode::Playing;
@@ -1176,7 +1181,14 @@ void AAelorOpeningController::ResumeGame()
         MeadowCinematicOverlay->RefreshControlHints();
         MeadowCinematicOverlay->SetVisibility(ESlateVisibility::HitTestInvisible);
     }
-    BindGameInput();
+    // The cinematic handback applies any remapping from Options before gameplay resumes.
+    BindGameInput(!bVillageRaidShot);
+    if (bVillageRaidShot)
+    {
+        SetVillageRaidPaused(false);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 resume completed elapsed=%.3f ms=%.2f"),
+            MeadowShotElapsed, (FPlatformTime::Seconds() - ResumeStartedAt) * 1000.);
+    }
 }
 
 void AAelorOpeningController::ToggleInventory()

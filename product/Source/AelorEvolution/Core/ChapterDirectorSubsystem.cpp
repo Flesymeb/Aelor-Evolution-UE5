@@ -459,7 +459,7 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
         for (const TCHAR* Path : AelorArrivalAssets::VillageCivilians) ArrivalPaths.Emplace(Path);
     if (ChapterId == VillageId && !bNeedsReunion)
         for (const TCHAR* Path : {AelorArrivalAssets::VillageRaidAmbience, AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenBound,
-            AelorArrivalAssets::OrenWalk, AelorArrivalAssets::GuardJog, AelorArrivalAssets::OrenReunion,
+            AelorArrivalAssets::OrenWalk, AelorArrivalAssets::GuardJog,
             AelorArrivalAssets::OrenIdle, AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle,
             AelorArrivalAssets::GuardTell,
             AelorArrivalAssets::GuardAttack, AelorArrivalAssets::IshaReach, AelorArrivalAssets::IshaIdle,

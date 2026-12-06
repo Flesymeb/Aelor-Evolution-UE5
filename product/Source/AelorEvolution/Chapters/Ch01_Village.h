@@ -510,7 +510,8 @@ private:
     enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue, Skill, ForestClue };
     void SetFeedback(FText Text, float Seconds, EFeedbackLane Lane = EFeedbackLane::Status);
     void AwardExperience(int32 Amount);
-    void BindGameInput();
+    void BindGameInput(bool bRebuildMappings = true);
+    void SetVillageRaidPaused(bool bPaused);
     void UpdateFocus();
     bool CanUse(const AAelorOpeningLandmark& Target) const;
     void WriteCheckpoint(bool bEquipmentChange = true);
@@ -542,7 +543,6 @@ private:
     void UseRiversideReturn();
     bool CommitVillageReturn(const FOpeningState& Progress);
     void PresentVillageEpilogue();
-    static void HideFengMaoGlaive(USkeletalMeshComponent& Person, const USkeletalMesh& Mesh);
     void PresentFirstSwordDraw();
     void PresentVillageRaid();
     void TickVillageRaid(float PreviousElapsed);

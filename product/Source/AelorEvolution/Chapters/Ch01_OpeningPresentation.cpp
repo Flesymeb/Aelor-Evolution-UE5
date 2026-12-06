@@ -459,8 +459,6 @@ void AAelorOpeningController::PresentVillageRaid()
         RaidCaptor.Reset();
         RaidOren = Stage(AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenIdle, OrenMarks, nullptr);
         if (!RaidOren.IsValid()) return;
-        auto& OrenVisual = *RaidOren->Person;
-        HideFengMaoGlaive(OrenVisual, *OrenVisual.GetSkeletalMeshAsset());
         RaidCaptor = Stage(AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle, CaptorMarks, RaidOren.Get());
         if (!RaidCaptor.IsValid()) return;
         RaidOrenStart = RaidOren->GetActorLocation();
@@ -553,6 +551,14 @@ void AAelorOpeningController::PresentVillageRaid()
     UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 start oren=%d captor=%d"), RaidOren.IsValid(), RaidCaptor.IsValid());
 }
 
+void AAelorOpeningController::SetVillageRaidPaused(bool bPaused)
+{
+    if (IsValid(VillageRaidBed)) VillageRaidBed->SetPaused(bPaused);
+    if (IsValid(VillageRaidImpact)) VillageRaidImpact->SetPaused(bPaused);
+    // Time spent in the pause menu is intentional and must not trigger a seek.
+    VillageRaidLastTickTime = FPlatformTime::Seconds();
+}
+
 void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
 {
     auto* Camera = MeadowCamera.Get();
@@ -566,6 +572,9 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
     const double ShotDelta = MeadowShotElapsed - PreviousElapsed;
     VillageRaidLastTickTime = Now;
     const bool bAudioRanAhead = WallDelta - ShotDelta > .45;
+    if (bAudioRanAhead)
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 frame gap wall_s=%.3f scene_s=%.3f elapsed=%.3f"),
+            WallDelta, ShotDelta, MeadowShotElapsed);
     if (IsValid(VillageRaidBed) && MeadowShotElapsed >= RaidBedStart && MeadowShotElapsed < ExteriorCut &&
         (Crossed(RaidBedStart) || bAudioRanAhead))
     {

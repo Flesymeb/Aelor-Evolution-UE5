@@ -47,7 +47,7 @@ const FWelcomeRole WelcomeRoles[] = {
         LOCTEXT("ScoutWelcome", "Scout: The meadow road is clear. You brought the lights back, Aelor."),
         TEXT("Village_Opening_Scout")},
     {TEXT("Village_Homecoming_Chandler"), AelorArrivalAssets::ChandlerMesh,
-        AelorArrivalAssets::OrenIdle, AelorArrivalAssets::OrenReunion,
+        AelorArrivalAssets::ChandlerIdle, AelorArrivalAssets::ChandlerGreeting,
         LOCTEXT("ChandlerWelcome", "Chandler: Set a candle in every window tonight. Oren is home."),
         TEXT("Village_Opening_Chandler"), AelorArrivalAssets::ChandlerAlarm,
         LOCTEXT("ChandlerRaid", "Chandler: I barred the shop when the shouting started. Isha was still at the market.")},
@@ -85,13 +85,6 @@ bool FindStandingPoint(const AActor& Anchor, const FVector& Site, const APawn* H
     return !World->OverlapBlockingTestByProfile(StandingPoint, FQuat::Identity, TEXT("Pawn"),
         FCollisionShape::MakeCapsule(34.f, 88.f), Query);
 }
-}
-
-void AAelorOpeningController::HideFengMaoGlaive(USkeletalMeshComponent& Person, const USkeletalMesh& Mesh)
-{
-    const int32 WeaponSlot = Person.GetMaterialIndex(TEXT("M06_Weapon"));
-    for (int32 LOD = 0; WeaponSlot != INDEX_NONE && LOD < Mesh.GetLODNum(); ++LOD)
-        Person.ShowMaterialSection(WeaponSlot, INDEX_NONE, false, LOD);
 }
 
 void AAelorOpeningController::PresentRiversideReturn()
@@ -216,7 +209,6 @@ void AAelorOpeningController::PresentVillageEpilogue()
             if (!Oren) continue;
             Oren->Tags.Add(TEXT("Village_Homecoming_Oren"));
             Oren->Person->SetSkeletalMesh(Mesh);
-            HideFengMaoGlaive(*Oren->Person, *Mesh);
             Oren->Person->SetRelativeLocation(FVector(0, 0, -88));
             Oren->Person->PlayAnimation(Idle, true);
             Host->SetActorRotation((Point - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
@@ -346,8 +338,6 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
                         Resident->Person->ShowMaterialSection(Material, INDEX_NONE, false, LOD);
                 }
             }
-            if (ResidentRole.Mesh == AelorArrivalAssets::ChandlerMesh)
-                HideFengMaoGlaive(*Resident->Person, *Mesh);
             Resident->Person->SetRelativeLocation(FVector(0, 0, -90));
             PlayReunionClip(Resident, ResidentRole.Idle, true);
             VillageResidents[Index] = Resident;

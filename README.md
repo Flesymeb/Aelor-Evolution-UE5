@@ -31,7 +31,11 @@ Cycle 67 plans three Village repairs for CG01 Resume, the Chandler and Oren. The
 
 ### Developer
 
-No summary has been published.
+# Cycle 67 summary
+
+Win64 Editor build and module verification passed. Developer reproduced CG01 watch and Resume through grounded exterior handback, and observed textured civilian clothes on Chandler and Oren. Village commissioning awarded one Old Lamp. CG10 restored the market, and Riverside switched between distinct exploration and boss music. Slope retry preserved the earned checkpoint, with a peak of 5,410 XP and two of four defeats. First light, fresh Continue from it, and the current CG09 rescue remain unverified. Two PIE cloth-buffer assertions were retained for Tester.
+
+Recorded status: `partial`.
 
 ### Tester
 
