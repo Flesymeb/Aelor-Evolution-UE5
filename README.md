@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 65</summary>
+
+
+### Planner
+
+Cycle 65 targets four verified defects in the Village commission, first sword draw, Oren’s reunion costume and Slope patrol. The plan also calls for an earned Slope clear and first light at 1×, full opening audio evidence, and a chapter balance comparison against live play.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 64</summary>
 
 
