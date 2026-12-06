@@ -463,6 +463,7 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
             AelorArrivalAssets::OrenIdle, AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle,
             AelorArrivalAssets::GuardTell,
             AelorArrivalAssets::GuardAttack, AelorArrivalAssets::IshaReach, AelorArrivalAssets::IshaIdle,
+            AelorArrivalAssets::BeaconLantern, AelorArrivalAssets::LampRekindle,
             AelorArrivalAssets::QuartermasterMesh, AelorArrivalAssets::QuartermasterIdle,
             AelorArrivalAssets::QuartermasterGreeting, AelorArrivalAssets::SparrowMesh, AelorArrivalAssets::SparrowIdle})
             ArrivalPaths.AddUnique(FSoftObjectPath(Path));

@@ -230,6 +230,55 @@ void AAelorOpeningController::AddressIsha(bool bCommission)
     const APawn* Hero = GetPawn();
     if (!Host || !Hero) return;
     Host->SetActorRotation((Hero->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
+    const FText Line = bCommission
+        ? NSLOCTEXT("AelorOpening", "Commission", "Isha: Veyn took my father, Oren. Take our Old Lamp, Aelor. Your sword is in the supply chest.")
+        : State.Ending == EAelorEnding::Complete
+            ? NSLOCTEXT("AelorOpening", "IshaHome", "Isha: Father is home. I can hear him singing to the lamps again.")
+            : State.Step < EOpeningStep::EquipSword
+                ? NSLOCTEXT("AelorOpening", "IshaSupplies", "Isha: Take the patrol sword and the draughts. The old road is dangerous now.")
+                : NSLOCTEXT("AelorOpening", "IshaRoad", "Isha: Follow the old road past the outpost. The lamp will show you where he went.");
+
+    if (bCommission)
+    {
+        const FVector HostCenter = Host->GetActorLocation();
+        FVector TowardApproach = Host->GetActorForwardVector();
+        for (const AActor* Marker : Host->GetLevel()->Actors)
+        {
+            if (!IsValid(Marker) || !Marker->ActorHasTag(TEXT("CH01ApproachIshaStance"))) continue;
+            const FVector Stance = Marker->GetActorLocation();
+            const AActor* MarketEntry = VillageApproach.IsEmpty() ? nullptr : VillageApproach[0].Get();
+            const FVector MarketLane = MarketEntry
+                ? FMath::Lerp(Stance, MarketEntry->GetActorLocation(), .08) : Stance;
+            TowardApproach = (MarketLane - HostCenter).GetSafeNormal2D(UE_SMALL_NUMBER, TowardApproach);
+            break;
+        }
+        // Establish the shot from the marked market approach. A small change
+        // in the player's stop point still participates in the occlusion check.
+        const FVector Side = FVector::CrossProduct(FVector::UpVector, TowardApproach);
+        const FVector Face = HostCenter + FVector(0, 0, 72);
+        const FVector Reach = Face + TowardApproach * 24. - FVector(0, 0, 42);
+        const FVector Aim = (Face + Reach) * .5 + TowardApproach * 18.;
+        const FVector Subjects[] = {Face, Reach};
+        const FVector HeroBody = Hero->GetActorLocation() + FVector(0, 0, 12);
+        const FVector HeroExtent(43, 43, 94);
+        const FBox HeroSilhouette[] = {FBox(HeroBody - HeroExtent, HeroBody + HeroExtent)};
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageCommissionCamera), false, Host);
+        Query.AddIgnoredActor(Hero);
+        const bool bFramed =
+            FrameChapterSubject(Aim, TowardApproach * .65 + Side, 305., 28., Query, Subjects, HeroSilhouette) ||
+            FrameChapterSubject(Aim, TowardApproach * .65 - Side, 305., 28., Query, Subjects, HeroSilhouette);
+        if (bFramed && BeginMeadowCinematic(*Host->GetLevel(), 54.f))
+        {
+            bVillageCommissionShot = true;
+            // Open the reach toward the lens so the fixed market shot shows
+            // her expression alongside the lamp.
+            Host->SetActorRotation((MeadowCameraStart - HostCenter).GetSafeNormal2D().Rotation());
+            PlayVillageClip(Host, AelorArrivalAssets::IshaReach, false);
+            if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(Line);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Village commission camera staged"));
+            return;
+        }
+    }
     if (bCommission && PlayVillageClip(Host, AelorArrivalAssets::IshaReach, false))
     {
         FTimerHandle RestoreIdle;
@@ -240,14 +289,38 @@ void AAelorOpeningController::AddressIsha(bool bCommission)
         }), 1.7f, false);
     }
 
-    const FText Line = bCommission
-        ? NSLOCTEXT("AelorOpening", "Commission", "Isha: Veyn took my father, Oren. Take our Old Lamp, Aelor. Your sword is in the supply chest.")
-        : State.Ending == EAelorEnding::Complete
-            ? NSLOCTEXT("AelorOpening", "IshaHome", "Isha: Father is home. I can hear him singing to the lamps again.")
-            : State.Step < EOpeningStep::EquipSword
-                ? NSLOCTEXT("AelorOpening", "IshaSupplies", "Isha: Take the patrol sword and the draughts. The old road is dangerous now.")
-                : NSLOCTEXT("AelorOpening", "IshaRoad", "Isha: Follow the old road past the outpost. The lamp will show you where he went.");
     SetFeedback(Line, bCommission ? 9.f : 5.f, EFeedbackLane::Dialogue);
+}
+
+void AAelorOpeningController::TickVillageCommission(float PreviousElapsed)
+{
+    constexpr float ReceiveAt = 1.3f;
+    if (auto* Hero = GetPawn<AAelorOpeningPawn>())
+    {
+        if (PreviousElapsed < ReceiveAt && MeadowShotElapsed >= ReceiveAt)
+        {
+            bVillageCommissionLamp = Hero->BeginLampLift();
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Village commission lamp presented=%d"), bVillageCommissionLamp);
+        }
+        if (bVillageCommissionLamp) Hero->TickLampLift(MeadowShotElapsed - ReceiveAt);
+    }
+    if (PreviousElapsed < 2.5f && MeadowShotElapsed >= 2.5f)
+        PlayVillageClip(Isha.Get(), AelorArrivalAssets::IshaIdle, true);
+}
+
+void AAelorOpeningController::FinishVillageCommission()
+{
+    bVillageCommissionShot = false;
+    if (bVillageCommissionLamp)
+        if (auto* Hero = GetPawn<AAelorOpeningPawn>()) Hero->EndLampLift();
+    bVillageCommissionLamp = false;
+    if (auto* Host = Isha.Get())
+    {
+        if (const APawn* Hero = GetPawn())
+            Host->SetActorRotation((Hero->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
+        PlayVillageClip(Host, AelorArrivalAssets::IshaIdle, true);
+    }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Village commission handback elapsed=%.2f"), MeadowShotElapsed);
 }
 
 void AAelorOpeningController::PresentVillageRaid()

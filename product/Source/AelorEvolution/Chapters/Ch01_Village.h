@@ -547,6 +547,10 @@ private:
     void TickVillageRaid(float PreviousElapsed);
     void FinishVillageRaid();
     void AddressIsha(bool bCommission);
+    void TickVillageCommission(float PreviousElapsed);
+    void FinishVillageCommission();
+    bool bVillageCommissionShot = false;
+    bool bVillageCommissionLamp = false;
     AActor* VillageApproachWaypoint() const;
     void BindVillageApproach(const ULevel& Level);
     TArray<TWeakObjectPtr<AActor>> VillageApproach;

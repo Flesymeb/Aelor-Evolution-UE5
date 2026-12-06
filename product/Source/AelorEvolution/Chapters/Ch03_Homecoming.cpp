@@ -58,6 +58,13 @@ const FWelcomeRole WelcomeRoles[] = {
         LOCTEXT("HerbalistRaid", "Herbalist: I saw them take the old keeper. The scout might know where they went.")}
 };
 
+void HideFengMaoGlaive(USkeletalMeshComponent& Person, const USkeletalMesh& Mesh)
+{
+    const int32 WeaponSlot = Person.GetMaterialIndex(TEXT("M06_Weapon"));
+    for (int32 LOD = 0; WeaponSlot != INDEX_NONE && LOD < Mesh.GetLODNum(); ++LOD)
+        Person.ShowMaterialSection(WeaponSlot, INDEX_NONE, false, LOD);
+}
+
 bool PlayReunionClip(AAelorOpeningLandmark* CastMember, const TCHAR* Path, bool bLoop)
 {
     auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(Path);
@@ -209,6 +216,7 @@ void AAelorOpeningController::PresentVillageEpilogue()
             if (!Oren) continue;
             Oren->Tags.Add(TEXT("Village_Homecoming_Oren"));
             Oren->Person->SetSkeletalMesh(Mesh);
+            HideFengMaoGlaive(*Oren->Person, *Mesh);
             Oren->Person->SetRelativeLocation(FVector(0, 0, -88));
             Oren->Person->PlayAnimation(Idle, true);
             Host->SetActorRotation((Point - Host->GetActorLocation()).GetSafeNormal2D().Rotation());
@@ -339,13 +347,7 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
                 }
             }
             if (ResidentRole.Mesh == AelorArrivalAssets::ChandlerMesh)
-            {
-                // The glaive is a separate material section of the skinned mesh.
-                // Leave the civilian's hand, animation and collision unchanged.
-                const int32 WeaponSlot = Resident->Person->GetMaterialIndex(TEXT("M06_Weapon"));
-                for (int32 LOD = 0; WeaponSlot != INDEX_NONE && LOD < Mesh->GetLODNum(); ++LOD)
-                    Resident->Person->ShowMaterialSection(WeaponSlot, INDEX_NONE, false, LOD);
-            }
+                HideFengMaoGlaive(*Resident->Person, *Mesh);
             Resident->Person->SetRelativeLocation(FVector(0, 0, -90));
             PlayReunionClip(Resident, ResidentRole.Idle, true);
             VillageResidents[Index] = Resident;
