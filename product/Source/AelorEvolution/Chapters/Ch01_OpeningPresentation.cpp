@@ -13,6 +13,7 @@
 #include "Core/ChapterDirectorSubsystem.h"
 #include "Engine/Level.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "NavigationPath.h"
@@ -104,6 +105,8 @@ void AAelorOpeningController::TickFirstSwordDraw()
 
 namespace
 {
+const FName CommissionLampName(TEXT("AelorCommissionLamp"));
+
 bool PlayVillageClip(AAelorOpeningLandmark* Actor, const TCHAR* Path, bool bLoop)
 {
     if (!Actor) return false;
@@ -241,39 +244,61 @@ void AAelorOpeningController::AddressIsha(bool bCommission)
     if (bCommission)
     {
         const FVector HostCenter = Host->GetActorLocation();
-        FVector TowardApproach = Host->GetActorForwardVector();
-        for (const AActor* Marker : Host->GetLevel()->Actors)
-        {
-            if (!IsValid(Marker) || !Marker->ActorHasTag(TEXT("CH01ApproachIshaStance"))) continue;
-            const FVector Stance = Marker->GetActorLocation();
-            const AActor* MarketEntry = VillageApproach.IsEmpty() ? nullptr : VillageApproach[0].Get();
-            const FVector MarketLane = MarketEntry
-                ? FMath::Lerp(Stance, MarketEntry->GetActorLocation(), .08) : Stance;
-            TowardApproach = (MarketLane - HostCenter).GetSafeNormal2D(UE_SMALL_NUMBER, TowardApproach);
-            break;
-        }
-        // Establish the shot from the marked market approach. A small change
-        // in the player's stop point still participates in the occlusion check.
-        const FVector Side = FVector::CrossProduct(FVector::UpVector, TowardApproach);
-        const FVector Face = HostCenter + FVector(0, 0, 72);
-        const FVector Reach = Face + TowardApproach * 24. - FVector(0, 0, 42);
-        const FVector Aim = (Face + Reach) * .5 + TowardApproach * 18.;
-        const FVector Subjects[] = {Face, Reach};
-        const FVector HeroBody = Hero->GetActorLocation() + FVector(0, 0, 12);
-        const FVector HeroExtent(43, 43, 94);
-        const FBox HeroSilhouette[] = {FBox(HeroBody - HeroExtent, HeroBody + HeroExtent)};
-        FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageCommissionCamera), false, Host);
+        const FVector HeroCenter = Hero->GetActorLocation();
+        const FVector BetweenActors = (HeroCenter - HostCenter).GetSafeNormal2D(UE_SMALL_NUMBER, Host->GetActorForwardVector());
+        const FVector Side = FVector::CrossProduct(FVector::UpVector, BetweenActors);
+        const FVector IshaFace = HostCenter + FVector(0, 0, 72);
+        const FVector HeroFace = HeroCenter + FVector(0, 0, 68);
+        const FVector IshaReach = HostCenter + BetweenActors * 30. + FVector(0, 0, 30);
+        const FVector HeroReach = HeroCenter + Hero->GetActorForwardVector() * 34. + FVector(0, 0, 26);
+        const FVector Aim = (IshaFace + HeroFace + IshaReach + HeroReach) * .25;
+        const FVector Subjects[] = {IshaFace, HeroFace, IshaReach, HeroReach,
+            HeroReach - Hero->GetActorRightVector() * 32. - FVector(0, 0, 30)};
+        // Check both faces and the lamp's receiving lane against the market's detailed collision.
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageCommissionCamera), true, Host);
         Query.AddIgnoredActor(Hero);
+        const double Distance = FMath::Max(320., FVector::Dist2D(HostCenter, HeroCenter) * 1.65);
         const bool bFramed =
-            FrameChapterSubject(Aim, TowardApproach * .65 + Side, 305., 28., Query, Subjects, HeroSilhouette) ||
-            FrameChapterSubject(Aim, TowardApproach * .65 - Side, 305., 28., Query, Subjects, HeroSilhouette);
+            FrameChapterSubject(Aim, Side, Distance, 30., Query, Subjects, {}, true) ||
+            FrameChapterSubject(Aim, -Side, Distance, 30., Query, Subjects, {}, true) ||
+            FrameChapterSubject(Aim, Side, Distance * .78, 42., Query, Subjects, {}, true) ||
+            FrameChapterSubject(Aim, -Side, Distance * .78, 42., Query, Subjects, {}, true);
         if (bFramed && BeginMeadowCinematic(*Host->GetLevel(), 54.f))
         {
             bVillageCommissionShot = true;
-            // Open the reach toward the lens so the fixed market shot shows
-            // her expression alongside the lamp.
-            Host->SetActorRotation((MeadowCameraStart - HostCenter).GetSafeNormal2D().Rotation());
-            PlayVillageClip(Host, AelorArrivalAssets::IshaReach, false);
+            const FVector TowardLens = (MeadowCameraStart - HostCenter).GetSafeNormal2D();
+            const FVector Facing = (BetweenActors + TowardLens * .48).GetSafeNormal2D();
+            const FVector ShoulderRight = (Host->Person->GetSocketLocation(TEXT("upperarm_r")) -
+                Host->Person->GetSocketLocation(TEXT("upperarm_l"))).GetSafeNormal2D();
+            const FVector MeshForward = FVector::CrossProduct(ShoulderRight, FVector::UpVector);
+            if (!MeshForward.IsNearlyZero())
+            {
+                const double Turn = FMath::FindDeltaAngleDegrees(MeshForward.Rotation().Yaw, Facing.Rotation().Yaw);
+                Host->AddActorWorldRotation(FRotator(0, Turn, 0));
+            }
+
+            // Own the offering prop with the shot so natural completion and skip share cleanup.
+            const FName Hand(TEXT("hand_r"));
+            auto* Camera = MeadowCamera.Get();
+            auto* Lantern = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::BeaconLantern);
+            if (Camera && Lantern && Host->Person->DoesSocketExist(Hand))
+            {
+                auto* Offering = NewObject<UStaticMeshComponent>(Camera, CommissionLampName);
+                Camera->AddInstanceComponent(Offering);
+                Offering->SetStaticMesh(Lantern);
+                Offering->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Offering->SetCanEverAffectNavigation(false);
+                Offering->SetupAttachment(Host->Person, Hand);
+                Offering->SetAbsolute(false, true, true);
+                const FTransform Wrist = Host->Person->GetSocketTransform(Hand);
+                const FVector Fingers = Host->Person->GetSocketLocation(TEXT("middle_01_r"));
+                const FVector Grip = Host->Person->DoesSocketExist(TEXT("middle_01_r")) ?
+                    FMath::Lerp(Wrist.GetLocation(), Fingers, .68) : Wrist.GetLocation();
+                const double Scale = 36. / Lantern->GetBoundingBox().GetSize().Z;
+                Offering->SetRelativeLocation(Wrist.InverseTransformPosition(Grip));
+                Offering->SetRelativeScale3D(FVector(Scale));
+                Offering->RegisterComponent();
+            }
             if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(Line);
             UE_LOG(LogTemp, Display, TEXT("Aelor: Village commission camera staged"));
             return;
@@ -294,12 +319,19 @@ void AAelorOpeningController::AddressIsha(bool bCommission)
 
 void AAelorOpeningController::TickVillageCommission(float PreviousElapsed)
 {
+    constexpr float OfferAt = .40f;
     constexpr float ReceiveAt = 1.3f;
+    if (PreviousElapsed < OfferAt && MeadowShotElapsed >= OfferAt)
+        PlayVillageClip(Isha.Get(), AelorArrivalAssets::IshaReach, false);
     if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {
         if (PreviousElapsed < ReceiveAt && MeadowShotElapsed >= ReceiveAt)
         {
             bVillageCommissionLamp = Hero->BeginLampLift();
+            if (bVillageCommissionLamp)
+                if (auto* Camera = MeadowCamera.Get())
+                    if (auto* Offering = FindObjectFast<UStaticMeshComponent>(Camera, CommissionLampName))
+                        Offering->DestroyComponent();
             UE_LOG(LogTemp, Display, TEXT("Aelor: Village commission lamp presented=%d"), bVillageCommissionLamp);
         }
         if (bVillageCommissionLamp) Hero->TickLampLift(MeadowShotElapsed - ReceiveAt);
@@ -418,6 +450,8 @@ void AAelorOpeningController::PresentVillageRaid()
         RaidCaptor.Reset();
         RaidOren = Stage(AelorArrivalAssets::OrenMesh, AelorArrivalAssets::OrenIdle, OrenMarks, nullptr);
         if (!RaidOren.IsValid()) return;
+        auto& OrenVisual = *RaidOren->Person;
+        HideFengMaoGlaive(OrenVisual, *OrenVisual.GetSkeletalMeshAsset());
         RaidCaptor = Stage(AelorArrivalAssets::GuardMesh, AelorArrivalAssets::GuardIdle, CaptorMarks, RaidOren.Get());
         if (!RaidCaptor.IsValid()) return;
         RaidOrenStart = RaidOren->GetActorLocation();
@@ -493,6 +527,16 @@ void AAelorOpeningController::PresentVillageRaid()
         return;
     }
     bVillageRaidShot = true;
+    if (auto* Camera = MeadowCamera.Get())
+        if (auto* Ambience = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::VillageRaidAmbience))
+        {
+            if (auto* Track = UGameplayStatics::SpawnSoundAttached(Ambience, Camera->GetRootComponent(),
+                NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, .84f))
+            {
+                Track->SetUISound(false);
+                UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 ambience started cue=%s"), *Ambience->GetName());
+            }
+        }
     if (MeadowCinematicOverlay)
         MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidStart", "Oren! Get back from the road!"));
     UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 start oren=%d captor=%d"), RaidOren.IsValid(), RaidCaptor.IsValid());

@@ -542,6 +542,7 @@ private:
     void UseRiversideReturn();
     bool CommitVillageReturn(const FOpeningState& Progress);
     void PresentVillageEpilogue();
+    static void HideFengMaoGlaive(USkeletalMeshComponent& Person, const USkeletalMesh& Mesh);
     void PresentFirstSwordDraw();
     void PresentVillageRaid();
     void TickVillageRaid(float PreviousElapsed);
@@ -627,7 +628,8 @@ private:
     bool StartSlopeRekindle(AAelorMeadowBeacon& Beacon);
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
     bool FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera, double Distance,
-        double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {}, TConstArrayView<FBox> VisibleObstructions = {});
+        double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {},
+        TConstArrayView<FBox> VisibleObstructions = {}, bool bHeroInFrame = false);
     void StartMeadowArrivalReveal();
     void UpdateMeadowScore();
     void StopMeadowScore();

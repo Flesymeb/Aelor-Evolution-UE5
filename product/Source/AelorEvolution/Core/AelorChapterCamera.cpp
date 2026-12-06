@@ -545,7 +545,7 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
 
 bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera,
     double Distance, double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus,
-    TConstArrayView<FBox> VisibleObstructions)
+    TConstArrayView<FBox> VisibleObstructions, bool bHeroInFrame)
 {
     const FVector Forward = TowardCamera.GetSafeNormal2D();
     if (Forward.IsNearlyZero()) return false;
@@ -567,7 +567,7 @@ bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVec
         for (const FVector& Focus : CastFocus)
         {
             if (!Clear(Focus, Position)) return false;
-            if (Hero && VisibleObstructions.IsEmpty() && FMath::PointDistToSegmentSquared(Hero->GetActorLocation() + FVector(0, 0, 35),
+            if (Hero && !bHeroInFrame && VisibleObstructions.IsEmpty() && FMath::PointDistToSegmentSquared(Hero->GetActorLocation() + FVector(0, 0, 35),
                 Focus, Position) < FMath::Square(100.)) return false;
         }
         return true;

@@ -58,13 +58,6 @@ const FWelcomeRole WelcomeRoles[] = {
         LOCTEXT("HerbalistRaid", "Herbalist: I saw them take the old keeper. The scout might know where they went.")}
 };
 
-void HideFengMaoGlaive(USkeletalMeshComponent& Person, const USkeletalMesh& Mesh)
-{
-    const int32 WeaponSlot = Person.GetMaterialIndex(TEXT("M06_Weapon"));
-    for (int32 LOD = 0; WeaponSlot != INDEX_NONE && LOD < Mesh.GetLODNum(); ++LOD)
-        Person.ShowMaterialSection(WeaponSlot, INDEX_NONE, false, LOD);
-}
-
 bool PlayReunionClip(AAelorOpeningLandmark* CastMember, const TCHAR* Path, bool bLoop)
 {
     auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(Path);
@@ -92,6 +85,13 @@ bool FindStandingPoint(const AActor& Anchor, const FVector& Site, const APawn* H
     return !World->OverlapBlockingTestByProfile(StandingPoint, FQuat::Identity, TEXT("Pawn"),
         FCollisionShape::MakeCapsule(34.f, 88.f), Query);
 }
+}
+
+void AAelorOpeningController::HideFengMaoGlaive(USkeletalMeshComponent& Person, const USkeletalMesh& Mesh)
+{
+    const int32 WeaponSlot = Person.GetMaterialIndex(TEXT("M06_Weapon"));
+    for (int32 LOD = 0; WeaponSlot != INDEX_NONE && LOD < Mesh.GetLODNum(); ++LOD)
+        Person.ShowMaterialSection(WeaponSlot, INDEX_NONE, false, LOD);
 }
 
 void AAelorOpeningController::PresentRiversideReturn()

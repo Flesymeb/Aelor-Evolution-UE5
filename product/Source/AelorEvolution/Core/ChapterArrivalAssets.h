@@ -7,7 +7,7 @@ namespace AelorArrivalAssets
 {
 inline constexpr TCHAR Greystone[] = TEXT("/Game/ParagonGreystone/Characters/Heroes/Greystone/Meshes/Greystone.Greystone");
 inline constexpr TCHAR TravelAnim[] = TEXT("/Game/Aelor/Animation/Unarmed/ABP_AelorUnarmedTravel.ABP_AelorUnarmedTravel_C");
-inline constexpr TCHAR FirstSwordDraw[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/LevelStart.LevelStart");
+inline constexpr TCHAR FirstSwordDraw[] = TEXT("/Game/Evolution/Animation/A_AelorFirstSwordDraw.A_AelorFirstSwordDraw");
 inline constexpr TCHAR RidgeSword[] = TEXT("/Game/Weapons/Blade_Talon/SM_RidgewardenSword.SM_RidgewardenSword");
 inline constexpr TCHAR PatrolSword[] = TEXT("/Game/MS/3D/Sword_uitlbiaga/SM_Sword_uitlbiaga_00_N1.SM_Sword_uitlbiaga_00_N1");
 inline constexpr TCHAR BeaconLantern[] = TEXT("/Game/CustomAssets/Lantern_00/SM_Lantern_00_N1.SM_Lantern_00_N1");
@@ -66,6 +66,7 @@ inline constexpr TCHAR SparrowDeath[] = TEXT("/Game/ParagonSparrow/Characters/He
 inline constexpr TCHAR FieldArrow[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Dependencies/Aelor/Weapons/Bow/Acquired/Weapon/MedievalBows/StaticMeshes/Arrow_32_inch_Arrows_0.Arrow_32_inch_Arrows_0");
 
 inline constexpr TCHAR OrenMesh[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Meshes/FengMao_GDC.FengMao_GDC");
+inline constexpr TCHAR VillageRaidAmbience[] = TEXT("/Game/Evolution/Audio/Village/S_CG01_VillageRaid.S_CG01_VillageRaid");
 inline constexpr TCHAR OrenBound[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_Loop.Stunned_Loop");
 inline constexpr TCHAR OrenRelease[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Stunned_End.Stunned_End");
 inline constexpr TCHAR OrenIdle[] = TEXT("/Game/ParagonFengMao/Characters/Heroes/FengMao/Animations/Idle.Idle");

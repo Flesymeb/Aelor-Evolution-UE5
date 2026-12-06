@@ -117,7 +117,8 @@ private:
     TOptional<FVector> SearchPosition;
     TOptional<EMeadowGuardBranch> LastBranch;
     void NoteBranch(EMeadowGuardBranch Branch);
-    void PatrolOutpost(AAelorMeadowGuard& Guard, const FVector& Position);
+    void PatrolBetween(AAelorMeadowGuard& Guard, const FVector& End);
+    TOptional<FVector> SlopePatrolEnd;
     double NextPatrolMove = 0.;
     bool bPatrolFar = false;
 };

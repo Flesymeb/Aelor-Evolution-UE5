@@ -900,6 +900,7 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
                 if (!Oren) continue;
                 Oren->Tags.Add(TEXT("CH03Oren"));
                 Oren->Person->SetSkeletalMesh(OrenVisual);
+                HideFengMaoGlaive(*Oren->Person, *OrenVisual);
                 Oren->Person->SetRelativeLocation(FVector(0, 0, -86));
                 Oren->Person->PlayAnimation(bRiversideOrenRescued ? OrenIdle : Bound, true);
                 RiversideOren = Oren;

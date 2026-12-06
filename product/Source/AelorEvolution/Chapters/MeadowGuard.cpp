@@ -385,7 +385,8 @@ void AAelorMeadowGuardBrain::NoteBranch(EMeadowGuardBranch Branch)
 {
     if (LastBranch.IsSet() && LastBranch.GetValue() == Branch) return;
     const auto* Sentry = Cast<AAelorMeadowGuard>(GetPawn());
-    if (Sentry && Sentry->IsOutpostGuard() && Branch == EMeadowGuardBranch::Patrol && LastBranch.IsSet())
+    if (Sentry && (Sentry->IsOutpostGuard() || Sentry->MeadowId == TEXT("Meadow_Sentry01")) &&
+        Branch == EMeadowGuardBranch::Patrol && LastBranch.IsSet())
     {
         StopMovement();
         bPatrolFar = false;
@@ -410,25 +411,25 @@ void AAelorMeadowGuardBrain::NoteBranch(EMeadowGuardBranch Branch)
     }
 }
 
-void AAelorMeadowGuardBrain::PatrolOutpost(AAelorMeadowGuard& Guard, const FVector& Position)
+void AAelorMeadowGuardBrain::PatrolBetween(AAelorMeadowGuard& Guard, const FVector& End)
 {
     constexpr float ArrivalRadius = 34.f;
     constexpr float MoveRadius = 24.f;
-    const FVector End = Guard.OutpostPatrolEnd;
     if (FVector::DistSquared2D(Home, End) < FMath::Square(145.f)) return;
 
     const double Now = GetWorld()->GetTimeSeconds();
     if (Now < NextPatrolMove) return;
 
     const FVector Goal = bPatrolFar ? End : Home;
-    const double Distance = FVector::Dist2D(Position, Goal);
+    const double Distance = FVector::Dist2D(Guard.GetActorLocation(), Goal);
     if (Distance <= ArrivalRadius)
     {
         StopMovement();
         bPatrolFar = !bPatrolFar;
         NextPatrolMove = Now + .52;
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Outpost patrol arrived id=%s goal=%s remaining_cm=%.1f"),
-            *Guard.OutpostId.ToString(), *Goal.ToCompactString(), Distance);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: %s patrol arrived id=%s goal=%s remaining_cm=%.1f"),
+            Guard.IsOutpostGuard() ? TEXT("Outpost") : TEXT("Meadow"),
+            *(Guard.IsOutpostGuard() ? Guard.OutpostId : Guard.MeadowId).ToString(), *Goal.ToCompactString(), Distance);
         return;
     }
     if (GetMoveStatus() == EPathFollowingStatus::Moving) return;
@@ -529,7 +530,37 @@ bool AAelorMeadowGuardBrain::RunBranch(EMeadowGuardBranch Action)
             }
             if (G->IsOutpostGuard())
             {
-                PatrolOutpost(*G, Position);
+                PatrolBetween(*G, G->OutpostPatrolEnd);
+                return true;
+            }
+            if (G->MeadowId == TEXT("Meadow_Sentry01"))
+            {
+                if (!SlopePatrolEnd.IsSet() && GetWorld()->GetTimeSeconds() >= NextPatrolMove)
+                {
+                    NextPatrolMove = GetWorld()->GetTimeSeconds() + 1.;
+                    const auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+                    const auto* NavData = Nav ? Nav->GetNavDataForProps(G->GetNavAgentPropertiesRef()) : nullptr;
+                    if (NavData)
+                    {
+                        const FVector Directions[] = {FVector::RightVector, -FVector::RightVector,
+                            FVector::ForwardVector, -FVector::ForwardVector};
+                        for (const FVector& Direction : Directions)
+                        {
+                            FNavLocation Point;
+                            if (!Nav->ProjectPointToNavigation(Home + Direction * 405., Point, FVector(75, 75, 220), NavData)
+                                || FVector::DistSquared2D(Home, Point.Location) < FMath::Square(320.)) continue;
+                            FPathFindingQuery Path(G, *NavData, G->GetNavAgentLocation(), Point.Location);
+                            Path.SetAllowPartialPaths(false);
+                            if (!Nav->TestPathSync(Path)) continue;
+                            SlopePatrolEnd = Point.Location;
+                            NextPatrolMove = 0.;
+                            break;
+                        }
+                    }
+                }
+                if (SlopePatrolEnd.IsSet()) PatrolBetween(*G, SlopePatrolEnd.GetValue());
+                else if (FVector::DistSquared2D(Position, Home) > FMath::Square(85.)) MoveOnNav(Home, 65.f, 176.f);
+                else StopMovement();
                 return true;
             }
             const FVector Other = Home + FVector(0, 260, 0);

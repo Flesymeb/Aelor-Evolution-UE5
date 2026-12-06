@@ -31,7 +31,7 @@ Cycle 65 targets four verified defects in the Village commission, first sword dr
 
 ### Developer
 
-No summary has been published.
+Recorded status: `partial`.
 
 ### Tester
 
