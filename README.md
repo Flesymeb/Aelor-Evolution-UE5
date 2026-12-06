@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 12 | 189 | 201 |
+| 11 | 191 | 202 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 67 is partial. Independent PIE verified both civilian wardrobe repairs and preserved CG01 and CG10 control handback. A recorded 720p Resume run still had a 5.315 s scene gap. Oren’s reunion hand clips through his tunic. Six earned Slope attempts reached 5,410 XP with two defeats and restored the checkpoint on retry. First light and its fresh Continue remain unverified.
+
+Recorded status: `partial`.
 
 </details>
 
