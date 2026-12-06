@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 193 | 204 |
+| 12 | 195 | 207 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -41,7 +41,7 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 69 verified the earned Slope Camp clear, first light and fresh Continue at Lamps 1/3. The winning 1× attempt reached level 15 and 9,260 XP after two successful checkpoint rollbacks. Pierce became eligible and the Pillar stayed hidden. Tester submitted verified closures for the CG05 drawn sword and Heavy Cleave visibility, plus three new defects covering the stowed bowstring, close light-sword contact against the Hound, and locked skill labels. PIE stopped and the four original saves were restored.
 
 </details>
 
