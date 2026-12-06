@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 12 | 195 | 207 |
+| 10 | 199 | 209 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -45,7 +45,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 70 was partial. All four pending repairs passed, and an earned 1× route cleared Windgap. The best ordinary-input Captain attempt reached 55 HP. A positioned continuation defeated him, collected one Horn Bow and reached 19,160 XP at Lamps 2/3. Fresh PIE Continue kept both victories and Fire I eligibility. Focused loopback matched the warning and distinct scores. Tester submitted four closures and two new Captain defects. PIE stopped and the four shared saves were restored.
+
+Recorded status: `partial`.
 
 </details>
 
