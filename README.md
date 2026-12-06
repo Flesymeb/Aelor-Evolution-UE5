@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 66</summary>
+
+
+### Planner
+
+Cycle 66 targets continuous CG01 escort audio, a readable lamp exchange with textured villagers, and a consistent civilian Oren. The progression target is an earned Meadow first light at 1× that survives fresh Continue, with live combat and resource measurements compared against the chapter model.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 65</summary>
 
 
