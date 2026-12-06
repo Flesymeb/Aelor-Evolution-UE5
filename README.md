@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 71</summary>
+
+
+### Planner
+
+Cycle 71 repairs the Captain’s close-range sword contact and shield grip, then follows an earned run through second light, Fire I and the Forest patrol. Verification targets ordinary 1× combat, audible score transitions and fresh Continue.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 70</summary>
 
 
