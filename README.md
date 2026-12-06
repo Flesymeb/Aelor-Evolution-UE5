@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 201 | 212 |
+| 11 | 204 | 215 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 72 is partial. The 1× Forest route reached level 25, lit the third beacon, learned Lightning I and saved a playable Riverside arrival. Fresh Continue preserved the earned state. The Forest anchor, archer occlusion and Cleave guard-break repairs passed independent retests. A forced arrival write failure preserved the Meadow journal but blocked same-session Pillar retries after the slot was writable again. Fresh Continue recovered the crossing. CG04b framing and a Riverside marker overlap were also filed.
+
+Recorded status: `partial`.
 
 </details>
 
