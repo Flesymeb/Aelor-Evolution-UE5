@@ -1128,7 +1128,7 @@ void AAelorOpeningController::TickBridgeApproach()
     Spawn.OverrideLevel = MeadowLevel.Get();
     Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::DontSpawnIfColliding;
     auto* Wyvern = GetWorld()->SpawnActor<AAelorMeadowWyvern>(Perch, (Stand - Perch).GetSafeNormal2D().Rotation(), Spawn);
-    if (!Wyvern || !Wyvern->IsConfigured())
+    if (!Wyvern || !Wyvern->IsConfigured() || !Wyvern->GetController())
     {
         if (Wyvern) Wyvern->Retire();
         UE_LOG(LogTemp, Warning, TEXT("Aelor: Windgap wyvern spawn or asset binding failed"));

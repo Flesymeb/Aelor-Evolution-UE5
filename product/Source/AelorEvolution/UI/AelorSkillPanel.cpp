@@ -108,7 +108,7 @@ TSharedRef<SWidget> UAelorSkillPanel::RebuildWidget()
         const int32 Index = static_cast<int32>(Skill.Id);
         Learn->OnClicked.__Internal_AddDynamic(this, ConfirmActions[Index], ConfirmNames[Index]);
         auto* ButtonWidth = Tree.ConstructWidget<USizeBox>();
-        ButtonWidth->SetWidthOverride(245);
+        ButtonWidth->SetWidthOverride(280);
         ButtonWidth->AddChild(Learn);
         SkillRow->AddChildToHorizontalBox(ButtonWidth)->SetVerticalAlignment(VAlign_Center);
         Row(*Body, SkillRow, 12);
@@ -140,7 +140,7 @@ void UAelorSkillPanel::Refresh()
         const bool bEnoughPoints = State.SkillPoints >= Skill.Cost;
         LearnButtons[Index]->SetIsEnabled(!bKnown && bEligible && bEnoughPoints);
         LearnLabels[Index]->SetText(bKnown ? LOCTEXT("Learned", "Learned") : !bEligible ?
-            FText::Format(LOCTEXT("Locked", "Level {0} · {1} {1}|plural(one=point,other=points)"), Skill.Level, Skill.Cost) :
+            FText::Format(LOCTEXT("Locked", "Level {0}\n{1} {1}|plural(one=point,other=points)"), Skill.Level, Skill.Cost) :
             !bEnoughPoints ? FText::Format(LOCTEXT("Short", "Requires {0} {0}|plural(one=point,other=points)"), Skill.Cost) :
             FText::Format(LOCTEXT("Learn", "Learn · {0} {0}|plural(one=point,other=points)"), Skill.Cost));
     }

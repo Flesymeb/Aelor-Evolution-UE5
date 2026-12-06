@@ -46,7 +46,8 @@ bool AAelorOpeningPawn::BeginLampLift(bool bHideDrawnSword)
     HeroMesh->SetPlayRate(0.f);
     bRestoreLampLiftSword = bHideDrawnSword && Sword->IsVisible();
     if (bRestoreLampLiftSword) SetSwordVisible(false);
-    if (bBowActive) Bow->SetVisibility(false);
+    bRestoreLampLiftBow = (bHideDrawnSword || bBowActive) && Bow->IsVisible();
+    if (bRestoreLampLiftBow) Bow->SetVisibility(false);
     TickLampLift(0.f);
     return true;
 }
@@ -72,7 +73,11 @@ void AAelorOpeningPawn::EndLampLift()
         bRestoreLampLiftSword = false;
         SetSwordVisible(true);
     }
-    if (bBowActive) SetBowActive(true);
+    if (bRestoreLampLiftBow)
+    {
+        bRestoreLampLiftBow = false;
+        Bow->SetVisibility(true);
+    }
     if (auto* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim))
         GetMesh()->SetAnimInstanceClass(Anim);
 }

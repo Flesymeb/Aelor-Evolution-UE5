@@ -40,7 +40,8 @@ constexpr float GroundTime = 4.4f;
 AAelorMeadowWyvern::AAelorMeadowWyvern()
 {
     SetStartingHealth(102);
-    AutoPossessAI = EAutoPossessAI::Disabled;
+    AIControllerClass = AAelorWyvernBrain::StaticClass();
+    AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
     GetCapsuleComponent()->InitCapsuleSize(CapsuleRadius, CapsuleHeight);
     GetCharacterMovement()->SetMovementMode(MOVE_None);
     HealthWidgetHeight = 175.;
@@ -61,7 +62,7 @@ TSharedPtr<FStreamableHandle> AAelorMeadowWyvern::RequestAssets()
 
 void AAelorMeadowWyvern::BeginPlay()
 {
-    // This encounter owns its authored aerial phases. The ground guard's brain and rig are unused.
+    // The flying rig has its own controller and does not use the ground guard's setup.
     ACharacter::BeginPlay();
     using AelorArrivalAssets::FindLoaded;
     auto* CreatureMesh = FindLoaded<USkeletalMesh>(WyvernMesh);
@@ -120,9 +121,9 @@ bool AAelorMeadowWyvern::ReceiveStrike(AAelorOpeningPawn& Attacker, int32 Damage
     if (Phase == EFlightPhase::Reveal || !ApplyStrikeDamage(Attacker, Damage, false)) return false;
     if (IsDefeated())
     {
-        GroundCue->SetVisibility(false);
+        ClearDive();
         EnemyHealthWidget->SetVisibility(false);
-        ReleaseAttackToken();
+        if (auto* Brain = Cast<AAelorWyvernBrain>(GetController())) Brain->StopFlight();
     }
     return true;
 }
@@ -131,8 +132,9 @@ void AAelorMeadowWyvern::FlyTo(const FVector& Destination, float DeltaSeconds)
 {
     const FVector Offset = Destination - GetActorLocation();
     if (Offset.IsNearlyZero()) return;
-    const FRotator Heading = Offset.GetSafeNormal2D().Rotation();
-    SetActorRotation(FMath::RInterpTo(GetActorRotation(), Heading, DeltaSeconds, 4.f));
+    const FVector HorizontalDirection = Offset.GetSafeNormal2D();
+    if (!HorizontalDirection.IsNearlyZero())
+        SetActorRotation(FMath::RInterpTo(GetActorRotation(), HorizontalDirection.Rotation(), DeltaSeconds, 4.f));
     FHitResult Contact;
     const FVector Step = Offset.GetClampedToMaxSize(680.f * DeltaSeconds);
     AddActorWorldOffset(Step, true, &Contact);
@@ -157,12 +159,13 @@ bool AAelorMeadowWyvern::PickLanding(const APawn& Target)
         ECC_Visibility, FCollisionShape::MakeSphere(38), Query);
 }
 
-void AAelorMeadowWyvern::StartTell(AAelorOpeningController& PC)
+bool AAelorMeadowWyvern::StartTell(AAelorOpeningController& PC, APawn& Target, double Now)
 {
-    if (!PickLanding(*PC.GetPawn()) || !PC.ReserveMeadowAttack(*this)) return;
+    if (!PickLanding(Target) || !PC.ReserveMeadowAttack(*this)) return false;
+    LockedTarget = &Target;
     Phase = EFlightPhase::Telegraph;
-    PhaseStarted = GetWorld()->GetTimeSeconds();
-    PhaseEnds = PhaseStarted + TellTime;
+    PhaseStarted = Now;
+    PhaseEnds = Now + TellTime;
     DiveStart = GetActorLocation();
     SetActorRotation((Landing - DiveStart).GetSafeNormal2D().Rotation());
     GroundCue->DecalSize = FVector(72, 145, 145);
@@ -170,31 +173,68 @@ void AAelorMeadowWyvern::StartTell(AAelorOpeningController& PC)
     GroundCue->SetVisibility(true);
     Call();
     UE_LOG(LogTemp, Display, TEXT("Aelor: wyvern warning landing=%s"), *Landing.ToCompactString());
+    return true;
+}
+
+void AAelorMeadowWyvern::StartDive(double Now)
+{
+    Phase = EFlightPhase::Dive;
+    PhaseStarted = Now;
+    PhaseEnds = Now + DiveTime;
+    bMotionFinished = false;
+    DiveContact = FHitResult();
+    PlayClip(DescentClip, false);
+    GetMesh()->SetPlayRate(DescentClip->GetPlayLength() / DiveTime);
+}
+
+void AAelorMeadowWyvern::ClearDive()
+{
+    ReleaseAttackToken();
+    GroundCue->SetVisibility(false);
+    LockedTarget.Reset();
+    DiveContact = FHitResult();
 }
 
 void AAelorMeadowWyvern::StartClimb(double Now)
 {
-    ReleaseAttackToken();
-    GroundCue->SetVisibility(false);
+    ClearDive();
     Phase = EFlightPhase::Climb;
     PhaseStarted = Now;
     PhaseEnds = Now + 1.12;
     ClimbStart = GetActorLocation();
     ClimbEnd = ClimbStart + FVector(0, 0, 460);
+    bMotionFinished = false;
     PlayClip(ClimbClip, false);
 }
 
-void AAelorMeadowWyvern::FinishDive(AAelorOpeningController& PC, bool bClearLanding)
+void AAelorMeadowWyvern::ReturnToOrbit(double Now)
 {
-    ReleaseAttackToken();
-    GroundCue->SetVisibility(false);
-    const double Now = GetWorld()->GetTimeSeconds();
-    if (!bClearLanding)
+    Phase = EFlightPhase::Circle;
+    PhaseStarted = Now;
+    PhaseEnds = Now + .7;
+    PlayClip(Jog, true);
+}
+
+void AAelorMeadowWyvern::FinishDive(AAelorOpeningController& PC, double Now)
+{
+    APawn* Target = LockedTarget.Get();
+    const bool bBlocked = DiveContact.bBlockingHit;
+    const bool bHitTarget = Target && DiveContact.GetActor() == Target && !DiveContact.bStartPenetrating &&
+        FVector::DistSquared2D(Target->GetActorLocation(), Landing) <= FMath::Square(145.);
+    if (bHitTarget)
     {
-        // If interrupted by cover or a body, reset to flight from the point reached.
+        ApplyAttackContact(*Target, 19);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: wyvern dive made one swept contact"));
+    }
+    if (IsActorBeingDestroyed() || bRetired) return;
+    if (bBlocked)
+    {
+        if (!bHitTarget) UE_LOG(LogTemp, Display, TEXT("Aelor: wyvern dive stopped by obstruction"));
         StartClimb(Now);
         return;
     }
+
+    ClearDive();
     Phase = EFlightPhase::Grounded;
     PhaseStarted = Now;
     PhaseEnds = Now + GroundTime;
@@ -205,67 +245,40 @@ void AAelorMeadowWyvern::FinishDive(AAelorOpeningController& PC, bool bClearLand
         PC.GetOpeningState().CurrentHealth);
 }
 
+void AAelorMeadowWyvern::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (auto* Brain = Cast<AAelorWyvernBrain>(GetController()))
+    {
+        Brain->StopFlight();
+        if (Reason == EEndPlayReason::Destroyed) Brain->Destroy();
+    }
+    Super::EndPlay(Reason);
+}
+
 void AAelorMeadowWyvern::Tick(float Delta)
 {
     ACharacter::Tick(Delta);
     if (bRetired || IsDefeated() || !bConfigured) return;
-    auto* PC = Cast<AAelorOpeningController>(GetWorld()->GetFirstPlayerController());
-    auto* Hero = PC ? PC->GetPawn<AAelorOpeningPawn>() : nullptr;
     const double Now = GetWorld()->GetTimeSeconds();
 
     if (Phase == EFlightPhase::Reveal || Phase == EFlightPhase::Circle)
     {
         const double Angle = (Now - PhaseStarted) * .72;
-        const FVector Orbit = Roost + FVector(FMath::Cos(Angle) * 360, FMath::Sin(Angle) * 360, 0);
-        FlyTo(Orbit, Delta);
-        if (Phase == EFlightPhase::Circle && Now >= PhaseEnds && Hero && PC->IsMeadowGuardActive(*this))
-            StartTell(*PC);
+        const FVector Center = bInvestigating ? Investigation : Roost;
+        FlyTo(Center + FVector(FMath::Cos(Angle) * 360, FMath::Sin(Angle) * 360, 0), Delta);
     }
-    else if (Phase == EFlightPhase::Telegraph && Now >= PhaseEnds)
+    else if (Phase == EFlightPhase::Dive && !bMotionFinished)
     {
-        if (!Hero || !PC->IsMeadowGuardActive(*this)) { StartClimb(Now); return; }
-        Phase = EFlightPhase::Dive;
-        PhaseStarted = Now;
-        PhaseEnds = Now + DiveTime;
-        PlayClip(DescentClip, false);
-        GetMesh()->SetPlayRate(DescentClip->GetPlayLength() / DiveTime);
-    }
-    else if (Phase == EFlightPhase::Dive)
-    {
-        if (!Hero || !PC->IsMeadowGuardActive(*this)) { StartClimb(Now); return; }
         const double Alpha = FMath::Clamp((Now - PhaseStarted) / DiveTime, 0., 1.);
-        const FVector Aim = FMath::Lerp(DiveStart, Landing, Alpha);
-        FHitResult Contact;
-        SetActorLocation(Aim, true, &Contact);
-        if (Contact.bBlockingHit)
-        {
-            const bool bInFootprint = FVector::DistSquared2D(Hero->GetActorLocation(), Landing) <= FMath::Square(145.);
-            if (Contact.GetActor() == Hero && !Contact.bStartPenetrating && bInFootprint)
-            {
-                ApplyAttackContact(*Hero, 19);
-                UE_LOG(LogTemp, Display, TEXT("Aelor: wyvern dive made one swept contact"));
-            }
-            else UE_LOG(LogTemp, Display, TEXT("Aelor: wyvern dive stopped by obstruction"));
-            FinishDive(*PC, false);
-        }
-        else if (Alpha >= 1.) FinishDive(*PC, true);
+        SetActorLocation(FMath::Lerp(DiveStart, Landing, Alpha), true, &DiveContact);
+        bMotionFinished = DiveContact.bBlockingHit || Alpha >= 1.;
     }
-    else if (Phase == EFlightPhase::Grounded && Now >= PhaseEnds)
-    {
-        StartClimb(Now);
-    }
-    else if (Phase == EFlightPhase::Climb)
+    else if (Phase == EFlightPhase::Climb && !bMotionFinished)
     {
         FHitResult Contact;
         const double Alpha = FMath::Clamp((Now - PhaseStarted) / (PhaseEnds - PhaseStarted), 0., 1.);
         SetActorLocation(FMath::Lerp(ClimbStart, ClimbEnd, Alpha), true, &Contact);
-        if (Alpha >= 1. || Contact.bBlockingHit)
-        {
-            Phase = EFlightPhase::Circle;
-            PhaseStarted = Now;
-            PhaseEnds = Now + .7;
-            PlayClip(Jog, true);
-        }
+        bMotionFinished = Contact.bBlockingHit || Alpha >= 1.;
     }
     UpdateHealthWidget();
 }

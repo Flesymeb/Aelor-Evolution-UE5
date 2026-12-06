@@ -36,6 +36,11 @@ constexpr TCHAR GuardClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animatio
 
 constexpr TCHAR WhirlwindClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Ability_E.Ability_E");
 constexpr TCHAR CleaveClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_A_Slow.Attack_A_Slow");
+// The first sweep of Greystone's spin clip passes through the close Hound's
+// capsule at 9–19% of the source clip. End the montage before the next turn.
+constexpr float RidgeSweepFraction = .24f;
+constexpr float RidgeSweepContactStart = .095f;
+constexpr float RidgeSweepContactEnd = .185f;
 constexpr float CleaveDuration = 1.25f;
 constexpr float CleaveWindupDuration = .525f;
 // The measured blade crosses the forward arc at about 21% of the montage.
@@ -61,14 +66,16 @@ constexpr FLightAttack Attacks[] = {
     {TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_C_Fast.Attack_C_Fast"), .86f, .29f, .46f, .70f, FAelorItemDefinition::FinisherDamage},
 };
 
-UAnimMontage* MakeActionMontage(USkeletalMeshComponent& Mesh, const TCHAR* ClipPath, float Duration)
+UAnimMontage* MakeActionMontage(USkeletalMeshComponent& Mesh, const TCHAR* ClipPath, float Duration,
+    float ClipFraction = 1.f)
 {
     auto* Clip = AelorArrivalAssets::FindLoaded<UAnimSequence>(ClipPath);
     const USkeletalMesh* Rig = Mesh.GetSkeletalMeshAsset();
     if (!Clip || !Rig || Clip->GetSkeleton() != Rig->GetSkeleton() || !Mesh.GetAnimInstance()) return nullptr;
     // Dynamic montage creation does not apply its play-rate argument in UE 5.8.
-    auto* Montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage(Clip, SwordSlot, .06f, .10f);
-    if (Montage) Montage->RateScale = Clip->GetPlayLength() / Duration;
+    auto* Montage = UAnimMontage::CreateSlotAnimationAsDynamicMontage_WithFractionalLoops(
+        Clip, SwordSlot, .06f, .10f, ClipFraction);
+    if (Montage) Montage->RateScale = Montage->GetPlayLength() / Duration;
     return Montage;
 }
 
@@ -249,12 +256,16 @@ void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
     const auto* Weapon = PC->GetOpeningState().Inventory.EquippedSword();
     if (!Weapon) return;
     const float Duration = Attack.Duration / Weapon->SwordSwingRate;
-    auto* Montage = MakeActionMontage(*GetMesh(), Attack.Clip, Duration);
+    const bool bLowSweep = Segment == 0 && Weapon->Id == FAelorInventory::RidgeSword;
+    auto* Montage = MakeActionMontage(*GetMesh(), bLowSweep ? WhirlwindClip : Attack.Clip,
+        Duration, bLowSweep ? RidgeSweepFraction : 1.f);
     auto* Anim = GetMesh()->GetAnimInstance();
     if (!Montage || !Anim) return;
-    AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("SwordContactOpen"), Attack.ContactStart / Attack.Duration);
-    AddCue(*Montage, EAelorSwordCue::ComboOpen, TEXT("SwordComboOpen"), (Attack.ContactStart + .06f) / Attack.Duration);
-    AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("SwordContactClose"), Attack.ContactEnd / Attack.Duration);
+    const float ContactStart = bLowSweep ? RidgeSweepContactStart / RidgeSweepFraction : Attack.ContactStart / Attack.Duration;
+    const float ContactEnd = bLowSweep ? RidgeSweepContactEnd / RidgeSweepFraction : Attack.ContactEnd / Attack.Duration;
+    AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("SwordContactOpen"), ContactStart);
+    AddCue(*Montage, EAelorSwordCue::ComboOpen, TEXT("SwordComboOpen"), ContactStart + .06f / Attack.Duration);
+    AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("SwordContactClose"), ContactEnd);
     AddCue(*Montage, EAelorSwordCue::ComboClose, TEXT("SwordComboClose"), Attack.ComboEnd / Attack.Duration);
     Montage->SortNotifies();
     if (Anim->Montage_Play(Montage, 1.f) <= 0.f) return;

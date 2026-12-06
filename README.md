@@ -31,7 +31,17 @@ Cycle 70 advances from earned Slope to the Windgap Wyvern, the Stone Bridge Capt
 
 ### Developer
 
-No summary has been published.
+# Cycle 70 summary
+
+The compiled Editor candidate adds controller-driven Wyvern flight, Ridgewarden’s measured low opener, clear CG05 weapon staging, and spaced skill lock labels.
+
+The earned 1× route learned Precision Pierce for three points and defeated the Windgap Wyvern in 1.93 seconds from first damage. The player sidestepped the warning and punished the grounded Wyvern with sword attacks. Rollback retained Lamps 1/3 and 11,360 XP.
+
+An ordinary Captain trial landed six hits and reached 7 HP. A positioned trial from the earned journal defeated him at 1× in 24.83 seconds from first to lethal damage. Aelor collected the Horn Bow and reached Lamps 2/3 with 19,160 XP at level 20. Fire I became eligible. Fresh Title Continue preserved that state with the Pillar gated.
+
+Four fixes are pending independent verification.
+
+Recorded status: `partial`.
 
 ### Tester
 

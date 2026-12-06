@@ -294,6 +294,7 @@ private:
     UPROPERTY() TObjectPtr<UStaticMeshComponent> CinematicLamp;
     UPROPERTY() TObjectPtr<USceneComponent> CinematicLampGrip;
     bool bRestoreLampLiftSword = false;
+    bool bRestoreLampLiftBow = false;
     float LampLiftDuration = 0.f;
     UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
     UPROPERTY() TObjectPtr<UInputAction> MoveAction;
