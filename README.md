@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 67</summary>
+
+
+### Planner
+
+Cycle 67 plans three Village repairs for CG01 Resume, the Chandler and Oren. The next progression target is a normal-speed Slope clear that survives fresh Continue, with measured combat outcomes compared against the chapter model. Cycle 66 independently verified three previous repairs and recorded two new defects.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 66</summary>
 
 
