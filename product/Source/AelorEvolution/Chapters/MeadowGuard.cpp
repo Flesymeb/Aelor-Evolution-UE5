@@ -841,8 +841,12 @@ void AAelorMeadowGuard::UpdateHealthWidget()
             }
         }
         if (const UAelorOpeningHUD* OpeningHUD = PC->HUD.Get())
-            if (const TOptional<FBox2D> Slot = OpeningHUD->HealingSlotBounds(Viewport))
+        {
+            if (const auto Slot = OpeningHUD->HealingSlotBounds(Viewport))
                 Occupied.Add(Slot->ExpandBy(8.));
+            if (const auto Quest = OpeningHUD->ObjectiveBounds(Viewport))
+                Occupied.Add(Quest->ExpandBy(8.));
+        }
         const bool bVillage = IsOutpostGuard();
         const FName Id = bVillage ? OutpostId : MeadowId;
         const auto StatusId = [bVillage](const AAelorMeadowGuard& Guard)

@@ -89,6 +89,7 @@ class UAelorOpeningHUD : public UUserWidget
 {
     GENERATED_BODY()
 public:
+    TOptional<FBox2D> ObjectiveBounds(const FVector2D& ViewportSize) const;
     TOptional<FBox2D> HealingSlotBounds(const FVector2D& ViewportSize) const;
 protected:
     virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -110,6 +111,7 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> Objective;
     UPROPERTY() TObjectPtr<UVerticalBox> ObjectiveGroup;
     UPROPERTY() TObjectPtr<UTextBlock> CheckpointNotice;
+    UPROPERTY() TObjectPtr<UTextBlock> MeadowNotice;
     UPROPERTY() TObjectPtr<UTextBlock> Compass;
     UPROPERTY() TObjectPtr<UTextBlock> Marker;
     UPROPERTY() TObjectPtr<UTextBlock> Prompt;

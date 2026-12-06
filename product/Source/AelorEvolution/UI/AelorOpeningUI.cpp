@@ -800,6 +800,15 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         CheckpointNotice = Text(*WidgetTree, FText::GetEmpty(), 18.f, Gold);
         CheckpointNotice->SetVisibility(ESlateVisibility::Collapsed);
         AddLine(*ObjectiveGroup, *CheckpointNotice, 8, HAlign_Right);
+        MeadowNotice = Text(*WidgetTree, FText::GetEmpty(), 19.f);
+        MeadowNotice->SetWrapTextAt(345.f);
+        MeadowNotice->SetJustification(ETextJustify::Right);
+        MeadowNotice->SetVisibility(ESlateVisibility::Collapsed);
+        AddLine(*ObjectiveGroup, *MeadowNotice, 8, HAlign_Right);
+        Prompt = Text(*WidgetTree, FText::GetEmpty(), 22.f, Gold);
+        Prompt->SetWrapTextAt(345.f);
+        Prompt->SetJustification(ETextJustify::Right);
+        AddLine(*ObjectiveGroup, *Prompt, 8, HAlign_Right);
         At(*Panel, *ObjectiveGroup, FVector2D(1, 0), FVector2D(1, 0), FVector2D(-37, 88));
 
         auto* Left = WidgetTree->ConstructWidget<UVerticalBox>();
@@ -906,8 +915,6 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
         KeyBadge->SetVerticalAlignment(VAlign_Bottom);
         KeyBadge->SetPadding(FMargin(0, 0, 7, 5));
         QuickSlotPosition = At(*Panel, *Fit(*WidgetTree, *QuickUse, 64, 64), FVector2D(.5, 1), FVector2D(.5, 1), FVector2D(0, -36));
-        Prompt = Text(*WidgetTree, FText::GetEmpty(), 22.f, Gold);
-        At(*Panel, *Prompt, FVector2D(.5, .76), FVector2D(.5, .5), FVector2D::ZeroVector);
         Message = Text(*WidgetTree, FText::GetEmpty(), 21.f);
         Message->SetJustification(ETextJustify::Center);
         Message->SetAutoWrapText(true);
@@ -976,18 +983,15 @@ void UAelorOpeningHUD::RefreshState()
     if (auto* Position = Cast<UCanvasPanelSlot>(ObjectiveGroup->Slot))
         Position->SetPosition(FVector2D(-37, PC->IsMeadow() ? 118 : 88));
     Prompt->SetText(PC->FocusText());
-    if (auto* PromptSlot = Cast<UCanvasPanelSlot>(Prompt->Slot))
-    {
-        const bool bMeadow = PC->IsMeadow();
-        PromptSlot->SetAnchors(bMeadow ? FAnchors(.5f, .76f) : FAnchors(1.f, 0.f));
-        PromptSlot->SetAlignment(bMeadow ? FVector2D(.5, .5) : FVector2D(1, 0));
-        PromptSlot->SetPosition(bMeadow ? FVector2D::ZeroVector : FVector2D(-37, 133));
-    }
     const bool bSlopeCheckpoint = PC->IsMeadow() && PC->IsSlopeCheckpointFeedback() && !PC->FeedbackText().IsEmpty();
     CheckpointNotice->SetVisibility(bSlopeCheckpoint ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     CheckpointNotice->SetText(bSlopeCheckpoint ? PC->FeedbackText() : FText::GetEmpty());
-    Message->SetText(bSlopeCheckpoint ? FText::GetEmpty() : PC->FeedbackText());
     const bool bDialogue = PC->IsDialogueFeedback() && !PC->FeedbackText().IsEmpty();
+    const bool bMeadowNotice = PC->IsMeadow() && !bSlopeCheckpoint && !bDialogue &&
+        !PC->IsSkillFeedback() && !PC->FeedbackText().IsEmpty();
+    MeadowNotice->SetText(bMeadowNotice ? PC->FeedbackText() : FText::GetEmpty());
+    MeadowNotice->SetVisibility(bMeadowNotice ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    Message->SetText(bSlopeCheckpoint || bMeadowNotice ? FText::GetEmpty() : PC->FeedbackText());
     QuickSlotPosition->SetPosition(FVector2D(0, bDialogue ? -14 : -36));
     if (auto* MessageFrame = Cast<USizeBox>(Message->GetParent()))
         if (auto* MessageSlot = Cast<UCanvasPanelSlot>(MessageFrame->Slot))
@@ -995,6 +999,7 @@ void UAelorOpeningHUD::RefreshState()
             const bool bRiverside = PC->IsRiverside();
             const bool bSkillMessage = PC->IsSkillFeedback();
             const bool bSideMessage = !bDialogue && (bRiverside || bSkillMessage);
+            Message->SetWrapTextAt(bDialogue ? 1180.f : 0.f);
             MessageFrame->SetWidthOverride(bSideMessage ? 320.f : bDialogue ? 1180.f : 590.f);
             Message->SetJustification(bSideMessage ? ETextJustify::Right : ETextJustify::Center);
             MessageSlot->SetAnchors(bSideMessage ? FAnchors(1.f, 0.f) : FAnchors(.5f, 1.f));
@@ -1198,6 +1203,17 @@ void UAelorRouteHealthWidget::SetStatus(const FText& EnemyName, float Fraction)
     if (Fill) Fill->SetPercent(Fraction);
 }
 
+TOptional<FBox2D> UAelorOpeningHUD::ObjectiveBounds(const FVector2D& ViewportSize) const
+{
+    if (!ObjectiveGroup || !ObjectiveGroup->IsVisible()) return {};
+    const auto* ObjectiveSlot = Cast<UCanvasPanelSlot>(ObjectiveGroup->Slot);
+    if (!ObjectiveSlot) return {};
+    const FVector2D Size = ObjectiveGroup->GetDesiredSize();
+    const FVector2D TopLeft = ViewportSize * ObjectiveSlot->GetAnchors().Minimum +
+        ObjectiveSlot->GetPosition() - Size * ObjectiveSlot->GetAlignment();
+    return FBox2D(TopLeft, TopLeft + Size);
+}
+
 TOptional<FBox2D> UAelorOpeningHUD::HealingSlotBounds(const FVector2D& ViewportSize) const
 {
     if (!IsVisible() || !QuickSlotPosition) return {};
@@ -1221,6 +1237,11 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         const float Opacity = PC->IsQuickUseAvailable() ? 1.f : .55f;
         if (QuickIcon->GetRenderOpacity() != Opacity) QuickIcon->SetRenderOpacity(Opacity);
     }
+    const auto* Hero = PC->GetPawn<AAelorOpeningPawn>();
+    const bool bAiming = Hero && Hero->IsBowAiming();
+    Prompt->SetVisibility(bAiming || Prompt->GetText().IsEmpty()
+        ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    ObjectiveGroup->ForceLayoutPrepass();
     // Lay out the whole squad after its movement and committed attacks have ticked.
     // Every reservation sees the same poses used by the screen-space widgets.
     const auto UpdatePlate = [](AAelorMeadowGuard* Guard)
@@ -1256,8 +1277,6 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     else if (!FMath::IsNearlyEqual(DamageTrail->GetPercent(), ActualFraction))
         DamageTrail->SetPercent(FMath::FInterpTo(DamageTrail->GetPercent(), ActualFraction, Delta, 7.f));
 
-    const auto* Hero = Cast<AAelorOpeningPawn>(PC->GetPawn());
-    const bool bAiming = Hero && Hero->IsBowAiming();
     SkillStatus->SetVisibility(Hero ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     if (Hero)
         SkillStatus->SetText(FText::Format(LOCTEXT("OpenSkillsHint", "Skills [{0}]"),
@@ -1285,7 +1304,44 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         if (const TSharedPtr<SWidget> SlateHUD = GetCachedWidget()) SlateHUD->Invalidate(EInvalidateWidgetReason::Paint);
     BowSight->SetVisibility(bAiming ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     DrawMeter->SetPercent(bAiming ? Hero->BowCharge() : 0.f);
-    Prompt->SetVisibility(bAiming ? ESlateVisibility::Hidden : ESlateVisibility::HitTestInvisible);
+    const FVector2D Size = Geometry.GetLocalSize();
+    const FVector2D Center = Size * .5;
+    const FVector Origin = PC->GetPawn()->GetActorLocation();
+    FBox2D BodyBounds(Center + FVector2D(-Size.X * .11, -Size.Y * .06),
+        Center + FVector2D(Size.X * .11, Size.Y * .24));
+    const FVector Right = FRotationMatrix(PC->GetControlRotation()).GetUnitAxis(EAxis::Y);
+    for (const double Height : {-108., 115.})
+        for (const double Side : {-55., 55.})
+        {
+            FVector2D Point;
+            if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+                PC, Origin + FVector(0, 0, Height) + Right * Side, Point, false)) BodyBounds += Point;
+        }
+
+    if (PC->IsDialogueFeedback() && !Message->GetText().IsEmpty())
+        if (auto* Frame = Cast<USizeBox>(Message->GetParent()))
+            if (auto* SubtitleSlot = Cast<UCanvasPanelSlot>(Frame->Slot))
+            {
+                const double Bottom = Size.Y - 86.;
+                const double CenterWidth = FMath::Min(1180., Size.X - 74.);
+                // Move the subtitle beside the player if a low or close camera fills its bottom lane.
+                const bool bBesideHero = BodyBounds.Max.Y + 45. > Bottom;
+                const bool bLeft = BodyBounds.Min.X >= Size.X - BodyBounds.Max.X;
+                const double SideWidth = bLeft ? BodyBounds.Min.X : Size.X - BodyBounds.Max.X;
+                const float Width = bBesideHero ? FMath::Clamp(SideWidth - 60., 160., 395.) : CenterWidth;
+                if (Frame->GetWidthOverride() != Width)
+                {
+                    Frame->SetWidthOverride(Width);
+                    Message->SetWrapTextAt(Width);
+                }
+                const double Anchor = bBesideHero ? (bLeft ? 0. : 1.) : .5;
+                SubtitleSlot->SetAnchors(FAnchors(Anchor, bBesideHero ? .67 : 1.));
+                SubtitleSlot->SetAlignment(FVector2D(Anchor, 1.));
+                SubtitleSlot->SetPosition(bBesideHero ? FVector2D(bLeft ? 37. : -37., 0.) : FVector2D(0., -86.));
+                Message->SetJustification(!bBesideHero ? ETextJustify::Center :
+                    (bLeft ? ETextJustify::Left : ETextJustify::Right));
+            }
+
     const auto* Target = PC->ObjectiveTarget();
     if (!Target || bAiming || Target == PreviousBoss.Get())
     {
@@ -1295,8 +1351,6 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
     const FVector Position = PC->ObjectivePoint();
     FVector2D Screen;
-    const FVector2D Size = Geometry.GetLocalSize();
-    const FVector2D Center = Size * .5;
     const int32 Meters = FMath::RoundToInt(FVector::Dist(PC->GetPawn()->GetActorLocation(), Target->GetActorLocation()) / 100.f);
     const auto SetLabel = [&](const FText& Arrow)
     {
@@ -1331,17 +1385,6 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     }
     const FVector2D MarkerPadding = Marker->GetDesiredSize() * .5 + FVector2D(12, 10);
     TArray<FBox2D, TInlineAllocator<8>> Reserved;
-    const FVector Origin = PC->GetPawn()->GetActorLocation();
-    FBox2D BodyBounds(Center + FVector2D(-Size.X * .11, -Size.Y * .06),
-        Center + FVector2D(Size.X * .11, Size.Y * .24));
-    const FVector Right = FRotationMatrix(PC->GetControlRotation()).GetUnitAxis(EAxis::Y);
-    for (const double Height : {-94., 115.})
-        for (const double Side : {-50., 50.})
-        {
-            FVector2D Point;
-            if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
-                PC, Origin + FVector(0, 0, Height) + Right * Side, Point, false)) BodyBounds += Point;
-        }
     Reserved.Emplace(BodyBounds.Min - MarkerPadding, BodyBounds.Max + MarkerPadding);
 
     const auto ReserveWidget = [&](const UWidget& Widget)
@@ -1352,18 +1395,12 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         const FVector2D BottomRight = Geometry.AbsoluteToLocal(Layout.LocalToAbsolute(Layout.GetLocalSize()));
         Reserved.Emplace(TopLeft - MarkerPadding, BottomRight + MarkerPadding);
     };
-    // Current canvas placement and desired size account for this frame's
-    // objective text and icon even before Slate updates the cached geometry.
-    if (const auto* ObjectiveSlot = Cast<UCanvasPanelSlot>(ObjectiveGroup->Slot))
+    if (const auto Bounds = ObjectiveBounds(Size))
     {
-        ObjectiveGroup->ForceLayoutPrepass();
-        const FVector2D ObjectiveSize = ObjectiveGroup->GetDesiredSize();
-        const FVector2D ObjectiveOrigin = Size * ObjectiveSlot->GetAnchors().Minimum +
-            ObjectiveSlot->GetPosition() - ObjectiveSize * ObjectiveSlot->GetAlignment();
         const FVector2D Clearance = MarkerPadding + FVector2D(8.);
-        Reserved.Emplace(ObjectiveOrigin - Clearance, ObjectiveOrigin + ObjectiveSize + Clearance);
+        Reserved.Emplace(Bounds->Min - Clearance, Bounds->Max + Clearance);
     }
-    for (const UTextBlock* Label : {Prompt.Get(), Message.Get(), ProgressionReward.Get(),
+    for (const UTextBlock* Label : {Message.Get(), ProgressionReward.Get(),
         Progression.Get(), SkillStatus.Get()})
         if (!Label->GetText().IsEmpty() && Label->GetRenderOpacity() > 0.f && Label->IsVisible())
             ReserveWidget(*Label);

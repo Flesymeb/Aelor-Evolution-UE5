@@ -5,6 +5,7 @@
 #include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Chapters/Ch01_Outpost.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -403,6 +404,16 @@ void AAelorOpeningController::PresentVillageRaid()
         FinishVillageRaid();
         return;
     }
+    // The final cut returns to the same exterior viewpoint that gameplay will use.
+    // Never move the actual pawn to a cinematic mark.
+    VillageRaidHandbackView = FTransform(Hero->GetViewRotation(), Hero->GetPawnViewLocation());
+    if (auto* FacingHero = GetPawn<AAelorOpeningPawn>())
+    {
+        FMinimalViewInfo View;
+        FacingHero->CalcCamera(0.f, View);
+        VillageRaidHandbackView = FTransform(View.Rotation, View.Location);
+    }
+    bVillageRaidExteriorFrame = false;
     if (!BeginMeadowCinematic(*Host->GetLevel(), 58.f))
     {
         FinishVillageRaid();
@@ -429,7 +440,9 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
             auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::GuardTell);
             if (Sound)
             {
-                UGameplayStatics::PlaySound2D(this, Sound, .75f);
+                VillageRaidImpact = UGameplayStatics::SpawnSound2D(this, Sound, .75f, 1.f, 0.f,
+                    nullptr, false, false);
+                if (VillageRaidImpact) VillageRaidImpact->SetUISound(false);
                 UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 raid cue=%s elapsed=%.2f"),
                     *Sound->GetName(), MeadowShotElapsed);
             }
@@ -519,6 +532,18 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
         if (MeadowCinematicOverlay)
             MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidOath", "Isha: Aelor will come. I'll meet him at the market."));
     }
+    constexpr float ExteriorCut = 13.15f;
+    if (Crossed(ExteriorCut) && !VillageRaidHandbackView.GetLocation().IsNearlyZero())
+    {
+        Camera->SetActorTransform(VillageRaidHandbackView);
+        bVillageRaidExteriorFrame = true;
+        if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+        if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(FText::GetEmpty());
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 exterior handback view elapsed=%.2f position=%s"),
+            MeadowShotElapsed, *VillageRaidHandbackView.GetLocation().ToCompactString());
+    }
+    if (bVillageRaidExteriorFrame) return;
+
     const bool bReaction = MeadowShotElapsed >= ReactionCut;
     const float ShotStart = bReaction ? ReactionCut : bRaidWideEscortFrame ? EscortStart : 0.f;
     const FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd,
@@ -535,6 +560,12 @@ void AAelorOpeningController::FinishVillageRaid()
 {
     const bool bWasPlaying = bVillageRaidShot;
     bVillageRaidShot = false;
+    if (IsValid(VillageRaidImpact))
+    {
+        VillageRaidImpact->Stop();
+        VillageRaidImpact->DestroyComponent();
+    }
+    VillageRaidImpact = nullptr;
     if (auto* Captor = RaidCaptor.Get()) Captor->Destroy();
     if (auto* Oren = RaidOren.Get()) Oren->Destroy();
     RaidCaptor.Reset();

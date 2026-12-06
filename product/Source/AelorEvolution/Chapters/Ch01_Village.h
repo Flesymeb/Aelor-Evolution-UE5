@@ -555,6 +555,9 @@ private:
     mutable double VillageDetourCheckedAt = -1.;
     TOptional<FVector> FindVillageMarketDetour() const;
     bool bVillageRaidShot = false;
+    UPROPERTY() TObjectPtr<UAudioComponent> VillageRaidImpact;
+    FTransform VillageRaidHandbackView;
+    bool bVillageRaidExteriorFrame = false;
     TWeakObjectPtr<AAelorOpeningLandmark> RaidCaptor;
     TWeakObjectPtr<AAelorOpeningLandmark> RaidOren;
     FVector RaidOrenStart = FVector::ZeroVector;
