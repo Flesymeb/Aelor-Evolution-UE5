@@ -355,6 +355,14 @@ bool AAelorOpeningController::SpawnMeadowSquad(const AActor& Site, bool bRuins, 
         if (!Guard) return false;
         Guard->Role = MemberRole;
         Guard->MeadowId = Id;
+        if (!bRuins)
+        {
+            // Preserve both token slots while giving the player a punish window between attacks.
+            constexpr float ExtraInterval[] = {1.40f, 1.55f, 1.55f, 2.35f};
+            constexpr float ExtraRecovery[] = {.47f, .55f, .55f, 0.f};
+            Guard->AdditionalAttackInterval = ExtraInterval[Member];
+            Guard->AdditionalAttackRecovery = ExtraRecovery[Member];
+        }
         Guard->Tags.Add(Id);
         Squad.Add(Guard);
         Guard->FinishSpawning(Pose);

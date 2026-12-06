@@ -147,6 +147,8 @@ public:
     virtual FText EncounterLabel() const;
     FName MeadowId = NAME_None;
     EMeadowTacticalRole Role = EMeadowTacticalRole::Sentry;
+    float AdditionalAttackInterval = 0.f;
+    float AdditionalAttackRecovery = 0.f;
     float AttackReach() const;
     float WindupReach() const;
     int32 CurrentHealth() const { return Health; }

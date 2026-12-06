@@ -31,7 +31,11 @@ Cycle 68 prioritizes earning Slope first light and retaining it through fresh Co
 
 ### Developer
 
-No summary has been published.
+# Cycle 68 summary
+
+The final Win64 Editor build loaded five modules. Oren’s CG10 repair is pending Tester verification. A matched passive-focus CG01 recording completed Resume without a reported gap after the trace identified a synchronous focus operation in the replay probe. Slope Retry passed on the adjusted encounter. The earned first light and fresh 1/3 Continue remain outstanding.
+
+Recorded status: `partial`.
 
 ### Tester
 

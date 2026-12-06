@@ -19,6 +19,8 @@
 #include "Engine/World.h"
 #include "NavigationPath.h"
 #include "NavigationSystem.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
@@ -561,6 +563,7 @@ void AAelorOpeningController::SetVillageRaidPaused(bool bPaused)
 
 void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(AelorCG01Tick);
     auto* Camera = MeadowCamera.Get();
     auto* Host = Isha.Get();
     if (!Camera || !Host) return;
@@ -573,13 +576,17 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
     VillageRaidLastTickTime = Now;
     const bool bAudioRanAhead = WallDelta - ShotDelta > .45;
     if (bAudioRanAhead)
+    {
+        TRACE_BOOKMARK(TEXT("Aelor CG01 gap %.1f ms, shot %.3f"), WallDelta * 1000., MeadowShotElapsed);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 frame gap wall_s=%.3f scene_s=%.3f elapsed=%.3f"),
             WallDelta, ShotDelta, MeadowShotElapsed);
+    }
     if (IsValid(VillageRaidBed) && MeadowShotElapsed >= RaidBedStart && MeadowShotElapsed < ExteriorCut &&
         (Crossed(RaidBedStart) || bAudioRanAhead))
     {
         // Streaming can stall the scene clock while the audio device continues.
         // Resume at the shot position as soon as the scene starts advancing again.
+        TRACE_CPUPROFILER_EVENT_SCOPE(AelorCG01RaidBedSeek);
         const float CueTime = MeadowShotElapsed - RaidBedStart;
         VillageRaidBed->Play(CueTime);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 ambience cue_time=%.2f elapsed=%.2f resync=%d"),
@@ -655,6 +662,7 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
     }
     if (Crossed(ReactionCut))
     {
+        TRACE_CPUPROFILER_EVENT_SCOPE(AelorCG01ReactionCut);
         if (const auto* Oren = RaidOren.Get())
         {
             const AActor* Captor = RaidCaptor.Get();
