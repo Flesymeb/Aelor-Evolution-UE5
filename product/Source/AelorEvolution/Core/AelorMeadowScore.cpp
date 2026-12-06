@@ -1,6 +1,7 @@
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/RiversideRampage.h"
 #include "Chapters/StoneBridgeCaptain.h"
+#include "Core/ChapterArrivalAssets.h"
 
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
@@ -37,6 +38,9 @@ void AAelorOpeningController::StopMeadowScore()
 
 void AAelorOpeningController::UpdateMeadowScore()
 {
+    // A cinematic tick can begin travel before this update runs.
+    if (Mode != EMode::Playing) return;
+
     const APawn* Hero = GetPawn();
     if (!IsLocalController() || (!IsMeadow() && !IsRiverside()) || !Hero || State.CurrentHealth <= 0.f)
     {
@@ -77,6 +81,8 @@ void AAelorOpeningController::UpdateMeadowScore()
          FVector::DistSquared2D(Hero->GetActorLocation(), RiversideArenaCenter) <=
              FMath::Square(AAelorRiversideRampage::Leash))))
         Desired = EMeadowScore::Rampage;
+    else
+        Desired = EMeadowScore::RiversideExploration;
 
     const float Volume = Desired == EMeadowScore::Guardian ? .19f :
         (Desired == EMeadowScore::Exploration ? .29f : .24f);
@@ -107,8 +113,10 @@ void AAelorOpeningController::UpdateMeadowScore()
         Path = TEXT("/Game/Assets/Sounds/Music/Dungeons_EndBossBattle.Dungeons_EndBossBattle");
     else if (Desired == EMeadowScore::Guardian)
         Path = TEXT("/Game/Evolution/Audio/Meadow/S_TheDescent.S_TheDescent");
+    else if (Desired == EMeadowScore::RiversideExploration)
+        Path = AelorArrivalAssets::RiversideExplorationScore;
     else if (Desired == EMeadowScore::Rampage)
-        Path = TEXT("/Game/Assets/Sounds/Music/Ice_BossBattle01.Ice_BossBattle01");
+        Path = AelorArrivalAssets::RiversideBossScore;
     if (auto* Track = LoadObject<USoundWave>(nullptr, Path))
     {
         MeadowMusic = UGameplayStatics::CreateSound2D(this, Track, 1.f, 1.f, 0.f, nullptr, false, false);

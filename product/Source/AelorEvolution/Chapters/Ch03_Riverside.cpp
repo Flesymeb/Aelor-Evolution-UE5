@@ -22,6 +22,7 @@
 #include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
+#include "LevelInstance/LevelInstanceSubsystem.h"
 #include "NavigationSystem.h"
 #include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
@@ -67,7 +68,7 @@ bool FindArenaFloor(const ULevel& Level, const APlayerStart& Start,
         FHitResult Floor;
         if (!World->LineTraceSingleByChannel(Floor, Site + FVector(0, 0, 160),
             Site - FVector(0, 0, 160), ECC_Visibility, Query) || !Floor.GetActor() ||
-            Floor.GetActor()->GetLevel() != &Level || Floor.ImpactNormal.Z < .75) continue;
+            ULevelInstanceSubsystem::GetOwningLevel(Floor.GetActor()->GetLevel(), true) != &Level || Floor.ImpactNormal.Z < .75) continue;
         const FVector Candidate = Floor.ImpactPoint + FVector(0, 0, AAelorRiversideRampage::HalfHeight + 5.f);
         if (World->OverlapBlockingTestByProfile(Candidate, FQuat::Identity, TEXT("Pawn"),
             FCollisionShape::MakeCapsule(AAelorRiversideRampage::Radius, AAelorRiversideRampage::HalfHeight),
@@ -183,10 +184,16 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideArrival), false, GetPawn());
     Query.AddIgnoredActor(Destination);
     const FVector Anchor = Start.GetActorLocation();
-    if (!GetWorld()->LineTraceSingleByChannel(Floor, Anchor - FVector(0, 0, 45),
-        Anchor - FVector(0, 0, 155), ECC_Visibility, Query) || !Floor.GetActor() ||
-        Floor.GetActor()->GetLevel() != Level)
+    GetWorld()->LineTraceSingleByChannel(Floor, Anchor - FVector(0, 0, 45),
+        Anchor - FVector(0, 0, 155), ECC_Visibility, Query);
+    const AActor* Support = Floor.GetActor();
+    const ULevel* SupportLevel = Support ? ULevelInstanceSubsystem::GetOwningLevel(Support->GetLevel(), true) : nullptr;
+    if (SupportLevel != Level)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: Riverside landing support rejected actor=%s owner=%s expected=%s"),
+            *GetNameSafe(Support), *GetNameSafe(SupportLevel), *GetNameSafe(Level));
         return EArrivalResult::Rejected;
+    }
 
     FOpeningState Diagnostic;
     Diagnostic.Step = EOpeningStep::Checkpoint;

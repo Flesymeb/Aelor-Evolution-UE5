@@ -1215,12 +1215,18 @@ bool AAelorOpeningController::StartMeadowBossReveal(AAelorStoneBridgeCaptain& Bo
                 if (Mesh->IsVisible())
                     PatrolObstructions.Add(Mesh->Bounds.GetBox().ExpandBy(24.));
         }
-        const FVector GuardianCoverage[] = {BossUpper, Boss.GetActorLocation() - FVector(0, 0, 54.)};
-        if (!FrameChapterSubject(BossUpper, TowardHero, 425., 65., Query, GuardianCoverage, PatrolObstructions) &&
-            !FrameChapterSubject(BossUpper, TowardHero, 360., 160., Query, GuardianCoverage, PatrolObstructions)) return false;
+        const FVector Center = Boss.GetActorLocation();
+        const double HalfHeight = Boss.GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+        const FVector RiseAim = Center + FVector(0, 0, 10.);
+        const FVector GuardianCoverage[] = {
+            Center - FVector(0, 0, HalfHeight - 22.),
+            Center + FVector(0, 0, HalfHeight + 30.)
+        };
+        if (!FrameChapterSubject(RiseAim, TowardHero, 540., 95., Query, GuardianCoverage, PatrolObstructions) &&
+            !FrameChapterSubject(RiseAim, TowardHero, 490., 175., Query, GuardianCoverage, PatrolObstructions)) return false;
     }
     else if (!FrameChapterSubject(BossUpper, TowardHero, 395., 28., Query)) return false;
-    if (!BeginMeadowCinematic(*Boss.GetLevel(), Boss.IsGuardian() ? 53.f : 64.f)) return false;
+    if (!BeginMeadowCinematic(*Boss.GetLevel(), Boss.IsGuardian() ? 61.f : 64.f)) return false;
     MeadowBossRevealSubject = &Boss;
     Boss.PlayEncounterReveal();
     if (Boss.IsGuardian())

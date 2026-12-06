@@ -637,7 +637,7 @@ private:
     void StartMeadowArrivalReveal();
     void UpdateMeadowScore();
     void StopMeadowScore();
-    enum class EMeadowScore : uint8 { Silent, Exploration, Captain, Guardian, Rampage };
+    enum class EMeadowScore : uint8 { Silent, Exploration, Captain, Guardian, RiversideExploration, Rampage };
     EMeadowScore MeadowScore = EMeadowScore::Silent;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> MeadowMusic;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> FadingMeadowMusic;

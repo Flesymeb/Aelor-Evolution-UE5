@@ -6,6 +6,7 @@
 #include "UObject/SoftObjectPath.h"
 #include "ChapterDirectorSubsystem.generated.h"
 
+class ULevelStreaming;
 class ULevelStreamingDynamic;
 struct FStreamableHandle;
 class APlayerStart;
@@ -68,6 +69,7 @@ private:
     TWeakObjectPtr<UWorld> StreamWorld;
     TWeakObjectPtr<ULevelStreamingDynamic> ActiveStream;
     TWeakObjectPtr<ULevelStreamingDynamic> PendingStream;
+    TArray<TWeakObjectPtr<ULevelStreaming>> RetiringFailedStreams;
     FTimerHandle TransitionTimer;
     FTimerHandle MeadowPrefetchTimer;
     FTimerHandle RiversidePrefetchTimer;

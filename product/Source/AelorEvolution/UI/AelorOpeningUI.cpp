@@ -1349,6 +1349,10 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         return;
     }
     Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
+    // On the lookout approach, the idle Ridgewarden can reach above the projected torso.
+    // Keep that space clear during the arrival pose and the first camera handback.
+    if (Target == PC->RiversideLookout.Get() && PC->GetOpeningState().Inventory.HasSwordEquipped())
+        BodyBounds.Min.Y = FMath::Min(BodyBounds.Min.Y, Size.Y * .20);
     const FVector Position = PC->ObjectivePoint();
     FVector2D Screen;
     const int32 Meters = FMath::RoundToInt(FVector::Dist(PC->GetPawn()->GetActorLocation(), Target->GetActorLocation()) / 100.f);
@@ -1386,6 +1390,22 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     const FVector2D MarkerPadding = Marker->GetDesiredSize() * .5 + FVector2D(12, 10);
     TArray<FBox2D, TInlineAllocator<8>> Reserved;
     Reserved.Emplace(BodyBounds.Min - MarkerPadding, BodyBounds.Max + MarkerPadding);
+    if (const auto* Blade = Hero ? Hero->FindComponentByClass<UAelorPatrolBladeComponent>() : nullptr;
+        Blade && Blade->IsVisible())
+    {
+        FVector2D Heel;
+        FVector2D Tip;
+        if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,
+                Blade->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel), Heel, false) &&
+            UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,
+                Blade->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip), Tip, false))
+        {
+            FBox2D BladeBounds(Heel, Heel);
+            BladeBounds += Tip;
+            const FVector2D Clearance = MarkerPadding + FVector2D(12.);
+            Reserved.Emplace(BladeBounds.Min - Clearance, BladeBounds.Max + Clearance);
+        }
+    }
 
     const auto ReserveWidget = [&](const UWidget& Widget)
     {

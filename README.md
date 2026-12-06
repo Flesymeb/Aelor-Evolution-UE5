@@ -31,7 +31,9 @@ Cycle 73 prioritizes same-session Pillar recovery and extends the independently 
 
 ### Developer
 
-No summary has been published.
+Cycle 73 compiled, loaded and self-tested the earned Pillar retry, Riverside victory and Homecoming. It repaired CG04b framing and the Lookout waypoint, verified distinct Riverside and Rampage scores, and submitted three repairs for independent verification. The final fight took 31.19 s from first damage to lethal at 1×. Fresh victory, rescue and completed Continue retained level 30, 56,550 XP, and the corresponding reward and story state.
+
+Recorded status: `partial`.
 
 ### Tester
 

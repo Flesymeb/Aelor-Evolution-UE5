@@ -79,6 +79,10 @@ inline constexpr TCHAR RiversideCore[] = TEXT("/Game/CustomAssets/FX/Candles_FX/
 inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/CustomAssets/BrassPlate_00/SM_BrassPlate_00_N1.SM_BrassPlate_00_N1");
 inline constexpr TCHAR RiversideReturn[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 
+inline constexpr const TCHAR* RiversideExplorationScore =
+    TEXT("/Game/Aelor/Shared/Audio/Chapters/SW_RiverStones.SW_RiverStones");
+inline constexpr const TCHAR* RiversideBossScore =
+    TEXT("/Game/Assets/Sounds/Music/Ice_BossBattle01.Ice_BossBattle01");
 inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, OrenIdle, OrenChains};
 inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn, BeaconLantern, LampRekindle};
 inline constexpr TCHAR OrenWalk[] = TEXT("/Game/Evolution/Characters/Village/Oren/Animations/A_Oren_Walk_Fwd.A_Oren_Walk_Fwd");

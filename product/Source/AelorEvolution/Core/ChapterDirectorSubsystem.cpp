@@ -22,6 +22,8 @@
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "Kismet/GameplayStatics.h"
+#include "LevelInstance/LevelInstanceInterface.h"
+#include "LevelInstance/LevelInstanceLevelStreaming.h"
 #include "Misc/PackageName.h"
 #include "TimerManager.h"
 
@@ -80,6 +82,7 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     if (auto* Stream = ActiveStream.Get()) Stream->SetIsRequestingUnloadAndRemoval(true);
     ActiveStream.Reset();
     PendingStream.Reset();
+    RetiringFailedStreams.Reset();
     if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
     RequiredArrivalPaths.Reset();
     PendingArrivalAssets.Reset();
@@ -330,6 +333,8 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     Paths.Emplace(AelorArrivalAssets::RiversideCore);
     Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
     Paths.Emplace(AelorArrivalAssets::DraughtPickup);
+    Paths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
+    Paths.Emplace(AelorArrivalAssets::RiversideBossScore);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
         MoveTemp(Paths), FStreamableDelegate(), -5);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));
@@ -468,7 +473,11 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
             AelorArrivalAssets::QuartermasterGreeting, AelorArrivalAssets::SparrowMesh, AelorArrivalAssets::SparrowIdle})
             ArrivalPaths.AddUnique(FSoftObjectPath(Path));
     if (ChapterId == RiversideId)
+    {
         for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) ArrivalPaths.AddUnique(FSoftObjectPath(Path));
+        ArrivalPaths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
+        ArrivalPaths.Emplace(AelorArrivalAssets::RiversideBossScore);
+    }
     PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(ArrivalPaths));
     CSV_EVENT_GLOBAL(TEXT("AelorChapterAssetsQueued %s"), *ChapterId.ToString());
     if (ChapterId == MeadowId) CSV_EVENT_GLOBAL(TEXT("AelorMeadowAssetsQueued"));
@@ -511,6 +520,16 @@ void UChapterDirectorSubsystem::PollTransition()
             *PendingId.ToString(), (FPlatformTime::Seconds() - RequestTime) * 1000.);
         CSV_EVENT_GLOBAL(TEXT("AelorChapterAssetsReady %s"), *PendingId.ToString());
         if (PendingId == MeadowId) CSV_EVENT_GLOBAL(TEXT("AelorMeadowAssetsReady"));
+    }
+    if (!RetiringFailedStreams.IsEmpty())
+    {
+        RetiringFailedStreams.RemoveAll([](const TWeakObjectPtr<ULevelStreaming>& Entry)
+        {
+            const ULevelStreaming* Retiring = Entry.Get();
+            return !Retiring || !Retiring->GetLoadedLevel();
+        });
+        if (!RetiringFailedStreams.IsEmpty()) return;
+        RecordTravelStage(TEXT("failed_stream_retired"), PendingId, PendingTravelId, TravelStartedAt);
     }
     if (!bDirectPending && !Stream->IsLevelVisible())
     {
@@ -642,7 +661,29 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     }
     else
     {
-        if (auto* Failed = PendingStream.Get()) Failed->SetIsRequestingUnloadAndRemoval(true);
+        if (auto* Failed = PendingStream.Get())
+        {
+            if (ULevel* FailedLevel = Failed->GetLoadedLevel())
+            {
+                // Authored level instances register their own streams in the same world.
+                // Retire them with the failed destination before registering another copy.
+                for (AActor* Actor : FailedLevel->Actors)
+                    if (auto* Instance = Cast<ILevelInstanceInterface>(Actor); IsValid(Actor) && Instance)
+                    {
+                        ULevelStreaming* ChildStream = Instance->GetLevelStreaming();
+                        if (!ChildStream) continue;
+                        RetiringFailedStreams.Add(ChildStream);
+                        Instance->UnloadLevelInstance();
+                    }
+                RetiringFailedStreams.Add(Failed);
+                UE_LOG(LogTemp, Display, TEXT("Aelor: failed destination retiring stream=%s streams=%d actors=%d nav=%s assets=%d"),
+                    *Failed->GetWorldAssetPackageName(), RetiringFailedStreams.Num(), FailedLevel->Actors.Num(),
+                    *GetNameSafe(World->GetNavigationSystem()), RequiredArrivalPaths.Num());
+            }
+            Failed->SetShouldBeVisible(false);
+            Failed->SetShouldBeLoaded(false);
+            Failed->SetIsRequestingUnloadAndRemoval(true);
+        }
         if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
     }
     RequiredArrivalPaths.Reset();
