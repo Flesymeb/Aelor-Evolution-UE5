@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 73</summary>
+
+
+### Planner
+
+Cycle 73 prioritizes same-session Pillar recovery and extends the independently verified Riverside arrival through preparation, both Rampage phases, and Oren’s rescue. The plan also assigns the Guardian rise and Lookout marker repairs, distinct Riverside music, and a source-to-play balance comparison.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 72</summary>
 
 
