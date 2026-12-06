@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 174 | 188 |
+| 13 | 176 | 189 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 61 is partial. Five repairs passed independent PIE retests. Earned Slope and Forest runs stopped short of clear. Both positioned Guardian branches reached playable Riverside with 3/3 lamps, one Ward and the expected score handoff. Rampage victory and fresh Continue reached level 30. Initial victory loot failed to spawn and became collectible on reload. Tester reproduced multi-second prefetch stalls and confirmed HUD crowding and an intermittent portrait material issue in final-build captures.
+
+Recorded status: `partial`.
 
 </details>
 
