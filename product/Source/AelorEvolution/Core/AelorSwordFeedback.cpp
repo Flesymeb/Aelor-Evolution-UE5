@@ -1,6 +1,7 @@
 #include "Chapters/Ch01_Village.h"
 #include "Chapters/Ch02_Meadow.h"
 #include "Core/AelorSwordFeedback.h"
+#include "Core/AelorSkillEffects.h"
 #include "Core/ChapterArrivalAssets.h"
 
 #include "Camera/CameraComponent.h"
@@ -45,16 +46,19 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
     const bool bTimber = Outcome == EAelorSwordContact::Timber;
     const bool bWall = bTimber || Outcome == EAelorSwordContact::Wall;
     const bool bParry = Outcome == EAelorSwordContact::Parry;
-    const TCHAR* EffectPath = bFlesh ? AelorSwordAssets::Flesh : bTimber ? AelorSwordAssets::Timber : bWall ? AelorSwordAssets::Stone : AelorSwordAssets::Metal;
+    const bool bGuardBreak = Outcome == EAelorSwordContact::GuardBreak;
+    const TCHAR* EffectPath = bGuardBreak ? AelorSkillEffects::FireHit : bFlesh ? AelorSwordAssets::Flesh : bTimber ? AelorSwordAssets::Timber : bWall ? AelorSwordAssets::Stone : AelorSwordAssets::Metal;
     const TCHAR* SoundPath = bFlesh ? AelorSwordAssets::FleshSound : bTimber ? AelorSwordAssets::TimberSound : bWall ? AelorSwordAssets::StoneSound : AelorSwordAssets::MetalSound;
     auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(EffectPath);
     auto* Sound = AelorArrivalAssets::FindLoaded<USoundBase>(SoundPath);
-    PlaySwordSound(Sound, Point, bParry ? .95f : .72f, bParry ? 1.22f : 1.f);
+    PlaySwordSound(Sound, Point, bParry ? .95f : .72f, bGuardBreak ? .73f : bParry ? 1.22f : 1.f);
+    if (bGuardBreak)
+        PlaySwordSound(AelorArrivalAssets::FindLoaded<USoundBase>(AelorSwordAssets::FleshSound), Point, .64f, .85f);
     if (System)
     {
         SwordParticles.RemoveAll([](const auto& Effect) { return !Effect.IsValid(); });
         if (auto* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, Point, Normal.Rotation(),
-            FVector(bParry ? .85f : .60f), true, false, ENCPoolMethod::None))
+            FVector(bGuardBreak ? .38f : bParry ? .85f : .60f), true, false, ENCPoolMethod::None))
         {
             Effect->SetSystemFixedBounds(FBox(FVector(-350.f), FVector(350.f)));
             Effect->Activate();
@@ -63,7 +67,7 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
     }
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword resolved segment=%d outcome=%s target=%s effect=%s sound=%s point=%s normal=%s"),
         bStriking ? SwordSegment + 1 : 0, bFlesh ? TEXT("flesh") : bTimber ? TEXT("timber") : bWall ? TEXT("wall") :
-        bParry ? TEXT("parry") : Outcome == EAelorSwordContact::Block ? TEXT("block") : TEXT("shield"),
+        bGuardBreak ? TEXT("guard_break") : bParry ? TEXT("parry") : Outcome == EAelorSwordContact::Block ? TEXT("block") : TEXT("shield"),
         *GetNameSafe(Target), *GetNameSafe(System), *GetNameSafe(Sound), *Point.ToCompactString(), *Normal.ToCompactString());
 
     auto* Guard = Cast<AAelorMeadowGuard>(Target);
@@ -83,7 +87,7 @@ void AAelorOpeningPawn::PlaySwordContact(EAelorSwordContact Outcome, AActor* Tar
     }
     GetWorldTimerManager().SetTimer(SwordHitStopTimer, this, &AAelorOpeningPawn::RestoreHitStop, HitStopSeconds, false);
     CameraImpulseStartedAt = GetWorld()->GetTimeSeconds();
-    CameraImpulseStrength = bParry ? .85f : SwordSegment == 2 ? .62f : .40f;
+    CameraImpulseStrength = bGuardBreak ? .72f : bParry ? .85f : SwordSegment == 2 ? .62f : .40f;
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword impact pause requested_s=%.3f camera_deg=%.2f finishing=%d"),
         HitStopSeconds, CameraImpulseStrength, Guard && Guard->IsDefeated());
 }

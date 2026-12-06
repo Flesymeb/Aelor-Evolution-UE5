@@ -15,6 +15,7 @@
 #include "UI/AelorOpeningUI.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/MeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Level.h"
@@ -65,6 +66,14 @@ const FName RuinsIds[] = {TEXT("Meadow_RuinsHound"), TEXT("Meadow_RuinsShield"),
 const FName RuinsHomes[] = {TEXT("Meadow_RuinsHoundHome"), TEXT("Meadow_RuinsShieldHome"),
     TEXT("Meadow_RuinsArcherHome")};
 const FName RuinsApproachTag(TEXT("Meadow_RuinsApproach"));
+bool HasForestRecovery(const TSet<FName>& Defeated, const TSet<FName>& Lit)
+{
+    if (!Lit.Contains(Sites[1].Beacon) || Lit.Contains(Sites[2].Beacon)) return false;
+    for (const FName Id : RuinsIds)
+        if (!Defeated.Contains(Id)) return false;
+    return true;
+}
+
 constexpr float CampAlertRadius = 1500.f;
 constexpr int32 WyvernXP = 2100;
 constexpr int32 RuinsPatrolMemberXP = 1400;
@@ -93,6 +102,13 @@ T* OneTagged(ULevel& Level, const FName Tag)
             Found = Match;
         }
     return Found;
+}
+
+const AActor* FindMeadowRecoveryPoint(ULevel& Level, FName Anchor, const APlayerStart* Arrival)
+{
+    if (Anchor == UChapterDirectorSubsystem::MeadowId) return Arrival;
+    if (Anchor == RuinsApproachTag) return OneTagged<ATargetPoint>(Level, Anchor);
+    return OneTagged<APlayerStart>(Level, Anchor);
 }
 
 static FAutoConsoleCommandWithWorld MeadowReload(
@@ -205,18 +221,18 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
         ActiveChapter == UChapterDirectorSubsystem::VillageId && State.bVillagePortalRestored && CanUseVillagePortal(State);
     FOpeningState Entry = bEarnedEntry ? State : MeadowSeed();
     TSet<FName> Defeated, Lit, Claimed;
-    const APlayerStart* Anchor = &Start;
+    const AActor* Anchor = &Start;
     if (bResume)
     {
         int32 Slot;
         const auto* Save = ReadCampaignJournal(Slot, Entry);
+        FName RecoveryAnchor;
         if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId ||
-            !DecodeMeadowHistory(*Save, Route.Num())) return EArrivalResult::Rejected;
+            !DecodeMeadowHistory(*Save, Route.Num(), &RecoveryAnchor)) return EArrivalResult::Rejected;
         Defeated = Save->DefeatedIds;
         Lit = Save->LitBeaconIds;
         Claimed = Save->MeadowRewardClaims;
-        if (Save->CheckpointId != UChapterDirectorSubsystem::MeadowId)
-            Anchor = OneTagged<APlayerStart>(*Level, Save->CheckpointId);
+        Anchor = FindMeadowRecoveryPoint(*Level, RecoveryAnchor, &Start);
         if (!Anchor) return EArrivalResult::Rejected;
     }
 
@@ -639,7 +655,11 @@ void AAelorOpeningController::TickMeadow()
     if (Offset.SizeSquared2D() > FMath::Square(870.) || FMath::Abs(Offset.Z) > 250. || !LineOfSightTo(Boss))
         return;
     if (MeadowBossRevealsSeen.Contains(Boss->MeadowId)) Boss->ArmAfterIntro();
-    else StartMeadowBossReveal(*Boss);
+    else if (!StartMeadowBossReveal(*Boss))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("Aelor: CG04 framing unavailable id=%s"), *Boss->MeadowId.ToString());
+        Boss->ArmAfterIntro();
+    }
 }
 
 int32 AAelorOpeningController::RuinsPatrolRemaining() const
@@ -1180,9 +1200,27 @@ bool AAelorOpeningController::StartMeadowBossReveal(AAelorStoneBridgeCaptain& Bo
     const FVector BossUpper = Boss.GetActorLocation() + FVector(0, 0, Boss.IsGuardian() ? 43. : 32.);
     FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowBossRevealCamera), false, Hero);
     Query.AddIgnoredActor(&Boss);
-    if (!FrameChapterSubject(BossUpper, Hero->GetActorLocation() - BossUpper,
-        Boss.IsGuardian() ? 425. : 395., Boss.IsGuardian() ? 65. : 28., Query) ||
-        !BeginMeadowCinematic(*Boss.GetLevel(), Boss.IsGuardian() ? 53.f : 64.f)) return false;
+    const FVector TowardHero = Hero->GetActorLocation() - BossUpper;
+    if (Boss.IsGuardian())
+    {
+        // Defeated guards lose collision, so traces alone miss their visible bodies and gear.
+        TArray<FBox> PatrolObstructions;
+        for (const auto& Member : MeadowEncounters[2].Squad)
+        {
+            const auto* Guard = Member.Get();
+            if (!Guard || !Guard->IsDefeated() || Guard->IsHidden()) continue;
+            TInlineComponentArray<UMeshComponent*> Meshes;
+            Guard->GetComponents(Meshes);
+            for (const UMeshComponent* Mesh : Meshes)
+                if (Mesh->IsVisible())
+                    PatrolObstructions.Add(Mesh->Bounds.GetBox().ExpandBy(24.));
+        }
+        const FVector GuardianCoverage[] = {BossUpper, Boss.GetActorLocation() - FVector(0, 0, 54.)};
+        if (!FrameChapterSubject(BossUpper, TowardHero, 425., 65., Query, GuardianCoverage, PatrolObstructions) &&
+            !FrameChapterSubject(BossUpper, TowardHero, 360., 160., Query, GuardianCoverage, PatrolObstructions)) return false;
+    }
+    else if (!FrameChapterSubject(BossUpper, TowardHero, 395., 28., Query)) return false;
+    if (!BeginMeadowCinematic(*Boss.GetLevel(), Boss.IsGuardian() ? 53.f : 64.f)) return false;
     MeadowBossRevealSubject = &Boss;
     Boss.PlayEncounterReveal();
     if (Boss.IsGuardian())
@@ -1532,6 +1570,7 @@ bool AAelorOpeningController::WriteMeadowCheckpoint()
     Save->CheckpointId = UChapterDirectorSubsystem::MeadowId;
     for (const auto& Site : Sites)
         if (MeadowLit.Contains(Site.Beacon)) Save->CheckpointId = Site.Checkpoint;
+    if (HasForestRecovery(MeadowDefeated, MeadowLit)) Save->CheckpointId = RuinsApproachTag;
     Save->Progress = State;
     Save->DefeatedIds = MeadowDefeated;
     Save->LitBeaconIds = MeadowLit;
@@ -1548,7 +1587,7 @@ bool AAelorOpeningController::WriteMeadowCheckpoint()
     return bSaved;
 }
 
-bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount)
+bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount, FName* RecoveryAnchor)
 {
     TSet<FName> KnownDefeats, KnownBeacons, KnownClaims;
     KnownClaims.Add(ArrivalRestClaim);
@@ -1572,11 +1611,16 @@ bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save,
             Anchor = Site.Checkpoint;
         }
     }
-    if (Save.CheckpointId != Anchor || KnownBeacons.Num() != Save.LitBeaconIds.Num()) return false;
+    // Journals written before the Forest checkpoint retain the Stone Bridge ID.
+    const FName ResolvedAnchor = RouteCount == BeaconTotal && HasForestRecovery(Save.DefeatedIds, KnownBeacons)
+        ? RuinsApproachTag : Anchor;
+    if ((Save.CheckpointId != Anchor && Save.CheckpointId != ResolvedAnchor) ||
+        KnownBeacons.Num() != Save.LitBeaconIds.Num()) return false;
     for (const FName Id : Save.DefeatedIds)
         if (!KnownDefeats.Contains(Id)) return false;
     for (const FName Id : Save.MeadowRewardClaims)
         if (!KnownClaims.Contains(Id)) return false;
+    if (RecoveryAnchor) *RecoveryAnchor = ResolvedAnchor;
     return true;
 }
 
@@ -1589,13 +1633,12 @@ bool AAelorOpeningController::ReadMeadowCheckpoint(FOpeningState& Out, TSet<FNam
         : ReadCampaignJournal(Slot, Out);
     if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId ||
         Save->bMeadowCampaignEligible == bMeadowEntrySeeded ||
-        !DecodeMeadowHistory(*Save, MeadowEncounters.Num())) return false;
+        !DecodeMeadowHistory(*Save, MeadowEncounters.Num(), &Anchor)) return false;
     if (bMeadowEntrySeeded && (!Save->ResolveProgress(2, Out) ||
         Out.Inventory.Count(FAelorInventory::OldLamp) != 1 || !Out.Inventory.HasSwordEquipped())) return false;
     Defeated = Save->DefeatedIds;
     Lit = Save->LitBeaconIds;
     Claimed = Save->MeadowRewardClaims;
-    Anchor = Save->CheckpointId;
     return true;
 }
 
@@ -1611,8 +1654,8 @@ void AAelorOpeningController::ReloadMeadowCheckpoint()
         SetFeedback(LOCTEXT("NoMeadowSave", "No readable Meadow checkpoint."), 3.f);
         return;
     }
-    const auto* Point = bRead && Anchor != UChapterDirectorSubsystem::MeadowId
-        ? OneTagged<APlayerStart>(*MeadowLevel.Get(), Anchor) : MeadowArrival.Get();
+    const AActor* Point = bRead ? FindMeadowRecoveryPoint(*MeadowLevel.Get(), Anchor, MeadowArrival.Get())
+        : MeadowArrival.Get();
     if (!Point) return;
     if (!bRead)
     {
@@ -1631,7 +1674,7 @@ void AAelorOpeningController::ReloadMeadowCheckpoint()
     UE_LOG(LogTemp, Display, TEXT("Aelor: Meadow restored beacons=%d/3 xp=%d"), MeadowLit.Num(), State.XP);
 }
 
-bool AAelorOpeningController::RestoreMeadow(const FOpeningState& Progress, const APlayerStart& Start,
+bool AAelorOpeningController::RestoreMeadow(const FOpeningState& Progress, const AActor& Start,
     const TSet<FName>& Defeated, const TSet<FName>& Lit, const TSet<FName>& Claimed)
 {
     TArray<TWeakObjectPtr<AAelorMeadowGuard>> RestoredSquad;

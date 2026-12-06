@@ -12,6 +12,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundAttenuation.h"
 
 namespace
 {
@@ -205,7 +206,20 @@ bool AAelorStoneBridgeCaptain::TryWindup(APawn& Target)
     AttackTell->SetLightColor(IsGuardian() ? FLinearColor(.66f, .25f, 1.f) :
         bCharge ? FLinearColor(1.f, .2f, .06f) : FLinearColor(1.f, .56f, .12f));
     SetTelegraph(true);
-    if (TellSfx) UGameplayStatics::PlaySoundAtLocation(this, TellSfx, GetActorLocation(), .8f);
+    if (TellSfx)
+    {
+        if (IsGuardian() && !GuardianWarningAttenuation)
+        {
+            GuardianWarningAttenuation = NewObject<USoundAttenuation>(this);
+            auto& Settings = GuardianWarningAttenuation->Attenuation;
+            Settings.bAttenuate = true;
+            Settings.bSpatialize = true;
+            Settings.AttenuationShapeExtents = FVector(260.);
+            Settings.FalloffDistance = 1500.f;
+        }
+        UGameplayStatics::PlaySoundAtLocation(this, TellSfx, GetActorLocation(), FRotator::ZeroRotator,
+            .8f, 1.f, 0.f, GuardianWarningAttenuation);
+    }
     return true;
 }
 

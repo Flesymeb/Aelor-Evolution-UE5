@@ -883,7 +883,7 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     return true;
 }
 
-bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
+bool AAelorOpeningController::SpawnAt(const AActor& Arrival, const FOpeningState& Progress,
     const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit, const FTransform* OverrideAnchor)
 {
     const FVector Anchor = OverrideAnchor ? OverrideAnchor->GetLocation() : Arrival.GetActorLocation();
@@ -907,7 +907,7 @@ bool AAelorOpeningController::SpawnAt(const APlayerStart& Arrival, const FOpenin
         (Progress.Ending != EAelorEnding::None && Floor.GetActor()->GetLevel() != Arrival.GetLevel()))
     {
         UE_LOG(LogTemp, Warning, TEXT("Aelor: arrival floor rejected anchor=%s support=%s hit=%s start_inside=%d"),
-            *Arrival.PlayerStartTag.ToString(), *GetNameSafe(Floor.GetActor()), *Floor.ImpactPoint.ToCompactString(),
+            *GetNameSafe(&Arrival), *GetNameSafe(Floor.GetActor()), *Floor.ImpactPoint.ToCompactString(),
             Floor.bStartPenetrating);
         return false;
     }

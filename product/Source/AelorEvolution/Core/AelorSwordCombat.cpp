@@ -602,11 +602,14 @@ void AAelorOpeningPawn::ResolveStrike()
             *Weapon->Id.ToString(), *Target->GetName(), *Hit.ImpactPoint.ToCompactString(), bShield, Damage);
         const bool bDamaged = Guard ? (bCleave ? Guard->ReceiveHeavyStrike(*this, Damage) :
             !bShield && Guard->ReceiveStrike(*this, Damage)) : Boss->ReceiveStrike(*this, Damage);
-        if (!bShield && !bDamaged) continue;
+        if (!bDamaged && (!bShield || bCleave)) continue;
+        const EAelorSwordContact Outcome = bDamaged
+            ? (bShield ? EAelorSwordContact::GuardBreak : EAelorSwordContact::Flesh)
+            : EAelorSwordContact::Shield;
         // Some reactions start a cinematic and release the montage inside ReceiveStrike.
         if (!bStriking) return;
         StrikeHitActors.Add(Target);
-        PlaySwordContact(bShield ? EAelorSwordContact::Shield : EAelorSwordContact::Flesh, Target,
+        PlaySwordContact(Outcome, Target,
             bHit || Guard || bWhirlwind ? FVector(Hit.ImpactPoint) : To - Direction * 28.f,
             bHit ? FVector(Hit.ImpactNormal) : -Direction);
     }

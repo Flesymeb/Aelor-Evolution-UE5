@@ -46,6 +46,7 @@ private:
     UPROPERTY() TObjectPtr<UAnimSequence> ChargeTellClip;
     double GuardianMeshFloor = -110.;
     UPROPERTY() TObjectPtr<class UDecalComponent> ShockDecal;
+    UPROPERTY() TObjectPtr<class USoundAttenuation> GuardianWarningAttenuation;
 };
 
 UCLASS()

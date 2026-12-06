@@ -31,7 +31,9 @@ Cycle 72 takes the earned Forest clear through the Final Ruins Guardian, third b
 
 ### Developer
 
-No summary has been published.
+The Win64 Editor build compiled and loaded all five modules. An earned Forest journal resumed 10.3 m from the Guardian. At 1× the Guardian fell after two retries. Third light reached 34,560 XP and Lv25. One Ruins Ward and the five-point Lightning I purchase persisted through the Pillar and fresh Riverside Continue. CG06 skip and watch restored walking. Recorded audio matched the Guardian and exploration scores. A frontal Captain light blocked for zero damage and Heavy Cleave broke the guard for 71 HP. The positioned archer-last capture verified readable CG04b framing and pause, resume and handback.
+
+Recorded status: `partial`.
 
 ### Tester
 

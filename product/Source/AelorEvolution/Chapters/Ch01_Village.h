@@ -599,7 +599,7 @@ private:
     TArray<TWeakObjectPtr<AAelorOpeningLandmark>> VillageResidents;
     TSet<int32> VillageGreetingsHeard;
     static bool HasRiversideBeaconHistory(const TSet<FName>& Lit);
-    bool SpawnAt(const APlayerStart& Arrival, const FOpeningState& Progress,
+    bool SpawnAt(const AActor& Arrival, const FOpeningState& Progress,
         const AActor* IgnoreFirst, const AActor* IgnoreSecond, TFunctionRef<bool()> Commit = [] { return true; },
         const FTransform* OverrideAnchor = nullptr);
     friend class AAelorOpeningPawn;
@@ -728,10 +728,10 @@ private:
     bool bOutpostActorsRestored = false;
     double NextOutpostAttempt = 0.;
     bool WriteMeadowCheckpoint();
-    static bool DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount);
+    static bool DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount, FName* RecoveryAnchor = nullptr);
     bool ReadMeadowCheckpoint(FOpeningState& Out, TSet<FName>& Defeated, TSet<FName>& Lit,
         TSet<FName>& Claimed, FName& Anchor) const;
-    bool RestoreMeadow(const FOpeningState& Progress, const APlayerStart& Start,
+    bool RestoreMeadow(const FOpeningState& Progress, const AActor& Start,
         const TSet<FName>& Defeated, const TSet<FName>& Lit, const TSet<FName>& Claimed);
     void UpdateMeadowPillar();
     void SpawnMeadowReward(int32 Index);

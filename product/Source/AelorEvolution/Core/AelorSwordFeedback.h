@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 
-enum class EAelorSwordContact : uint8 { Flesh, Shield, Wall, Timber, Block, Parry };
+enum class EAelorSwordContact : uint8 { Flesh, Shield, GuardBreak, Wall, Timber, Block, Parry };
 
 namespace AelorSwordAssets
 {
