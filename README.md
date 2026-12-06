@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 204 | 215 |
+| 10 | 207 | 217 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 73 QA is partial. All three retests passed. The earned route recovered from a blocked Pillar save, beat both Rampage phases at 1× in 30.44 game seconds from first damage, and preserved rescue and completed Continue. River Stones and Ice Boss Battle were identified in PIE recordings. Mixer gaps limit continuous playback verification. The Homeward Gate rendered as a rigid blue wall, and the completed Village route spawned in the market 29.6 m from the opening approach. Three closures and two defects were submitted for delivery.
+
+Recorded status: `partial`.
 
 </details>
 
