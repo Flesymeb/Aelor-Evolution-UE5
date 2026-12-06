@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 13 | 183 | 196 |
+| 13 | 186 | 199 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -35,7 +35,13 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 65 summary
+
+Partial. Independent retests verified the first-draw grip, timber clearance and Slope sentry patrol. Three closures and three new defects were submitted. The new findings cover Isha's orientation, a gray market resident and missing CG01 escort audio.
+
+The best earned Slope attempt reached 5,410 XP. First light remains unverified. Rampage fell at 1× in 19.30 game seconds from first damage. Fresh Continue preserved level 30, the victory reward and one Homeward Gate. The boss and exploration tracks played distinctly, and CG10 watch and skip both reached the restored market. Oren's battle armor remains open.
+
+Recorded status: `partial`.
 
 </details>
 
