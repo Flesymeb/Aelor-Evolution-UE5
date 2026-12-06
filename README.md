@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 12 | 178 | 190 |
+| 11 | 181 | 192 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,13 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 63 summary
+
+Partial. All three HUD retests passed. Fresh New Game verified CG01 watch and skip, the Village approach, Isha's commission and the first sword draw. The earned Slope and Forest attempts recovered after reaching 5,410 and 20,400 XP. The positioned boss route verified both distinct boss scores, CG09 reward collection and exploration music after fresh Continue.
+
+Submitted three closures and two Village presentation defects. The reference frontend stayed black, and packaged Win64 play remains unverified. PIE was stopped and the shared saves and settings were restored.
+
+Recorded status: `partial`.
 
 </details>
 
