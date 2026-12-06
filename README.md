@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 13 | 186 | 199 |
+| 12 | 189 | 201 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 66 is partial. Independent PIE verified the three pending CG01 and commission repairs. Oren still wears battle armor. Four 1× Slope attempts confirmed reliable rollback and stopped short of first light. Filed two defects covering intermittent CG01 stalls and the Chandler’s costume. Riverside Continue and boss entry produced distinct recorded tracks and the boss cue was released. PIE stopped and shared state was restored.
+
+Recorded status: `partial`.
 
 </details>
 
