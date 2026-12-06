@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 10 | 199 | 209 |
+| 11 | 201 | 212 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -47,7 +47,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 71 Tester summary
+
+Both Captain repairs passed independent PIE verification. At 1×, ordinary input earned Stone Bridge and cleared Forest Edge with combat retries. Fresh PIE Continue retained Fire I, one Horn Bow, 23,360 XP, Lamps 2/3 and the Final Ruins objective. A focused recording confirmed the Captain score handing back to exploration music.
+
+Submitted two verified closures and three defects covering the Cleave guard-break cue, CG04b foreground occlusion and the Forest checkpoint’s Stone Bridge return distance.
 
 </details>
 
