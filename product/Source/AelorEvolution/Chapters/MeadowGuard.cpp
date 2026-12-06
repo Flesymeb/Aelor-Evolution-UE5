@@ -702,7 +702,8 @@ void AAelorMeadowGuard::UpdateLocomotionPose(float Speed)
     if (Speed > 22.f) GetMesh()->SetPlayRate(FMath::Clamp(Speed / (bWalk ? 176.f : 360.f), .5f, 1.45f));
 }
 
-void AAelorMeadowGuard::EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale)
+void AAelorMeadowGuard::EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale,
+    const FVector& GripOffsetInShield)
 {
     const FName Hand(TEXT("hand_l"));
     auto* ShieldAsset = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::MeadowShield);
@@ -721,7 +722,7 @@ void AAelorMeadowGuard::EquipMeasuredShield(const FQuat& GripRotationInMesh, flo
     HeldShield->SetCanEverAffectNavigation(false);
     HeldShield->SetupAttachment(GetMesh(), Hand);
     HeldShield->SetRelativeTransform(FTransform(ShieldInHand,
-        -ShieldInHand.RotateVector(BackGrip * Scale), FVector(Scale)));
+        ShieldInHand.RotateVector(GripOffsetInShield - BackGrip * Scale), FVector(Scale)));
     HeldShield->RegisterComponent();
 }
 

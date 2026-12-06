@@ -69,8 +69,10 @@ void AAelorStoneBridgeCaptain::BeginPlay()
     else
     {
         if (auto* Sweep = FindLoaded<UAnimSequence>(CaptainSweep)) Attack = Sweep;
-        // Component-space left hand from the selected Grux guard frame in PIE.
-        EquipMeasuredShield(FQuat(-.625367, -.540489, .364921, .428510), 1.f);
+        // In the raised Grux pose the index and middle knuckles sit 30–34 cm
+        // ahead of the wrist, 14–15 cm up in shield axes. Place the disc over
+        // the curled hand and leave room for skin beyond the sampled bones.
+        EquipMeasuredShield(FQuat(-.625367, -.540489, .364921, .428510), 1.f, FVector(3., 36., 14.));
         // The Grux rig skins its offhand mace separately from the palm holding the shield.
         if (HeldShield) GetMesh()->HideBoneByName(TEXT("weapon_l"), PBO_None);
         if (auto* Reaction = FindLoaded<UAnimSequence>(CaptainFlinch)) Flinch = Reaction;

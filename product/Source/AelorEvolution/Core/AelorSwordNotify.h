@@ -3,7 +3,7 @@
 #include "Animation/AnimNotifies/AnimNotify.h"
 #include "AelorSwordNotify.generated.h"
 
-enum class EAelorSwordCue : uint8 { ContactOpen, ContactClose, ComboOpen, ComboClose };
+enum class EAelorSwordCue : uint8 { ContactOpen, ContactClose, RidgeSweepClose, ComboOpen, ComboClose };
 
 UCLASS()
 class UAelorSwordNotify : public UAnimNotify

@@ -41,6 +41,11 @@ constexpr TCHAR CleaveClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animati
 constexpr float RidgeSweepFraction = .24f;
 constexpr float RidgeSweepContactStart = .095f;
 constexpr float RidgeSweepContactEnd = .185f;
+// The blade crosses Aelor's forward arc late in the truncated spin. Bring the
+// same contact frames into the punish window and spend the saved time settling.
+constexpr float RidgeSweepAttackRate = 1.65f;
+constexpr float RidgeSweepEnd = RidgeSweepContactEnd / RidgeSweepFraction;
+constexpr float RidgeSweepRecoveryRate = (1.f - RidgeSweepEnd) / (1.f - RidgeSweepEnd / RidgeSweepAttackRate);
 constexpr float CleaveDuration = 1.25f;
 constexpr float CleaveWindupDuration = .525f;
 // The measured blade crosses the forward arc at about 21% of the montage.
@@ -257,18 +262,24 @@ void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
     if (!Weapon) return;
     const float Duration = Attack.Duration / Weapon->SwordSwingRate;
     const bool bLowSweep = Segment == 0 && Weapon->Id == FAelorInventory::RidgeSword;
-    auto* Montage = MakeActionMontage(*GetMesh(), bLowSweep ? WhirlwindClip : Attack.Clip,
-        Duration, bLowSweep ? RidgeSweepFraction : 1.f);
+    const TCHAR* Clip = bLowSweep ? WhirlwindClip : Attack.Clip;
+    auto* Montage = MakeActionMontage(*GetMesh(), Clip, Duration, bLowSweep ? RidgeSweepFraction : 1.f);
     auto* Anim = GetMesh()->GetAnimInstance();
     if (!Montage || !Anim) return;
     const float ContactStart = bLowSweep ? RidgeSweepContactStart / RidgeSweepFraction : Attack.ContactStart / Attack.Duration;
-    const float ContactEnd = bLowSweep ? RidgeSweepContactEnd / RidgeSweepFraction : Attack.ContactEnd / Attack.Duration;
+    const float ContactEnd = bLowSweep ? RidgeSweepEnd : Attack.ContactEnd / Attack.Duration;
     AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("SwordContactOpen"), ContactStart);
     AddCue(*Montage, EAelorSwordCue::ComboOpen, TEXT("SwordComboOpen"), ContactStart + .06f / Attack.Duration);
-    AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("SwordContactClose"), ContactEnd);
-    AddCue(*Montage, EAelorSwordCue::ComboClose, TEXT("SwordComboClose"), Attack.ComboEnd / Attack.Duration);
+    AddCue(*Montage, bLowSweep ? EAelorSwordCue::RidgeSweepClose : EAelorSwordCue::ContactClose,
+        TEXT("SwordContactClose"), ContactEnd);
+    const float NormalComboEnd = Attack.ComboEnd / Attack.Duration;
+    // Keep the original input deadline after moving the Ridgewarden contact earlier.
+    const float ComboEnd = bLowSweep
+        ? RidgeSweepEnd + (NormalComboEnd - RidgeSweepEnd / RidgeSweepAttackRate) * RidgeSweepRecoveryRate
+        : NormalComboEnd;
+    AddCue(*Montage, EAelorSwordCue::ComboClose, TEXT("SwordComboClose"), ComboEnd);
     Montage->SortNotifies();
-    if (Anim->Montage_Play(Montage, 1.f) <= 0.f) return;
+    if (Anim->Montage_Play(Montage, bLowSweep ? RidgeSweepAttackRate : 1.f) <= 0.f) return;
 
     SwordActionOwner = Anim;
     SwordMontage = Montage;
@@ -288,7 +299,7 @@ void AAelorOpeningPawn::StartSwordSegment(int32 Segment)
     SetActorRotation(FRotator(0, Controller->GetControlRotation().Yaw, 0));
     UAISense_Hearing::ReportNoiseEvent(this, GetActorLocation(), .9f, this, 850.f);
     UE_LOG(LogTemp, Display, TEXT("Aelor: sword=%s started segment=%d duration=%.3f clip=%s anim=%s"),
-        *Weapon->Id.ToString(), Segment + 1, Duration, Attack.Clip, *GetNameSafe(Anim->GetClass()));
+        *Weapon->Id.ToString(), Segment + 1, Duration, Clip, *GetNameSafe(Anim->GetClass()));
 }
 
 void AAelorOpeningPawn::StartLearnedSkill(EAelorSkill Skill)
@@ -360,6 +371,9 @@ void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCu
     switch (Cue)
     {
         case EAelorSwordCue::ContactOpen: bStrikeWindow = bStrikeSamplePending = true; break;
+        case EAelorSwordCue::RidgeSweepClose:
+            if (auto* Anim = SwordActionOwner.Get()) Anim->Montage_SetPlayRate(SwordMontage, RidgeSweepRecoveryRate);
+            [[fallthrough]];
         case EAelorSwordCue::ContactClose: bStrikeWindow = false; EndSwordTrail(false); break;
         case EAelorSwordCue::ComboOpen: bComboWindow = true; break;
         case EAelorSwordCue::ComboClose: bComboWindow = false; break;

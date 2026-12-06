@@ -166,7 +166,8 @@ protected:
     bool CanShowHealth(const AAelorOpeningController& PC, const APawn& Player) const;
     friend class UAelorOpeningHUD;
     void UpdateHealthWidget();
-    void EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale);
+    void EquipMeasuredShield(const FQuat& GripRotationInMesh, float Scale,
+        const FVector& GripOffsetInShield = FVector::ZeroVector);
     virtual void UpdateLocomotionPose(float Speed);
     UPROPERTY() TObjectPtr<UStaticMeshComponent> HeldShield;
     void HitWindow();

@@ -1181,8 +1181,8 @@ bool AAelorOpeningController::StartMeadowBossReveal(AAelorStoneBridgeCaptain& Bo
     FCollisionQueryParams Query(SCENE_QUERY_STAT(MeadowBossRevealCamera), false, Hero);
     Query.AddIgnoredActor(&Boss);
     if (!FrameChapterSubject(BossUpper, Hero->GetActorLocation() - BossUpper,
-        Boss.IsGuardian() ? 425. : 355., Boss.IsGuardian() ? 65. : 28., Query) ||
-        !BeginMeadowCinematic(*Boss.GetLevel(), 53.f)) return false;
+        Boss.IsGuardian() ? 425. : 395., Boss.IsGuardian() ? 65. : 28., Query) ||
+        !BeginMeadowCinematic(*Boss.GetLevel(), Boss.IsGuardian() ? 53.f : 64.f)) return false;
     MeadowBossRevealSubject = &Boss;
     Boss.PlayEncounterReveal();
     if (Boss.IsGuardian())

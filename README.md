@@ -31,7 +31,19 @@ Cycle 71 repairs the Captain’s close-range sword contact and shield grip, then
 
 ### Developer
 
-No summary has been published.
+# Cycle 71 summary
+
+The compiled and loaded candidate repaired Ridgewarden close contact and the CG04a shield fit.
+
+The ordinary 1× Patrol Sword route bought Precision Pierce, defeated the Wyvern, recovered from one Captain defeat, earned one Horn Bow and retained second light at level 20 with 19,160 XP after Continue.
+
+Fire I dealt 36 HP on each confirmed archer impact. The positioned sample recorded four subsequent 5 HP burn ticks. Terrain impact produced zero damage. The ordinary route cleared the patrol after one defeat. Fresh Continue retained Fire I, 23,360 XP, the Final Ruins objective, and the gated Pillar. The positioned unaware route restored movement without losing HP. A second Fire input during cooldown produced no second release.
+
+The final build landed the low Ridgewarden opener on the Slope Hound at 83.79 cm for 44 HP.
+
+Independent verification is pending for both repairs.
+
+Recorded status: `partial`.
 
 ### Tester
 
