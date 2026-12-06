@@ -59,7 +59,9 @@ FSlateFontInfo Font(float Size, bool bDisplay = false)
             {
                 auto& Entry = Composite.FallbackTypeface.Typeface.Fonts.Emplace_GetRef(FName(TEXT("Regular")));
                 Entry.Font = FFontData(CJK);
+#if WITH_EDITORONLY_DATA
                 Composite.MakeDirty();
+#endif
             }
         }
         return FSlateFontInfo(Asset, Size);

@@ -27,6 +27,11 @@
 #include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
 
+namespace AelorArrivalAssets
+{
+extern const TCHAR RiversideHomewardPortal[];
+}
+
 #define LOCTEXT_NAMESPACE "AelorRiverside"
 
 namespace
@@ -361,6 +366,7 @@ void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
             }), -5);
     TArray<FSoftObjectPath> RescuePaths;
     for (const TCHAR* Path : AelorArrivalAssets::RiversideRescue) RescuePaths.Emplace(Path);
+    RescuePaths.Emplace(AelorArrivalAssets::RiversideHomewardPortal);
     RiversideRescueAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(RescuePaths),
         FStreamableDelegate::CreateWeakLambda(this, [this]
         {

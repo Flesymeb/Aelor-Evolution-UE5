@@ -843,18 +843,26 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
             }
         if (!Arrival) return false;
     }
-    // The authored chapter start currently stands at the market. Use the
-    // surveyed exterior road for a fresh campaign, before the gate waypoint.
+    const bool bFreshCampaign = ModeBeforeArrival == EMode::Title && !bContinueRequested && !bArrivalDiagnostic;
     TOptional<FTransform> Exterior;
-    if (ModeBeforeArrival == EMode::Title && !bContinueRequested && !bArrivalDiagnostic &&
-        ArrivalProgress.Ending == EAelorEnding::None)
+    if (bFreshCampaign || ArrivalProgress.Ending != EAelorEnding::None)
     {
+        // Both journeys use the exterior road from ConfigureVillageApproach.
         const FVector Road(600, 460, 0);
+        const FVector TraceStart = Road + FVector(0, 0, 220);
+        const FVector TraceEnd = Road - FVector(0, 0, 70);
+        const ULevel* RetiringLevel = bReturnToVillage && RiversideArrival.IsValid()
+            ? RiversideArrival->GetLevel() : nullptr;
+        FCollisionQueryParams Query(SCENE_QUERY_STAT(VillageExteriorRoad), false, GetPawn());
         FHitResult Floor;
-        if (!GetWorld()->LineTraceSingleByChannel(Floor, Road + FVector(0, 0, 220),
-            Road - FVector(0, 0, 70), ECC_Visibility,
-            FCollisionQueryParams(SCENE_QUERY_STAT(VillageExteriorRoad), false, GetPawn())) ||
-            !Floor.GetActor() || Floor.GetActor()->GetLevel() != Level || Floor.ImpactNormal.Z < .72)
+        while (GetWorld()->LineTraceSingleByChannel(Floor, TraceStart, TraceEnd, ECC_Visibility, Query))
+        {
+            const AActor* Support = Floor.GetActor();
+            if (!Support || !RetiringLevel || Support->GetLevel() != RetiringLevel) break;
+            Query.AddIgnoredActor(Support);
+        }
+        if (!Floor.bBlockingHit || Floor.bStartPenetrating || !Floor.GetActor() ||
+            Floor.GetActor()->GetLevel() != Level || Floor.ImpactNormal.Z < .72)
             return false;
         const FVector Facing = FVector(-400, 400, 0) - Road;
         Exterior.Emplace(Facing.Rotation(), FVector(Floor.ImpactPoint) + FVector(0, 0, 94));

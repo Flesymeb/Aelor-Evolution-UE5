@@ -47,9 +47,6 @@ constexpr int32 LegacyRidgeXP = 55;
 constexpr int32 RidgeXP = 2650;
 const FName RidgeId(TEXT("Village_WatchRidgeGuard"));
 constexpr int32 DropArrows = 3;
-constexpr TCHAR GateEffect[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
-constexpr TCHAR GateShaft[] = TEXT("/Game/ParagonMinions/FX/Meshes/Beams/SM_Recall_PlasmaBeam.SM_Recall_PlasmaBeam");
-constexpr TCHAR GateMaterial[] = TEXT("/Game/Evolution/FX/M_MeadowPillarLight.M_MeadowPillarLight");
 constexpr TCHAR DropMesh[] = TEXT("/Game/Viking_Village_Pack/Meshes/SM_Box_1.SM_Box_1");
 
 template<class T>
@@ -588,75 +585,79 @@ void AAelorOpeningController::PresentVillageGate()
 {
     if (!State.bVillagePortalRestored || !RidgeMarker.IsValid() || VillageGateAssets) return;
     const TWeakObjectPtr<AAelorOpeningLandmark> Gate = RidgeMarker;
-    TArray<FSoftObjectPath> Paths = {FSoftObjectPath(GateEffect), FSoftObjectPath(GateShaft),
-        FSoftObjectPath(GateMaterial)};
+    TArray<FSoftObjectPath> Paths = {FSoftObjectPath(AelorArrivalAssets::ChapterGateSparks),
+        FSoftObjectPath(AelorArrivalAssets::ChapterGateShaft), FSoftObjectPath(AelorArrivalAssets::ChapterGateMaterial)};
     VillageGateAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
         MoveTemp(Paths), FStreamableDelegate::CreateWeakLambda(this, [this, Gate]
         {
             auto* Marker = Gate.Get();
-            auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(GateEffect);
             if (!Marker || Marker != RidgeMarker.Get() || !State.bVillagePortalRestored) return;
-            auto* Root = Marker->GetRootComponent();
-            if (System)
-            {
-#if WITH_EDITOR
-                if (System->NeedsRequestCompile()) System->RequestCompile(false);
-#endif
-                auto* Effect = NewObject<UNiagaraComponent>(Marker, TEXT("MeadowGateSparks"));
-                Effect->SetupAttachment(Root);
-                Effect->SetAutoActivate(false);
-                Effect->SetAsset(System);
-                Effect->SetRelativeLocation(FVector(0, 0, 65));
-                Effect->SetRelativeScale3D(FVector(.55));
-                Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
-                Effect->RegisterComponent();
-                for (const FNiagaraEmitterHandle& Emitter : System->GetEmitterHandles())
-                    if (Emitter.GetName() != FName(TEXT("Sparkle")))
-                        Effect->SetEmitterEnable(Emitter.GetName(), false);
-                Effect->Activate();
-            }
-
-            auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(GateShaft);
-            auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(GateMaterial);
-            if (Mesh && Material)
-            {
-                // The Meadow donor's soft shafts form a narrower doorway at the Village landmark.
-                const FBox Bounds = Mesh->GetBoundingBox();
-                const FVector Size = Bounds.GetSize().ComponentMax(FVector(1));
-                const int32 Longest = Size.GetMax() == Size.Z ? 2 : Size.GetMax() == Size.X ? 0 : 1;
-                FVector Axis = FVector::ZeroVector;
-                Axis[Longest] = 1.;
-                constexpr double Height = 370.;
-                FVector Scale = FVector(195.) / Size;
-                Scale[Longest] = Height / Size[Longest];
-                const FQuat Upright = FQuat::FindBetweenNormals(Axis, FVector::UpVector);
-                for (const double Angle : {0., UE_PI / 3., 2. * UE_PI / 3.})
-                {
-                    const FQuat Rotation = FQuat(FVector::UpVector, Angle) * Upright;
-                    auto* Shaft = NewObject<UStaticMeshComponent>(Marker);
-                    Shaft->SetupAttachment(Root);
-                    Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                    Shaft->SetCanEverAffectNavigation(false);
-                    Shaft->SetCastShadow(false);
-                    Shaft->SetStaticMesh(Mesh);
-                    Shaft->SetMaterial(0, Material);
-                    Shaft->SetRelativeTransform(FTransform(Rotation, FVector(0, 0, Height * .5 - 65.) -
-                        Rotation.RotateVector(Bounds.GetCenter() * Scale), Scale));
-                    Shaft->RegisterComponent();
-                }
-            }
-
-            auto* Light = NewObject<UPointLightComponent>(Marker, TEXT("MeadowGateLamplight"));
-            Light->SetupAttachment(Root);
-            Light->SetRelativeLocation(FVector(0, 0, 60));
-            Light->SetLightColor(FLinearColor(1.f, .55f, .19f));
-            Light->SetIntensity(1900.f);
-            Light->SetAttenuationRadius(540.f);
-            Light->SetCastShadows(false);
-            Light->RegisterComponent();
-            UE_LOG(LogTemp, Display, TEXT("Aelor: restored Meadow Gate sparks=%d shafts=%d"),
-                System != nullptr, Mesh && Material);
+            const bool bReady = PresentChapterGateEffect(*Marker, 195., 370.);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: restored Meadow Gate effect_ready=%d"), bReady);
         }));
+}
+
+bool AAelorOpeningController::PresentChapterGateEffect(AAelorOpeningLandmark& Marker, double Width, double Height)
+{
+    auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(AelorArrivalAssets::ChapterGateSparks);
+    auto* Root = Marker.GetRootComponent();
+    if (System)
+    {
+#if WITH_EDITOR
+        if (System->NeedsRequestCompile()) System->RequestCompile(false);
+#endif
+        auto* Effect = NewObject<UNiagaraComponent>(&Marker, TEXT("ChapterGateSparks"));
+        Effect->SetupAttachment(Root);
+        Effect->SetAutoActivate(false);
+        Effect->SetAsset(System);
+        Effect->SetRelativeLocation(FVector(0, 0, 65));
+        Effect->SetRelativeScale3D(FVector(.55));
+        Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
+        Effect->RegisterComponent();
+        for (const FNiagaraEmitterHandle& Emitter : System->GetEmitterHandles())
+            if (Emitter.GetName() != FName(TEXT("Sparkle")))
+                Effect->SetEmitterEnable(Emitter.GetName(), false);
+        Effect->Activate();
+    }
+
+    auto* Mesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::ChapterGateShaft);
+    auto* Material = AelorArrivalAssets::FindLoaded<UMaterialInterface>(AelorArrivalAssets::ChapterGateMaterial);
+    if (Mesh && Material)
+    {
+        // Cross the authored translucent shafts so the doorway has depth from either side.
+        const FBox Bounds = Mesh->GetBoundingBox();
+        const FVector Size = Bounds.GetSize().ComponentMax(FVector(1));
+        const int32 Longest = Size.GetMax() == Size.Z ? 2 : Size.GetMax() == Size.X ? 0 : 1;
+        FVector Axis = FVector::ZeroVector;
+        Axis[Longest] = 1.;
+        FVector Scale = FVector(Width) / Size;
+        Scale[Longest] = Height / Size[Longest];
+        const FQuat Upright = FQuat::FindBetweenNormals(Axis, FVector::UpVector);
+        for (const double Angle : {0., UE_PI / 3., 2. * UE_PI / 3.})
+        {
+            const FQuat Rotation = FQuat(FVector::UpVector, Angle) * Upright;
+            auto* Shaft = NewObject<UStaticMeshComponent>(&Marker);
+            Shaft->SetupAttachment(Root);
+            Shaft->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Shaft->SetCanEverAffectNavigation(false);
+            Shaft->SetCastShadow(false);
+            Shaft->SetStaticMesh(Mesh);
+            Shaft->SetMaterial(0, Material);
+            Shaft->SetRelativeTransform(FTransform(Rotation, FVector(0, 0, Height * .5 - 65.) -
+                Rotation.RotateVector(Bounds.GetCenter() * Scale), Scale));
+            Shaft->RegisterComponent();
+        }
+    }
+
+    auto* Light = NewObject<UPointLightComponent>(&Marker, TEXT("ChapterGateLamplight"));
+    Light->SetupAttachment(Root);
+    Light->SetRelativeLocation(FVector(0, 0, 60));
+    Light->SetLightColor(FLinearColor(1.f, .55f, .19f));
+    Light->SetIntensity(1900.f);
+    Light->SetAttenuationRadius(540.f);
+    Light->SetCastShadows(false);
+    Light->RegisterComponent();
+    return System && Mesh && Material;
 }
 
 AActor* AAelorOpeningController::RidgeApproachObjective() const

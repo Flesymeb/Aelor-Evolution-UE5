@@ -77,14 +77,17 @@ inline constexpr TCHAR IshaIdle[] = TEXT("/Game/Aelor/Chapters/CH01/SwordTrainin
 inline constexpr TCHAR OrenChains[] = TEXT("/Game/CustomAssets/Spike/SM_SpikeChains_01_N1.SM_SpikeChains_01_N1");
 inline constexpr TCHAR RiversideCore[] = TEXT("/Game/CustomAssets/FX/Candles_FX/SM_FlameCard_01_N1.SM_FlameCard_01_N1");
 inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/CustomAssets/BrassPlate_00/SM_BrassPlate_00_N1.SM_BrassPlate_00_N1");
-inline constexpr TCHAR RiversideReturn[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
+inline constexpr TCHAR ChapterGateSparks[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
+
+inline constexpr TCHAR ChapterGateShaft[] = TEXT("/Game/ParagonMinions/FX/Meshes/Beams/SM_Recall_PlasmaBeam.SM_Recall_PlasmaBeam");
+inline constexpr TCHAR ChapterGateMaterial[] = TEXT("/Game/Evolution/FX/M_MeadowPillarLight.M_MeadowPillarLight");
 
 inline constexpr const TCHAR* RiversideExplorationScore =
     TEXT("/Game/Aelor/Shared/Audio/Chapters/SW_RiverStones.SW_RiverStones");
 inline constexpr const TCHAR* RiversideBossScore =
     TEXT("/Game/Assets/Sounds/Music/Ice_BossBattle01.Ice_BossBattle01");
 inline constexpr const TCHAR* RiversideArrivalCast[] = {OrenMesh, OrenBound, OrenIdle, OrenChains};
-inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, RiversideReturn, BeaconLantern, LampRekindle};
+inline constexpr const TCHAR* RiversideRescue[] = {OrenRelease, BeaconChime, ChapterGateSparks, ChapterGateShaft, ChapterGateMaterial, BeaconLantern, LampRekindle};
 inline constexpr TCHAR OrenWalk[] = TEXT("/Game/Evolution/Characters/Village/Oren/Animations/A_Oren_Walk_Fwd.A_Oren_Walk_Fwd");
 inline constexpr TCHAR ChandlerMesh[] = TEXT("/Game/Evolution/Characters/Village/Chandler/SK_Chandler/SkeletalMeshes/SK_Chandler.SK_Chandler");
 inline constexpr TCHAR ChandlerIdle[] = TEXT("/Game/Evolution/Characters/Village/Chandler/Animations/A_Chandler_Idle.A_Chandler_Idle");

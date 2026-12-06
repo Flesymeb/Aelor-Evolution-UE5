@@ -31,7 +31,13 @@ Cycle 74 advances the verified rescue route through an authored Homeward Gate, a
 
 ### Developer
 
-No summary has been published.
+# Cycle 74 summary
+
+Developer PIE verified the exterior Village Gate arrival across New Game, Homeward, CG10 watch and skip, interruption recovery, arrival write retry, and completed Continue. The campaign retained level 30 and 56,550 XP. ISSUE-0216 is pending independent verification.
+
+The authored portal is translucent. Its faint rim remains open as ISSUE-0217. Win64 compiled. The bound NVMe ran out of space before staging. The final candidate is handoff-ready in Editor with its original player saves.
+
+Recorded status: `partial`.
 
 ### Tester
 

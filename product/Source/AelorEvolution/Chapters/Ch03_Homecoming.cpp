@@ -18,6 +18,13 @@
 #include "NiagaraSystem.h"
 #include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
+#include "UObject/Package.h"
+
+namespace AelorArrivalAssets
+{
+extern const TCHAR RiversideHomewardPortal[] =
+    TEXT("/Game/Niagara/NiagaraSkills/Portal/NS_Portal.NS_Portal");
+}
 
 #define LOCTEXT_NAMESPACE "AelorHomecoming"
 
@@ -123,18 +130,36 @@ void AAelorOpeningController::PresentRiversideReturn()
         Gate->Tags.Add(TEXT("Riverside_HomewardGate"));
         Gate->Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Gate->Solid->SetCanEverAffectNavigation(false);
-        if (auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(AelorArrivalAssets::RiversideReturn))
+        auto* Portal = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(AelorArrivalAssets::RiversideHomewardPortal);
+        bool bEffectReady = false;
+        if (Portal)
         {
-            auto* Effect = NewObject<UNiagaraComponent>(Gate);
+#if WITH_EDITOR
+            if (Portal->NeedsRequestCompile()) Portal->RequestCompile(false);
+#endif
+            auto* Effect = NewObject<UNiagaraComponent>(Gate, TEXT("HomewardPortal"));
             Effect->SetupAttachment(Gate->GetRootComponent());
-            Effect->SetAsset(System);
+            Effect->SetAutoActivate(false);
+            Effect->SetAsset(Portal);
+            Effect->SetRelativeLocation(FVector(0, 0, 70));
+            Effect->SetRelativeScale3D(FVector(.58));
             Effect->SetSystemFixedBounds(FBox(FVector(-450), FVector(450)));
             Effect->RegisterComponent();
+            // Keep the doorway and animated rim. Arena debris does not belong at this safe entrance.
+            Effect->SetEmitterEnable(TEXT("BackgroundFloatingRocks"), false);
+            Effect->SetEmitterEnable(TEXT("FlyingRocks"), false);
+            Effect->Activate();
+            bEffectReady = true;
+        }
+        else
+        {
+            bEffectReady = PresentChapterGateEffect(*Gate, 170., 300.);
         }
         RiversideReturn = Gate;
         PresentRiversideVictoryLoot();
         OnStateChanged.Broadcast();
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward Gate ready at %s"), *Point.ToCompactString());
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward Gate ready at %s effect_ready=%d authored_portal=%d"),
+            *Point.ToCompactString(), bEffectReady, Portal != nullptr);
         return;
     }
     PresentRiversideVictoryLoot();
@@ -189,7 +214,21 @@ void AAelorOpeningController::PresentVillageEpilogue()
     auto* Host = Isha.Get();
     APawn* Hero = GetPawn();
     if (!Host || !Hero) return;
+    VillageHomecomingGateView.Reset();
     Host->Tags.AddUnique(TEXT("Village_Homecoming_Isha"));
+    const FVector Entry = Hero->GetActorLocation();
+    const FVector Road = Hero->GetActorForwardVector().GetSafeNormal2D();
+    const FVector Verge(-Road.Y, Road.X, 0);
+    for (const FVector& Offset : {Road * 460. + Verge * 130., Road * 460. - Verge * 130.,
+        Road * 380. + Verge * 150., Road * 380. - Verge * 150.})
+    {
+        FVector Point;
+        if (FindStandingPoint(*Host, Entry + Offset, Hero, nullptr, Point) &&
+            Host->SetActorLocation(Point, false, nullptr, ETeleportType::TeleportPhysics))
+            break;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Homecoming entry=%s isha=%s"),
+        *Entry.ToCompactString(), *Host->GetActorLocation().ToCompactString());
     const FVector TowardHero = (Hero->GetActorLocation() - Host->GetActorLocation()).GetSafeNormal2D();
     const FVector Side(-TowardHero.Y, TowardHero.X, 0);
     auto* Mesh = AelorArrivalAssets::FindLoaded<USkeletalMesh>(AelorArrivalAssets::OrenMesh);
@@ -239,6 +278,26 @@ void AAelorOpeningController::PresentVillageEpilogue()
     }
 
     if (State.Ending == EAelorEnding::Complete) return;
+
+    if (State.Ending == EAelorEnding::ReunionPending)
+    {
+        for (const auto& Waypoint : VillageApproach)
+        {
+            const auto* Gate = Waypoint.Get();
+            if (!Gate || !Gate->ActorHasTag(TEXT("CH01ApproachVillageGate"))) continue;
+            // Hold the opening approach and gate in one frame before cutting to the reunion.
+            const FVector AimAtGate = Gate->GetActorLocation() + FVector(0, 0, 85);
+            FCollisionQueryParams GateQuery(SCENE_QUERY_STAT(VillageHomecomingGate), false, Hero);
+            GateQuery.AddIgnoredActor(Host);
+            if (Oren) GateQuery.AddIgnoredActor(Oren);
+            const FVector GateCoverage[] = {Entry + FVector(0, 0, 45)};
+            if (FrameChapterSubject(AimAtGate, -Road, FVector::Dist2D(Entry, AimAtGate) + 250.,
+                130., GateQuery, GateCoverage, {}, true))
+                VillageHomecomingGateView.Emplace((AimAtGate - MeadowCameraStart).Rotation(), MeadowCameraStart);
+            break;
+        }
+    }
+
     const FVector IshaFocus = Host->GetActorLocation() + FVector(0, 0, 48);
     const FVector OrenFocus = Oren ? Oren->GetActorLocation() + FVector(0, 0, 48) : IshaFocus;
     const FVector CastFocus[] = {IshaFocus, OrenFocus};
@@ -263,7 +322,11 @@ void AAelorOpeningController::PresentVillageEpilogue()
         BeginMeadowCinematic(*Host->GetLevel(), 55.f);
     if (bVillageReunionShot)
     {
-        if (MeadowCinematicOverlay)
+        if (VillageHomecomingGateView.IsSet())
+        {
+            if (auto* Camera = MeadowCamera.Get()) Camera->SetActorTransform(VillageHomecomingGateView.GetValue());
+        }
+        else if (MeadowCinematicOverlay)
             MeadowCinematicOverlay->SetCaption(LOCTEXT("IshaReunion", "Isha: Father! I kept a lamp burning for you."));
         bVillageCreditsShown = false;
         if (State.Ending == EAelorEnding::CreditsPending)
@@ -440,12 +503,21 @@ void AAelorOpeningController::PresentVillageCredits()
 
 void AAelorOpeningController::TickVillageReunion(float PreviousElapsed)
 {
-    if (PreviousElapsed < .25f && MeadowShotElapsed >= .25f)
+    const float GateBeat = VillageHomecomingGateView.IsSet() ? 2.5f : 0.f;
+    const float Previous = PreviousElapsed - GateBeat;
+    const float Elapsed = MeadowShotElapsed - GateBeat;
+    if (Previous < 0.f && Elapsed >= 0.f)
+    {
+        if (MeadowCinematicOverlay)
+            MeadowCinematicOverlay->SetCaption(LOCTEXT("IshaReunion", "Isha: Father! I kept a lamp burning for you."));
+        if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+    }
+    if (Previous < .25f && Elapsed >= .25f)
     {
         const bool bPlayed = PlayReunionClip(Isha.Get(), AelorArrivalAssets::IshaReach, false);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG10 Isha reaches out played=%d"), bPlayed);
     }
-    if (PreviousElapsed < 2.75f && MeadowShotElapsed >= 2.75f)
+    if (Previous < 2.75f && Elapsed >= 2.75f)
     {
         PlayReunionClip(Isha.Get(), AelorArrivalAssets::IshaLowerHand, false);
         const bool bPlayed = PlayReunionClip(VillageOren.Get(), AelorArrivalAssets::OrenReunion, false);
@@ -453,7 +525,7 @@ void AAelorOpeningController::TickVillageReunion(float PreviousElapsed)
             MeadowCinematicOverlay->SetCaption(LOCTEXT("OrenReunion", "Oren: I saw it, Isha. It brought me home."));
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG10 Oren responds played=%d"), bPlayed);
     }
-    if (PreviousElapsed < 4.8f && MeadowShotElapsed >= 4.8f)
+    if (Previous < 4.8f && Elapsed >= 4.8f)
     {
         const auto* Host = Isha.Get();
         const auto* Quartermaster = VillageResidents.IsValidIndex(0) ? VillageResidents[0].Get() : nullptr;
@@ -485,13 +557,13 @@ void AAelorOpeningController::TickVillageReunion(float PreviousElapsed)
             if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(WelcomeRoles[0].Line);
         }
     }
-    if (PreviousElapsed < 6.25f && MeadowShotElapsed >= 6.25f && MeadowCinematicOverlay &&
+    if (Previous < 6.25f && Elapsed >= 6.25f && MeadowCinematicOverlay &&
         VillageResidents.IsValidIndex(1) && VillageResidents[1].IsValid())
     {
         if (const auto* Host = Isha.Get()) GreetVillageResident(1, *Host);
         MeadowCinematicOverlay->SetCaption(WelcomeRoles[1].Line);
     }
-    if (MeadowShotElapsed >= 8.f) PresentVillageCredits();
+    if (Elapsed >= 8.f) PresentVillageCredits();
 }
 
 void AAelorOpeningController::RestoreVillageReunionPoses()

@@ -541,6 +541,7 @@ private:
     void LockOldRiverside();
     void PresentRiversideArrival(bool bDirect);
     bool SaveRiversideProgress();
+    bool PresentChapterGateEffect(AAelorOpeningLandmark& Marker, double Width, double Height);
     void PresentRiversideReturn();
     void UseRiversideReturn();
     bool CommitVillageReturn(const FOpeningState& Progress);
@@ -594,6 +595,7 @@ private:
     double HomewardRetirementDeadline = 0.;
     bool bVillageReunionShot = false;
     bool bVillageCreditsShown = false;
+    TOptional<FTransform> VillageHomecomingGateView;
     TWeakObjectPtr<AAelorOpeningLandmark> RiversideReturn;
     TWeakObjectPtr<AAelorOpeningLandmark> VillageOren;
     TArray<TWeakObjectPtr<AAelorOpeningLandmark>> VillageResidents;
