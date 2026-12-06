@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 181 | 192 |
+| 13 | 183 | 196 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 64 is partial. Both Village repairs passed their original retests. Guardian, final beacon, grounded Riverside arrival, two-phase Rampage victory, and Homecoming were observed in PIE. Four distinct defects were submitted. Earned Slope and Forest clears remain outstanding in independent play, and CG01 audio evidence is incomplete.
+
+Recorded status: `partial`.
 
 </details>
 
