@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 191 | 202 |
+| 11 | 193 | 204 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 68 QA is partial. Independent PIE verified the CG01 Resume and CG10 reunion retests. The CG01 stall was isolated to synchronous focus recovery in the replay probe. Four 1× Slope attempts peaked at two defeats. A copied post-fight journal separately verified CG05, level 15 and fresh Continue at Lamps 1/3. Heavy Cleave and the drawn sword each obscured a live camera view. Both defects were submitted. Shared saves and monitor audio were restored.
+
+Recorded status: `partial`.
 
 </details>
 
