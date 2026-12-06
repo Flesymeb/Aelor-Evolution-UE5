@@ -6,6 +6,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Chapters/Ch01_Outpost.h"
 #include "Components/AudioComponent.h"
+#include "HAL/PlatformTime.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -267,7 +268,15 @@ void AAelorOpeningController::AddressIsha(bool bCommission)
         {
             bVillageCommissionShot = true;
             const FVector TowardLens = (MeadowCameraStart - HostCenter).GetSafeNormal2D();
-            const FVector Facing = (BetweenActors + TowardLens * .48).GetSafeNormal2D();
+            const FVector Facing = (TowardLens + BetweenActors * .42).GetSafeNormal2D();
+            const FVector LensFromHero = (MeadowCameraStart - HeroCenter).GetSafeNormal2D();
+            if (FVector::DotProduct(Hero->GetActorForwardVector(), LensFromHero) < .25)
+            {
+                // Turn the receiving shoulder into view on the alternate market angle.
+                const FVector ReceivingFacing = (LensFromHero - BetweenActors * .58).GetSafeNormal2D();
+                if (APawn* ReceivingHero = GetPawn())
+                    ReceivingHero->SetActorRotation(ReceivingFacing.Rotation());
+            }
             const FVector ShoulderRight = (Host->Person->GetSocketLocation(TEXT("upperarm_r")) -
                 Host->Person->GetSocketLocation(TEXT("upperarm_l"))).GetSafeNormal2D();
             const FVector MeshForward = FVector::CrossProduct(ShoulderRight, FVector::UpVector);
@@ -527,16 +536,18 @@ void AAelorOpeningController::PresentVillageRaid()
         return;
     }
     bVillageRaidShot = true;
-    if (auto* Camera = MeadowCamera.Get())
-        if (auto* Ambience = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::VillageRaidAmbience))
+    VillageRaidLastTickTime = FPlatformTime::Seconds();
+    if (auto* Ambience = AelorArrivalAssets::FindLoaded<USoundBase>(AelorArrivalAssets::VillageRaidAmbience))
+    {
+        // The raid bed follows the scene clock. Camera cuts only move spatial effects.
+        VillageRaidBed = UGameplayStatics::CreateSound2D(this, Ambience, .84f, 1.f, 0.f, nullptr, false, false);
+        if (VillageRaidBed)
         {
-            if (auto* Track = UGameplayStatics::SpawnSoundAttached(Ambience, Camera->GetRootComponent(),
-                NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, .84f))
-            {
-                Track->SetUISound(false);
-                UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 ambience started cue=%s"), *Ambience->GetName());
-            }
+            VillageRaidBed->SetUISound(false);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 ambience staged cue=%s duration=%.2f"),
+                *Ambience->GetName(), Ambience->GetDuration());
         }
+    }
     if (MeadowCinematicOverlay)
         MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidStart", "Oren! Get back from the road!"));
     UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 start oren=%d captor=%d"), RaidOren.IsValid(), RaidCaptor.IsValid());
@@ -548,6 +559,23 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
     auto* Host = Isha.Get();
     if (!Camera || !Host) return;
     const auto Crossed = [&](float Time) { return PreviousElapsed < Time && MeadowShotElapsed >= Time; };
+    constexpr float RaidBedStart = .35f;
+    constexpr float ExteriorCut = 13.15f;
+    const double Now = FPlatformTime::Seconds();
+    const double WallDelta = Now - VillageRaidLastTickTime;
+    const double ShotDelta = MeadowShotElapsed - PreviousElapsed;
+    VillageRaidLastTickTime = Now;
+    const bool bAudioRanAhead = WallDelta - ShotDelta > .45;
+    if (IsValid(VillageRaidBed) && MeadowShotElapsed >= RaidBedStart && MeadowShotElapsed < ExteriorCut &&
+        (Crossed(RaidBedStart) || bAudioRanAhead))
+    {
+        // Streaming can stall the scene clock while the audio device continues.
+        // Resume at the shot position as soon as the scene starts advancing again.
+        const float CueTime = MeadowShotElapsed - RaidBedStart;
+        VillageRaidBed->Play(CueTime);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: CG01 ambience cue_time=%.2f elapsed=%.2f resync=%d"),
+            CueTime, MeadowShotElapsed, bAudioRanAhead);
+    }
     if (Crossed(1.8f))
     {
         PlayVillageClip(RaidCaptor.Get(), AelorArrivalAssets::GuardAttack, false);
@@ -649,7 +677,6 @@ void AAelorOpeningController::TickVillageRaid(float PreviousElapsed)
         if (MeadowCinematicOverlay)
             MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorOpening", "RaidOath", "Isha: Aelor will come. I'll meet him at the market."));
     }
-    constexpr float ExteriorCut = 13.15f;
     if (Crossed(ExteriorCut) && !VillageRaidHandbackView.GetLocation().IsNearlyZero())
     {
         Camera->SetActorTransform(VillageRaidHandbackView);
@@ -677,6 +704,12 @@ void AAelorOpeningController::FinishVillageRaid()
 {
     const bool bWasPlaying = bVillageRaidShot;
     bVillageRaidShot = false;
+    if (IsValid(VillageRaidBed))
+    {
+        VillageRaidBed->Stop();
+        VillageRaidBed->DestroyComponent();
+    }
+    VillageRaidBed = nullptr;
     if (IsValid(VillageRaidImpact))
     {
         VillageRaidImpact->Stop();

@@ -31,7 +31,9 @@ Cycle 66 targets continuous CG01 escort audio, a readable lamp exchange with tex
 
 ### Developer
 
-No summary has been published.
+Cycle 66 compiled, loaded and self-tested the revised opening. CG01 retained its audio through escort, reaction, pause and an injected stall, then cleared on skip or handback. Both market approaches kept Isha and the lamp readable, and the Chandler rendered textured. Riverside switched between exploration and Rampage scores. Oren’s civilian costume and earned Slope first light remain open for follow-up.
+
+Recorded status: `partial`.
 
 ### Tester
 

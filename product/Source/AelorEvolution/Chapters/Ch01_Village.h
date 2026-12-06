@@ -560,6 +560,8 @@ private:
     mutable double VillageDetourCheckedAt = -1.;
     TOptional<FVector> FindVillageMarketDetour() const;
     bool bVillageRaidShot = false;
+    UPROPERTY() TObjectPtr<UAudioComponent> VillageRaidBed;
+    double VillageRaidLastTickTime = 0.;
     UPROPERTY() TObjectPtr<UAudioComponent> VillageRaidImpact;
     FTransform VillageRaidHandbackView;
     bool bVillageRaidExteriorFrame = false;
