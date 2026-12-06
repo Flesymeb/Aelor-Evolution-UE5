@@ -221,7 +221,7 @@ public:
     void PlayContact(const FVector& At, bool bSolid);
     void ReactToMeadowHit(const FVector& Origin);
     void SetMeadowCameraTreatment(bool bEnabled);
-    bool BeginLampLift();
+    bool BeginLampLift(bool bHideDrawnSword = false);
     void TickLampLift(float Elapsed);
     void EndLampLift();
     virtual void Tick(float DeltaSeconds) override;
@@ -293,6 +293,7 @@ private:
     UPROPERTY(VisibleAnywhere) TObjectPtr<UAelorPatrolBladeComponent> Sword;
     UPROPERTY() TObjectPtr<UStaticMeshComponent> CinematicLamp;
     UPROPERTY() TObjectPtr<USceneComponent> CinematicLampGrip;
+    bool bRestoreLampLiftSword = false;
     float LampLiftDuration = 0.f;
     UPROPERTY() TObjectPtr<UInputMappingContext> Mapping;
     UPROPERTY() TObjectPtr<UInputAction> MoveAction;

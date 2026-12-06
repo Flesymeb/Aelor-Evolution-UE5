@@ -31,7 +31,13 @@ Cycle 69 targets an earned four-enemy Slope clear and a durable first light. It 
 
 ### Developer
 
-No summary has been published.
+# Cycle 69 Developer summary
+
+The final Win64 Editor build loaded five modules. Heavy Cleave dealt 71 HP at both target resolutions, with a short readable burst. CG05 watch and skip restored the selected weapon. Both defects are pending Tester verification.
+
+Fresh Continue retained Lamps 1/3 and Precision Pierce eligibility from a copied post-fight journal. Earned attempts peaked at two of four defeats.
+
+Recorded status: `partial`.
 
 ### Tester
 

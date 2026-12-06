@@ -77,6 +77,13 @@ UNiagaraComponent* AAelorOpeningPawn::PlaySkillEffect(const TCHAR* Path, const F
         FVector(Scale), false, false);
     if (!Effect) return nullptr;
     Effect->SetSystemFixedBounds(FBox(FVector(-650.f), FVector(650.f)));
+    if (FCString::Strcmp(Path, AelorSkillEffects::Cleave) == 0)
+    {
+        // Keep the authored ground trace, wave and sparks. The launched stone
+        // meshes and smoke can fill the shoulder camera at melee distance.
+        Effect->SetEmitterEnable(TEXT("Mesh2"), false);
+        Effect->SetEmitterEnable(TEXT("Smoke"), false);
+    }
     const bool bFire = FCString::Strcmp(Path, AelorSkillEffects::FireFlight) == 0 ||
         FCString::Strcmp(Path, AelorSkillEffects::FireHit) == 0;
     if (bFire)

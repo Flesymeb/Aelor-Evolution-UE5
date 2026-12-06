@@ -950,6 +950,9 @@ float AAelorMeadowGuard::WindupReach() const
 {
     if (Role == EMeadowTacticalRole::Hound && Attack) return 360.f;
     if (Role == EMeadowTacticalRole::Shield && ChargeWindup && Jog) return 475.f;
+    // Start the Slope sentry's stationary exchange within the player's
+    // blade reach on the incline. The actual contact test stays unchanged.
+    if (MeadowId == TEXT("Meadow_Sentry01")) return 120.f;
     return AttackReach();
 }
 
@@ -988,7 +991,11 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
     if (Now < AttackAfter || IsRecovering() || !ClearSight(*this, Target) ||
         (Opening && !Opening->CanBeginMeadowGuardAttack(*this))) return false;
     const double Distance = FVector::Dist2D(Target.GetActorLocation(), GetActorLocation());
-    bCommittedWindup = (Role == EMeadowTacticalRole::Hound && Attack) ||
+    const bool bHound = Role == EMeadowTacticalRole::Hound;
+    // The Slope hound bites when already close and saves the moving pounce
+    // for an approach. Both attacks still reserve the squad's melee token.
+    const bool bCloseSlopeHound = MeadowId == TEXT("Meadow_SlopeHound") && Distance <= 145.f;
+    bCommittedWindup = (bHound && Attack && !bCloseSlopeHound) ||
         (Role == EMeadowTacticalRole::Shield && ChargeWindup && Jog && Distance > AttackReach() - 8.f);
     const bool bArcher = Role == EMeadowTacticalRole::Archer;
     if (!bArcher)
@@ -998,7 +1005,6 @@ bool AAelorMeadowGuard::TryWindup(APawn& Target)
     }
     SetActorRotation(FRotator(0, (Target.GetActorLocation() - GetActorLocation()).Rotation().Yaw, 0));
     GetCharacterMovement()->StopMovementImmediately();
-    const bool bHound = Role == EMeadowTacticalRole::Hound;
     const float Windup = bCommittedWindup ? (bHound ? .39f : .67f) : bArcher ? .72f : .56f;
     const float Duration = bCommittedWindup ? Windup + .56f : bArcher ? 1.42f : 1.18f;
     // The Watch is the first sustained melee test. After its committed swing,
@@ -1078,7 +1084,7 @@ void AAelorMeadowGuard::HitWindow()
         if (Arrow) Arrow->LaunchEnemy(*this, *ProjectileMesh, (Target->GetActorLocation() - Origin).GetSafeNormal() * 2350.f, 12);
         return;
     }
-    ApplyAttackContact(*Target, IsOutpostGuard() ? 16 : 14, true);
+    ApplyAttackContact(*Target, IsOutpostGuard() || Role == EMeadowTacticalRole::Hound ? 16 : 14, true);
 }
 
 bool AAelorMeadowGuard::ApplyAttackContact(APawn& Target, int32 Damage, bool bBlockable)

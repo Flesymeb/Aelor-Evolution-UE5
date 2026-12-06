@@ -10,8 +10,9 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 
-bool AAelorOpeningPawn::BeginLampLift()
+bool AAelorOpeningPawn::BeginLampLift(bool bHideDrawnSword)
 {
+    if (CinematicLamp) return false;
     const FName Hand(TEXT("hand_l"));
     auto* HeroMesh = GetMesh();
     const auto* Rig = HeroMesh->GetSkeletalMeshAsset();
@@ -43,6 +44,8 @@ bool AAelorOpeningPawn::BeginLampLift()
     LampLiftDuration = Lift->GetPlayLength() * .40f;
     HeroMesh->PlayAnimation(Lift, false);
     HeroMesh->SetPlayRate(0.f);
+    bRestoreLampLiftSword = bHideDrawnSword && Sword->IsVisible();
+    if (bRestoreLampLiftSword) SetSwordVisible(false);
     if (bBowActive) Bow->SetVisibility(false);
     TickLampLift(0.f);
     return true;
@@ -64,6 +67,11 @@ void AAelorOpeningPawn::EndLampLift()
     CinematicLamp = nullptr;
     CinematicLampGrip->DestroyComponent();
     CinematicLampGrip = nullptr;
+    if (bRestoreLampLiftSword)
+    {
+        bRestoreLampLiftSword = false;
+        SetSwordVisible(true);
+    }
     if (bBowActive) SetBowActive(true);
     if (auto* Anim = AelorArrivalAssets::FindLoaded<UClass>(AelorArrivalAssets::TravelAnim))
         GetMesh()->SetAnimInstanceClass(Anim);
@@ -104,7 +112,7 @@ bool AAelorOpeningController::StartSlopeRekindle(AAelorMeadowBeacon& Beacon)
     auto* Hero = GetPawn<AAelorOpeningPawn>();
     bSlopeLampShot = BeginMeadowCinematic(*Beacon.GetLevel(), 49.f);
     if (!bSlopeLampShot) return false;
-    if (!Hero->BeginLampLift()) UE_LOG(LogTemp, Warning, TEXT("Aelor: CG05 lamp lift assets or socket unavailable"));
+    if (!Hero->BeginLampLift(true)) UE_LOG(LogTemp, Warning, TEXT("Aelor: CG05 lamp lift assets or socket unavailable"));
     UE_LOG(LogTemp, Display, TEXT("Aelor: CG05 Slope rekindle started"));
     return true;
 }

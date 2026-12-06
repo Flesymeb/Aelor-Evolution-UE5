@@ -36,6 +36,14 @@ constexpr TCHAR GuardClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animatio
 
 constexpr TCHAR WhirlwindClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Ability_E.Ability_E");
 constexpr TCHAR CleaveClip[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/Animation/Attack_A_Slow.Attack_A_Slow");
+constexpr float CleaveDuration = 1.25f;
+constexpr float CleaveWindupDuration = .525f;
+// The measured blade crosses the forward arc at about 21% of the montage.
+constexpr float CleaveContactStart = .185f;
+constexpr float CleaveContactEnd = .264f;
+constexpr float CleaveWindupRate = CleaveDuration * CleaveContactStart / CleaveWindupDuration;
+constexpr float CleaveFollowThroughRate = CleaveDuration * (1.f - CleaveContactStart) /
+    (CleaveDuration - CleaveWindupDuration);
 
 struct FLightAttack
 {
@@ -296,7 +304,7 @@ void AAelorOpeningPawn::StartLearnedSkill(EAelorSkill Skill)
     const bool bCleave = Skill == EAelorSkill::Cleave;
     const bool bWhirlwind = Skill == EAelorSkill::Whirlwind;
     const TCHAR* Clip = bCleave ? CleaveClip : bWhirlwind ? WhirlwindClip : GuardClip;
-    const float Duration = bCleave ? 1.25f : bWhirlwind ? 1.10f : Skill == EAelorSkill::Fire ? .90f : .76f;
+    const float Duration = bCleave ? CleaveDuration : bWhirlwind ? 1.10f : Skill == EAelorSkill::Fire ? .90f : .76f;
     PrimeSwordAssets();
     RestoreTravelPose();
     auto* Montage = MakeActionMontage(*GetMesh(), Clip, Duration);
@@ -304,11 +312,11 @@ void AAelorOpeningPawn::StartLearnedSkill(EAelorSkill Skill)
     if (!Montage || !Anim) return;
     if (bCleave)
     {
-        AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("CleaveContactOpen"), .42f);
-        AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("CleaveContactClose"), .68f);
+        AddCue(*Montage, EAelorSwordCue::ContactOpen, TEXT("CleaveContactOpen"), CleaveContactStart);
+        AddCue(*Montage, EAelorSwordCue::ContactClose, TEXT("CleaveContactClose"), CleaveContactEnd);
         Montage->SortNotifies();
     }
-    if (Anim->Montage_Play(Montage, 1.f) <= 0.f) return;
+    if (Anim->Montage_Play(Montage, bCleave ? CleaveWindupRate : 1.f) <= 0.f) return;
 
     ActiveTechnique = Skill;
     TechniqueBeat = 0;
@@ -350,9 +358,10 @@ void AAelorOpeningPawn::OnSwordNotify(const UAnimMontage* Montage, EAelorSwordCu
         if (ActiveTechnique == EAelorSkill::Cleave)
         {
             UE_LOG(LogTemp, Display, TEXT("Aelor: Heavy Cleave contact window opened"));
+            if (auto* Anim = SwordActionOwner.Get()) Anim->Montage_SetPlayRate(SwordMontage, CleaveFollowThroughRate);
             SkillReadyAt[static_cast<uint8>(ActiveTechnique)] = GetWorld()->GetTimeSeconds() + AelorSkill(ActiveTechnique).Cooldown;
             PlaySkillEffect(AelorSkillEffects::Cleave, GetActorLocation() + GetActorForwardVector() * 140. -
-                FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), GetActorRotation(), .65f, .65f);
+                FVector(0, 0, GetCapsuleComponent()->GetScaledCapsuleHalfHeight()), GetActorRotation(), .52f, .42f);
         }
         PreviousBladeHeel = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeHeel);
         PreviousBladeTip = Sword->GetSocketLocation(UAelorPatrolBladeComponent::BladeTip);
