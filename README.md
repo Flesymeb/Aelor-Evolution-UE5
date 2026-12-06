@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 70</summary>
+
+
+### Planner
+
+Cycle 70 advances from earned Slope to the Windgap Wyvern, the Stone Bridge Captain and a persistent Lamps 2/3 checkpoint. The repair batch targets Wyvern perception, the CG05 bowstring, Ridgewarden contact against the Slope Hound, and locked skill cost clearance.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 69</summary>
 
 
