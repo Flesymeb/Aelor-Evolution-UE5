@@ -41,7 +41,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 74 verified the Homeward ending and completed Continue at the opening Village Gate, including save-write retry and recovery from reunion or credits interruption. Tester submitted a closure for ISSUE-0216, a reopen for the intermittent long Riverside Continue, and an update to the faint portal rim issue. An earned 1× Rampage win took 28.58 seconds from first hit. Audio continuity and Win64 packaged play remain open.
+
+Recorded status: `partial`.
 
 </details>
 
