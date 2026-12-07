@@ -546,7 +546,8 @@ void UChapterDirectorSubsystem::PollTransition()
                     Nav ? *Nav->GetClass()->GetPathName() : TEXT("none"),
                     Config ? *Config->NavigationSystemClass.ToString() : TEXT("none"));
             }
-            if (PendingId == RiversideId && ActiveId == MeadowId) RaiseRiversideRegistrationBudget();
+            // Title Continue waits on the same Riverside component registration as the Pillar.
+            if (PendingId == RiversideId) RaiseRiversideRegistrationBudget();
             Stream->SetShouldBeVisible(true);
             RecordTravelStage(TEXT("registration_requested"), PendingId, PendingTravelId, TravelStartedAt);
             UE_LOG(LogTemp, Display, TEXT("Aelor: chapter registration requested id=%s ms=%.1f"),

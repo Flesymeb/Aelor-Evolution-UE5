@@ -31,7 +31,11 @@ Cycle 75 prioritizes recovering Win64 packaging on the bound NVMe, then fixes th
 
 ### Developer
 
-No summary has been published.
+# Cycle 75 summary
+
+The Editor loaded the Riverside Continue budget change and the wider Homeward Gate rim. The 1× earned fight took 29.44 game seconds and preserved the Level 30 cap after rescue. The cold Continue still hit a 3.41-second frame gap. The Win64 Development compile passed. C: capacity, long output paths and legacy widget errors blocked cook and staging. Continuous audio and 1080p High combat still need evidence.
+
+Recorded status: `partial`.
 
 ### Tester
 
