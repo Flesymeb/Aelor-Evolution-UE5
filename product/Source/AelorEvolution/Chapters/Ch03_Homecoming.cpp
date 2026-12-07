@@ -404,6 +404,13 @@ void AAelorOpeningController::StageVillageWelcome(AAelorOpeningLandmark& Host, c
                 }
             }
             Resident->Person->SetRelativeLocation(FVector(0, 0, -90));
+            if (ResidentRole.Mesh == AelorArrivalAssets::HerbalistMesh)
+            {
+                // Morigesh's weapon is skinned into the mesh. Keep both weapon
+                // bones hidden for civilian idle, raid reaction and greeting.
+                Resident->Person->HideBoneByName(TEXT("weapon_l"), PBO_None);
+                Resident->Person->HideBoneByName(TEXT("weapon_r"), PBO_None);
+            }
             PlayReunionClip(Resident, ResidentRole.Idle, true);
             VillageResidents[Index] = Resident;
             UE_LOG(LogTemp, Display, TEXT("Aelor: Village welcome role=%s at %s"), ResidentRole.Tag, *Point.ToCompactString());

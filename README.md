@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>75 adopted updates · Rounds 2–78 (harness · tools · skills · prompts)</summary>
+<summary>76 adopted updates · Rounds 2–79 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 79 | `harness` | Add operator_interrupted to the digest when the recorded failed outcome and hash-bound pause settlement match the... |
 | 78 | `harness` | Publish journal transitions via the existing fsynced atomic writer |
 | 78 | `tool+skill` | Prioritized DrvFS source slices, high-churn brief passthrough, 8-cell viewport sweep, and combat log telemetry |
 | 77 | `harness` | Allow up to 100 seconds of confirmation after a newly dispatched quit |
@@ -118,7 +119,11 @@ Cycle 79 targets six Riverside and Village release defects and proposes a contin
 
 ### Developer
 
-No summary has been published.
+# Cycle 79 summary
+
+Win64 Development staged and launched. The Herbalist greeting, civilian eye shaders and Riverside Lumen repair are pending independent verification. CG09 played through in PIE. Homeward latency, cold Pillar streaming and the 60 FPS Rampage target remain open. A continuous packaged three-chapter clear, matched eye close-ups, listener-side audio and Shipping remain pending.
+
+Recorded status: `partial`.
 
 ### Tester
 

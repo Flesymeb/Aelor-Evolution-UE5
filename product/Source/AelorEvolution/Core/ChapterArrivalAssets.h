@@ -94,9 +94,9 @@ inline constexpr TCHAR ChandlerIdle[] = TEXT("/Game/Evolution/Characters/Village
 inline constexpr TCHAR ChandlerGreeting[] = TEXT("/Game/Evolution/Characters/Village/Chandler/Animations/A_Chandler_Emote_Laugh.A_Chandler_Emote_Laugh");
 inline constexpr TCHAR ChandlerAlarm[] = TEXT("/Game/Evolution/Characters/Village/Chandler/Animations/A_Chandler_Stunned_Start.A_Chandler_Stunned_Start");
 inline constexpr TCHAR HerbalistMesh[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Skins/NorthernMystic/Meshes/Morigesh_NorthernMystic.Morigesh_NorthernMystic");
-inline constexpr TCHAR HerbalistIdle[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Animations/Idle_Short.Idle_Short");
+inline constexpr TCHAR HerbalistIdle[] = TEXT("/Game/Evolution/Characters/Village/Herbalist/Animations/A_Herbalist_Idle.A_Herbalist_Idle");
 inline constexpr TCHAR HerbalistAlarm[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Animations/Stun_Start.Stun_Start");
-inline constexpr TCHAR HerbalistWelcome[] = TEXT("/Game/ParagonMorigesh/Characters/Heroes/Morigesh/Animations/Idle_MainMenu.Idle_MainMenu");
+inline constexpr TCHAR HerbalistWelcome[] = TEXT("/Game/Evolution/Characters/Village/Herbalist/Animations/A_Herbalist_Emote_Laugh.A_Herbalist_Emote_Laugh");
 inline constexpr const TCHAR* VillageCivilians[] = {ChandlerMesh, ChandlerIdle, ChandlerAlarm, ChandlerGreeting,
     HerbalistMesh, HerbalistIdle, HerbalistAlarm, HerbalistWelcome};
 inline constexpr TCHAR QuartermasterMesh[] = TEXT("/Game/ParagonGideon/Characters/Heroes/Gideon/Meshes/Gideon.Gideon");

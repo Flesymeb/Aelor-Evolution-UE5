@@ -21,6 +21,7 @@
 #include "MaterialShaderPrecompileMode.h"
 #include "Materials/MaterialInterface.h"
 #include "GameFramework/PlayerStart.h"
+#include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "LevelInstance/LevelInstanceSubsystem.h"
 #include "NavigationSystem.h"
@@ -157,6 +158,13 @@ AAelorMeadowBeacon* SpawnRiversidePickup(ULevel& Level, const APlayerStart& Star
         *Tag.ToString(), Reserved, Unsupported, Obstructed);
     return nullptr;
 }
+
+constexpr int32 RiversideLumenAtlasSize = 4608;
+
+IConsoleVariable* FindLumenAtlasSize()
+{
+    return IConsoleManager::Get().FindConsoleVariable(TEXT("r.LumenScene.SurfaceCache.AtlasSize"));
+}
 }
 
 AAelorRiversideLookout::AAelorRiversideLookout()
@@ -164,6 +172,41 @@ AAelorRiversideLookout::AAelorRiversideLookout()
     Kind = EOpeningLandmark::RiversideLookout;
     Solid->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Solid->SetCanEverAffectNavigation(false);
+}
+
+void AAelorRiversideLookout::BeginPlay()
+{
+    Super::BeginPlay();
+    if (IsNetMode(NM_DedicatedServer)) return;
+
+    auto& Console = IConsoleManager::Get();
+    const IConsoleVariable* Quality = Console.FindConsoleVariable(TEXT("sg.GlobalIlluminationQuality"));
+    IConsoleVariable* AtlasSize = FindLumenAtlasSize();
+    if (!Quality || Quality->GetInt() < 2 || !AtlasSize || AtlasSize->GetInt() >= RiversideLumenAtlasSize ||
+        (AtlasSize->GetFlags() & ECVF_SetByMask) >= ECVF_SetByCommandline) return;
+
+    // The Homeward view exceeds High's default atlas while the arena and
+    // riverbanks share the cache. Keep the larger atlas scoped to this level.
+    PreviousLumenAtlasSize = AtlasSize->GetInt();
+    AtlasSize->SetWithCurrentPriority(RiversideLumenAtlasSize);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Lumen atlas %d -> %d"),
+        PreviousLumenAtlasSize.GetValue(), AtlasSize->GetInt());
+}
+
+void AAelorRiversideLookout::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (PreviousLumenAtlasSize.IsSet())
+    {
+        if (IConsoleVariable* AtlasSize = FindLumenAtlasSize();
+            AtlasSize && AtlasSize->GetInt() == RiversideLumenAtlasSize &&
+            (AtlasSize->GetFlags() & ECVF_SetByMask) < ECVF_SetByCommandline)
+        {
+            AtlasSize->SetWithCurrentPriority(PreviousLumenAtlasSize.GetValue());
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Lumen atlas restored to %d"), AtlasSize->GetInt());
+        }
+        PreviousLumenAtlasSize.Reset();
+    }
+    Super::EndPlay(EndPlayReason);
 }
 
 bool AAelorOpeningController::IsRiverside() const
@@ -979,9 +1022,6 @@ bool AAelorOpeningController::StartRiversideRescue()
         bRiversideRescueLamp = Hero->BeginLampLift();
         SetFeedback(LOCTEXT("RescueInProgress", "The Old Lamp burns away the rift."), 0.f);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG09 started oren_binding=%d"), RiversideOren.IsValid());
-        // The victory is committed. Use the rescue scene to load the hidden Village
-        // while the gate remains locked until the rescue itself is saved.
-        if (bRiversideCampaign) Director()->PrefetchVillageHomecoming();
     }
     else RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 1.;
     return bRiversideRescueScene;
