@@ -160,7 +160,13 @@ void AAelorOpeningController::PresentRiversideReturn()
         OnStateChanged.Broadcast();
         UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward Gate ready at %s effect_ready=%d authored_portal=%d"),
             *Point.ToCompactString(), bEffectReady, Portal != nullptr);
-        Director()->PrefetchVillageHomecoming();
+        // Return control and present the Gate before starting the next level's background work.
+        FTimerHandle PrefetchDelay;
+        GetWorldTimerManager().SetTimer(PrefetchDelay, FTimerDelegate::CreateWeakLambda(this, [this]
+        {
+            if (IsRiverside() && IsPlaying() && bRiversideOrenRescued && RiversideReturn.IsValid())
+                Director()->PrefetchVillageHomecoming();
+        }), .25f, false);
         return;
     }
     PresentRiversideVictoryLoot();

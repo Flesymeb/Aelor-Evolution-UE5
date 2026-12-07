@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>78 adopted updates · Rounds 2–81 (harness · tools · skills · prompts)</summary>
+<summary>79 adopted updates · Rounds 2–82 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 82 | `harness+prompt` | Enable progress in the named iterate command and point roles to the existing job stderr.log while work is in flight |
 | 81 | `prompt+skill` | Point the shared capture navigation at the PIE and Win64 guidance |
 | 80 | `prompt` | Direct long iterate jobs to the named-dispatch recipe and scope the existing fixed wait instruction to the other two... |
 | 79 | `harness` | Add operator_interrupted to the digest when the recorded failed outcome and hash-bound pause settlement match the... |
@@ -121,7 +122,13 @@ Cycle 82 prioritizes restoring the required Outpost Hound in Win64 so a fresh ca
 
 ### Developer
 
-No summary has been published.
+# Cycle 82
+
+Win64 Development compiled, cooked 4,360 packages and staged successfully. All 15 Wolf packages were present in the cooked manifest, registry and IoStore. A fresh 1× New Game played CG01 and CG01b and registered all three Outpost roles. The Hound patrolled, landed a 16 HP pounce, and was defeated by two sword contacts about 1.03 seconds apart. The defeat awarded 160 XP. A separate Continue from the preserved Cycle 81 first-sword checkpoint also registered all three roles. The copied Riverside victory journal completed CG09 and produced the Homeward Gate. Voluntary Homeward travel reached CG10 and saved the completed ending. A fresh process loaded the completed Village. At 1080p High in PIE, Rampage averaged 48.08 FPS in phase one and 53.61 FPS in phase two. Windows loopback identified distinct exploration and boss cues during the fight.
+
+The fresh campaign run defeated two Outpost enemies before a failed combat attempt reset the checkpoint. Full clear, Patrol Bow claim and first legal shot remain unverified. Pillar measured 11.94 s cold and 4.55 s warm, with a 1.38 s cold crossing gap. Pillar and Rampage missed their timing targets. Matched cold/warm Homeward and CG09 pause/skip remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 

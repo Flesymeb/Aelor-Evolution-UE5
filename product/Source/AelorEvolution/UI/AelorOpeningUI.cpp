@@ -34,6 +34,7 @@
 #include "Engine/World.h"
 #include "Input/Events.h"
 #include "Engine/Texture2D.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SCompoundWidget.h"
@@ -1334,6 +1335,7 @@ TOptional<FBox2D> UAelorOpeningHUD::HealingSlotBounds(const FVector2D& ViewportS
 
 void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(AelorOpeningHUDTick);
     Super::NativeTick(Geometry, Delta);
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !PC->IsPlaying() || !Marker || !PC->GetPawn()) return;
@@ -1390,8 +1392,12 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     ProgressionRewardRemaining = FMath::Max(0.f, ProgressionRewardRemaining - Delta);
     ProgressionReward->SetRenderOpacity(FMath::Min(ProgressionRewardRemaining, 1.f));
     const float Yaw = FRotator::ClampAxis(PC->GetControlRotation().Yaw);
-    const TCHAR* Directions[] = {TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
-    Compass->SetText(FText::FromString(Directions[FMath::RoundToInt(Yaw / 45.f) % 8]));
+    static const FText Directions[] = {
+        INVTEXT("N"), INVTEXT("NE"), INVTEXT("E"), INVTEXT("SE"),
+        INVTEXT("S"), INVTEXT("SW"), INVTEXT("W"), INVTEXT("NW")
+    };
+    const FText& Direction = Directions[FMath::RoundToInt(Yaw / 45.f) % UE_ARRAY_COUNT(Directions)];
+    if (!Compass->GetText().IdenticalTo(Direction)) Compass->SetText(Direction);
     if (DamageHold > 0.f) DamageHold -= Delta;
     else if (!FMath::IsNearlyEqual(DamageTrail->GetPercent(), ActualFraction))
         DamageTrail->SetPercent(FMath::FInterpTo(DamageTrail->GetPercent(), ActualFraction, Delta, 7.f));
@@ -1424,6 +1430,13 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     SkillRow->SetVisibility(bHasSkill ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     BowSight->SetVisibility(bAiming ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     DrawMeter->SetPercent(bAiming ? Hero->BowCharge() : 0.f);
+    const auto* Target = PC->ObjectiveTarget();
+    const bool bShowMarker = Target && !bAiming && Target != PreviousBoss.Get();
+    const bool bPlaceSubtitle = PC->IsDialogueFeedback() && !Message->GetText().IsEmpty();
+    Marker->SetVisibility(bShowMarker ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+    // Boss combat usually shows neither an objective marker nor dialogue.
+    if (!bShowMarker && !bPlaceSubtitle) return;
+
     const FVector2D Size = Geometry.GetLocalSize();
     const FVector2D Center = Size * .5;
     const FVector Origin = PC->GetPawn()->GetActorLocation();
@@ -1438,7 +1451,7 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
                 PC, Origin + FVector(0, 0, Height) + Right * Side, Point, false)) BodyBounds += Point;
         }
 
-    if (PC->IsDialogueFeedback() && !Message->GetText().IsEmpty())
+    if (bPlaceSubtitle)
         if (auto* Frame = Cast<USizeBox>(Message->GetParent()))
             if (auto* SubtitleSlot = Cast<UCanvasPanelSlot>(Frame->Slot))
             {
@@ -1462,13 +1475,7 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
                     (bLeft ? ETextJustify::Left : ETextJustify::Right));
             }
 
-    const auto* Target = PC->ObjectiveTarget();
-    if (!Target || bAiming || Target == PreviousBoss.Get())
-    {
-        Marker->SetVisibility(ESlateVisibility::Collapsed);
-        return;
-    }
-    Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
+    if (!bShowMarker) return;
     // On both Riverside approaches, the stowed blade can extend well above the torso.
     if ((Target == PC->RiversideLookout.Get() || Target == PC->RiversideReturn.Get()) &&
         PC->GetOpeningState().Inventory.HasSwordEquipped())
