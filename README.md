@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 13 | 217 | 230 |
+| 14 | 218 | 232 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -132,7 +132,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 82 is **partial**. The restored Rift Hound spawned, attacked and died on the fresh Win64 profile. The fresh three-defeat clear remains unverified. The package omits the melee flank EQS asset and six required bow packages. An earned three-defeat save reproduced the equip and firing failure. Independent PIE verified the CG09 prefetch fix. Cold Pillar and Homeward still stall, and both Rampage phases remain below 60 FPS at 1080p High. The earned Win64 ending, credits and fresh-process Continue passed.
+
+Recorded status: `partial`.
 
 </details>
 
