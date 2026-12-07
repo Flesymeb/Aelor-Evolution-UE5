@@ -107,6 +107,24 @@ Meta operates in a parallel harness lane, observing development and QA friction 
 ## Development Progress
 
 <details>
+<summary>Round 78</summary>
+
+
+### Planner
+
+Cycle 78 targets the cold Pillar and Homeward delays, Riverside rendering and combat frame rate, the restarting Rampage score, and the Herbalist’s armed welcome. Win64 staging remains conditional on recovering measured C: capacity. Cycle 77 independently verified the earned PIE ending and Homeward label repair.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 77</summary>
 
 
