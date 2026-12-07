@@ -290,8 +290,43 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
         {
             AddButton(1, LOCTEXT("Continue", "Continue"))->OnClicked.AddDynamic(this, &ThisClass::OnEpilogue);
             AddButton(4, LOCTEXT("Return", "Return to Title"))->OnClicked.AddDynamic(this, &ThisClass::OnTitle);
-            AddButton(0, LOCTEXT("NewGame", "New Game"))->OnClicked.AddDynamic(this, &ThisClass::OnStart);
+            EndingRestartButton = AddButton(0, LOCTEXT("NewGame", "New Game"));
+            EndingRestartButton->OnClicked.AddDynamic(this, &ThisClass::OnStart);
             AddButton(2, LOCTEXT("Quit", "Quit"))->OnClicked.AddDynamic(this, &ThisClass::OnQuit);
+
+            auto* Confirmation = WidgetTree->ConstructWidget<UOverlay>();
+            auto* ConfirmationFrame = Confirmation->AddChildToOverlay(
+                Image(*WidgetTree, TEXT("T_MenuFrame"), true, FVector2D(470, 310)));
+            ConfirmationFrame->SetHorizontalAlignment(HAlign_Fill);
+            ConfirmationFrame->SetVerticalAlignment(VAlign_Fill);
+            auto* Actions = WidgetTree->ConstructWidget<UVerticalBox>();
+            auto* ActionSlot = Confirmation->AddChildToOverlay(Actions);
+            ActionSlot->SetPadding(FMargin(42));
+            ActionSlot->SetHorizontalAlignment(HAlign_Center);
+            ActionSlot->SetVerticalAlignment(VAlign_Center);
+
+            auto* Heading = Text(*WidgetTree, LOCTEXT("RestartHeading", "Start a new adventure?"), 26.f, Gold, true);
+            Heading->SetJustification(ETextJustify::Center);
+            AddLine(*Actions, *Heading, 0, HAlign_Center);
+            auto* Note = Text(*WidgetTree,
+                LOCTEXT("RestartCheckpoint", "A new checkpoint will replace your completed adventure."), 17.f, Ivory);
+            Note->SetAutoWrapText(true);
+            Note->SetJustification(ETextJustify::Center);
+            AddLine(*Actions, *Fit(*WidgetTree, *Note, 306, 0), 10, HAlign_Center);
+
+            EndingRestartCancel = WidgetTree->ConstructWidget<UButton>();
+            StyleMenuButton(*WidgetTree, *EndingRestartCancel, LOCTEXT("RestartCancel", "Cancel"), true);
+            EndingRestartCancel->OnClicked.AddDynamic(this, &ThisClass::CancelEndingRestart);
+            AddLine(*Actions, *Fit(*WidgetTree, *EndingRestartCancel, 306, 64), 16, HAlign_Center);
+
+            auto* Confirm = WidgetTree->ConstructWidget<UButton>();
+            StyleMenuButton(*WidgetTree, *Confirm, LOCTEXT("RestartConfirm", "Start New Game"), true);
+            Confirm->OnClicked.AddDynamic(this, &ThisClass::ConfirmEndingRestart);
+            AddLine(*Actions, *Fit(*WidgetTree, *Confirm, 306, 64), 8, HAlign_Center);
+
+            EndingRestartConfirmation = Confirmation;
+            Confirmation->SetVisibility(ESlateVisibility::Collapsed);
+            At(*Panel, *Confirmation, FVector2D(.5, .52), FVector2D(.5), FVector2D::ZeroVector);
         }
         else if (bPause)
         {
@@ -340,6 +375,11 @@ bool UAelorOpeningMenu::FocusInitialButton()
 
 FReply UAelorOpeningMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
+    if (EndingRestartConfirmation && EndingRestartConfirmation->IsVisible() && Event.GetKey() == EKeys::Escape)
+    {
+        CancelEndingRestart();
+        return FReply::Handled();
+    }
     if (bCapturingControl)
     {
         if (!Event.IsRepeat()) CaptureControl(Event.GetKey());
@@ -373,7 +413,31 @@ FReply UAelorOpeningMenu::NativeOnPreviewMouseButtonDown(const FGeometry& Geomet
     return Super::NativeOnPreviewMouseButtonDown(Geometry, Event);
 }
 
-void UAelorOpeningMenu::OnStart() { if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->StartNewGame(); }
+void UAelorOpeningMenu::OnStart()
+{
+    if (bEnding)
+    {
+        PrimaryMenu->SetVisibility(ESlateVisibility::Collapsed);
+        EndingRestartConfirmation->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        EndingRestartCancel->SetUserFocus(GetOwningPlayer());
+        return;
+    }
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->StartNewGame();
+}
+
+void UAelorOpeningMenu::ConfirmEndingRestart()
+{
+    if (!EndingRestartConfirmation || !EndingRestartConfirmation->IsVisible()) return;
+    EndingRestartConfirmation->SetVisibility(ESlateVisibility::Collapsed);
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->StartNewGame();
+}
+
+void UAelorOpeningMenu::CancelEndingRestart()
+{
+    EndingRestartConfirmation->SetVisibility(ESlateVisibility::Collapsed);
+    PrimaryMenu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    EndingRestartButton->SetUserFocus(GetOwningPlayer());
+}
 void UAelorOpeningMenu::OnContinue()
 {
     UE_LOG(LogTemp, Display, TEXT("Aelor: title Continue dispatched"));

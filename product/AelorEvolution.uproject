@@ -25,6 +25,10 @@
       "Enabled": true
     },
     {
+      "Name": "SlateMiniMap",
+      "Enabled": true
+    },
+    {
       "Name": "Niagara",
       "Enabled": true
     },

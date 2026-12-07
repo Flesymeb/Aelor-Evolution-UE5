@@ -31,7 +31,9 @@ Cycle 76 prioritizes a complete Win64 Development stage and playable ending afte
 
 ### Developer
 
-No summary has been published.
+Win64 Editor and Development compiled. CookList verified narrowed release roots, and a targeted cook saved the formerly overlong Greystone package. PIE reached CG10 and credits through the revised Homeward Gate. Full Win64 staging remains blocked by C: space. Cold gate readiness, Lumen pressure, the live minimap and remaining runtime coverage stay open.
+
+Recorded status: `partial`.
 
 ### Tester
 

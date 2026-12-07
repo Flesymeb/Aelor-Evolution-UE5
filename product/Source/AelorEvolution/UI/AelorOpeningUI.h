@@ -38,6 +38,8 @@ protected:
 
 private:
     UFUNCTION() void OnStart();
+    UFUNCTION() void ConfirmEndingRestart();
+    UFUNCTION() void CancelEndingRestart();
     UFUNCTION() void OnContinue();
     UFUNCTION() void OnResume();
     UFUNCTION() void OnTitle();
@@ -62,6 +64,9 @@ private:
     UPROPERTY() TObjectPtr<UWidget> Initial;
     UPROPERTY() TObjectPtr<UWidget> OptionsButton;
     UPROPERTY() TObjectPtr<UWidget> PrimaryMenu;
+    UPROPERTY() TObjectPtr<UButton> EndingRestartButton;
+    UPROPERTY() TObjectPtr<UWidget> EndingRestartConfirmation;
+    UPROPERTY() TObjectPtr<UButton> EndingRestartCancel;
     UPROPERTY() TObjectPtr<UWidget> OptionsMenu;
     UPROPERTY() TObjectPtr<UComboBoxString> DisplayMode;
     UPROPERTY() TObjectPtr<UComboBoxString> Resolution;
