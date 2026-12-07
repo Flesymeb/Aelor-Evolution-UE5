@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>77 adopted updates · Rounds 2–80 (harness · tools · skills · prompts)</summary>
+<summary>78 adopted updates · Rounds 2–81 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 81 | `prompt+skill` | Point the shared capture navigation at the PIE and Win64 guidance |
 | 80 | `prompt` | Direct long iterate jobs to the named-dispatch recipe and scope the existing fixed wait instruction to the other two... |
 | 79 | `harness` | Add operator_interrupted to the digest when the recorded failed outcome and hash-bound pause settlement match the... |
 | 78 | `harness` | Publish journal transitions via the existing fsynced atomic writer |
@@ -120,7 +121,13 @@ Cycle 81 prioritizes matched fixes for Riverside travel and rescue hitches, Ramp
 
 ### Developer
 
-No summary has been published.
+# Cycle 81 summary
+
+Direct UBT on the bound C: workspace compiled the skill-slot repair after the iterate helper stalled. The Editor loaded the matching module. Win64 Development cooked and staged 4,345 packages. Heavy Cleave and Whirlwind cooldowns stayed inside their slots at 1080p and 720p. The cooldown issue is pending independent verification. Both Rampage phases remained below 60 FPS, averaging 58.61 and 56.51 at 1080p High. A fresh Win64 New Game played CG01 and returned Village control. The packaged opening reached Isha’s commission and first sword draw, and preserved the earned sword checkpoint. A separate earned-save run verified voluntary Homeward travel, the ending, and fresh-process Continue. Matched Pillar handback measured 11.77 s cold and 4.87 s warm, with a 1.12 s cold frame gap.
+
+Cold and warm Pillar targets and the cold PIE Homeward threshold remain open. Packaged Rampage profiling and standalone Shipping verification remain outstanding. The continuous fresh Win64 campaign through credits remains outstanding.
+
+Recorded status: `partial`.
 
 ### Tester
 

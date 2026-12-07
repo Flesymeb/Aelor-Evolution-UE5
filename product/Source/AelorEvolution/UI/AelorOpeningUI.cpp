@@ -37,6 +37,7 @@
 #include "Rendering/DrawElements.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Widgets/SLeafWidget.h"
 
 #define LOCTEXT_NAMESPACE "AelorOpeningUI"
 namespace AelorTheme
@@ -938,6 +939,12 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
             auto* Icon = Image(*WidgetTree, *Skill.Icon.ToString(), false, FVector2D(35, 35));
             SkillIcons.Add(Icon);
             Frame->AddChildToOverlay(Icon)->SetPadding(FMargin(11, 9, 12, 14));
+            auto* CooldownArc = WidgetTree->ConstructWidget<UAelorSkillCooldown>();
+            CooldownArc->SetVisibility(ESlateVisibility::HitTestInvisible);
+            SkillArcs.Add(CooldownArc);
+            auto* ArcSlot = Frame->AddChildToOverlay(CooldownArc);
+            ArcSlot->SetHorizontalAlignment(HAlign_Fill);
+            ArcSlot->SetVerticalAlignment(VAlign_Fill);
             auto* KeyLabel = Text(*WidgetTree, FText::GetEmpty(), 13.f, Gold);
             SkillKeys.Add(KeyLabel);
             auto* Badge = Frame->AddChildToOverlay(KeyLabel);
@@ -992,20 +999,30 @@ TSharedRef<SWidget> UAelorOpeningHUD::RebuildWidget()
     return Super::RebuildWidget();
 }
 
-int32 UAelorOpeningHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Geometry,
-    const FSlateRect& CullingRect, FSlateWindowElementList& DrawElements, int32 Layer,
-    const FWidgetStyle& Style, bool bParentEnabled) const
+class SAelorSkillCooldown : public SLeafWidget
 {
-    const int32 ContentLayer = Super::NativePaint(Args, Geometry, CullingRect, DrawElements, Layer, Style, bParentEnabled);
-    bool bDrawn = false;
-    for (int32 Index = 0; Index < SkillSlots.Num(); ++Index)
+public:
+    SLATE_BEGIN_ARGS(SAelorSkillCooldown) {}
+    SLATE_END_ARGS()
+
+    void Construct(const FArguments&) {}
+
+    void SetFraction(float InFraction)
     {
-        const float Fraction = SkillCooldownFractions[Index];
-        if (!SkillSlots[Index]->IsVisible() || Fraction <= 0.f) continue;
-        const FGeometry& SlotGeometry = SkillSlots[Index]->GetCachedGeometry();
-        const FVector2D Size = SlotGeometry.GetLocalSize();
-        if (Size.X <= 0. || Size.Y <= 0.) continue;
-        const FVector2D Center = Geometry.AbsoluteToLocal(SlotGeometry.LocalToAbsolute(Size * .5));
+        if (Fraction == InFraction) return;
+        Fraction = InFraction;
+        Invalidate(EInvalidateWidgetReason::Paint);
+    }
+
+    virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D::ZeroVector; }
+
+    virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
+        FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle& Style, bool) const override
+    {
+        const FVector2D Size = Geometry.GetLocalSize();
+        if (Fraction <= 0.f || FMath::Min(Size.X, Size.Y) <= 0.) return Layer;
+
+        const FVector2D Center = Size * .5;
         const double Radius = FMath::Min(Size.X, Size.Y) * .38;
         const int32 Segments = FMath::Max(1, FMath::CeilToInt(48.f * Fraction));
         TArray<FVector2D> Points;
@@ -1015,11 +1032,32 @@ int32 UAelorOpeningHUD::NativePaint(const FPaintArgs& Args, const FGeometry& Geo
             const double Angle = UE_TWO_PI * Fraction * Segment / Segments;
             Points.Add(Center + Radius * FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)));
         }
-        FSlateDrawElement::MakeLines(DrawElements, ContentLayer + 1, Geometry.ToPaintGeometry(),
-            Points, ESlateDrawEffect::None, Gold * Style.GetColorAndOpacityTint(), true, 2.5f);
-        bDrawn = true;
+        FSlateDrawElement::MakeLines(DrawElements, Layer, Geometry.ToPaintGeometry(), Points,
+            ESlateDrawEffect::None, AelorTheme::Gold * Style.GetColorAndOpacityTint(), true, 2.5f);
+        return Layer;
     }
-    return ContentLayer + (bDrawn ? 1 : 0);
+
+private:
+    float Fraction = 0.f;
+};
+
+TSharedRef<SWidget> UAelorSkillCooldown::RebuildWidget()
+{
+    SAssignNew(Arc, SAelorSkillCooldown);
+    Arc->SetFraction(Fraction);
+    return Arc.ToSharedRef();
+}
+
+void UAelorSkillCooldown::ReleaseSlateResources(bool bReleaseChildren)
+{
+    Super::ReleaseSlateResources(bReleaseChildren);
+    Arc.Reset();
+}
+
+void UAelorSkillCooldown::SetFraction(float InFraction)
+{
+    Fraction = InFraction;
+    if (Arc) Arc->SetFraction(Fraction);
 }
 
 void UAelorOpeningHUD::NativeConstruct()
@@ -1363,7 +1401,6 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         SkillStatus->SetText(FText::Format(LOCTEXT("OpenSkillsHint", "Skills [{0}]"),
             Hero->SkillPanelKey().GetDisplayName(false)));
     bool bHasSkill = false;
-    bool bCooldownChanged = false;
     for (const FAelorSkill& Skill : AelorSkills())
     {
         const int32 Index = static_cast<int32>(Skill.Id);
@@ -1372,8 +1409,7 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         bHasSkill |= bKnown;
         const float Remaining = bKnown ? Hero->SkillCooldown(Skill.Id) : 0.f;
         const float Fraction = FMath::Clamp(Remaining / Skill.Cooldown, 0.f, 1.f);
-        bCooldownChanged |= SkillCooldownFractions[Index] != Fraction;
-        SkillCooldownFractions[Index] = Fraction;
+        SkillArcs[Index]->SetFraction(Fraction);
         if (!bKnown) continue;
         SkillKeys[Index]->SetText(Hero->SkillGlyph(Skill.Id));
         const int32 VisibleSeconds = FMath::CeilToInt(Remaining);
@@ -1386,8 +1422,6 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         SkillIcons[Index]->SetRenderOpacity(Remaining == 0.f && Hero->CanUseSkill(Skill.Id) ? 1.f : .48f);
     }
     SkillRow->SetVisibility(bHasSkill ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-    if (bCooldownChanged)
-        if (const TSharedPtr<SWidget> SlateHUD = GetCachedWidget()) SlateHUD->Invalidate(EInvalidateWidgetReason::Paint);
     BowSight->SetVisibility(bAiming ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     DrawMeter->SetPercent(bAiming ? Hero->BowCharge() : 0.f);
     const FVector2D Size = Geometry.GetLocalSize();

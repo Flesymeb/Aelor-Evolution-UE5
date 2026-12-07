@@ -89,6 +89,24 @@ private:
     bool bEnding = false;
 };
 
+class SAelorSkillCooldown;
+
+UCLASS()
+class UAelorSkillCooldown : public UWidget
+{
+    GENERATED_BODY()
+public:
+    void SetFraction(float InFraction);
+    virtual void ReleaseSlateResources(bool bReleaseChildren) override;
+
+protected:
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+
+private:
+    TSharedPtr<SAelorSkillCooldown> Arc;
+    float Fraction = 0.f;
+};
+
 UCLASS()
 class UAelorOpeningHUD : public UUserWidget
 {
@@ -101,8 +119,6 @@ protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
     virtual void NativeTick(const FGeometry& Geometry, float Delta) override;
-    virtual int32 NativePaint(const FPaintArgs& Args, const FGeometry& Geometry, const FSlateRect& CullingRect,
-        FSlateWindowElementList& DrawElements, int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override;
 private:
     void RefreshState();
     void RefreshBoss(float Delta);
@@ -130,7 +146,7 @@ private:
     UPROPERTY() TArray<TObjectPtr<UImage>> SkillIcons;
     UPROPERTY() TArray<TObjectPtr<UTextBlock>> SkillKeys;
     UPROPERTY() TArray<TObjectPtr<UTextBlock>> SkillTimes;
-    float SkillCooldownFractions[5]{};
+    UPROPERTY() TArray<TObjectPtr<UAelorSkillCooldown>> SkillArcs;
     int32 DisplayedSkillSeconds[5]{};
     bool bObjectiveLayoutDirty = true;
     UPROPERTY() TObjectPtr<UProgressBar> Experience;
