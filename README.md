@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>79 adopted updates · Rounds 2–82 (harness · tools · skills · prompts)</summary>
+<summary>80 adopted updates · Rounds 2–83 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 83 | `skill` | Document the existing viewport preflight, use consecutive target-size samples in the same PIE world, reset timing... |
 | 82 | `harness+prompt` | Enable progress in the named iterate command and point roles to the existing job stderr.log while work is in flight |
 | 81 | `prompt+skill` | Point the shared capture navigation at the PIE and Win64 guidance |
 | 80 | `prompt` | Direct long iterate jobs to the named-dispatch recipe and scope the existing fixed wait instruction to the other two... |
@@ -122,7 +123,9 @@ Cycle 83 restores the packaged Patrol Bow and melee flank query, then targets on
 
 ### Developer
 
-No summary has been published.
+Cycle 83 delivered a compiled, freshly cooked Win64 Development stage. Patrol Bow persistence, packaged flank queries and faster Homeward travel passed focused self-checks. Three repairs were submitted for independent verification. The clean campaign reached Outpost combat and restored the first-sword checkpoint after defeat. An earned Riverside profile recovered after a D3D12 crash. Phase two, full flank movement and an uninterrupted campaign remain unverified.
+
+Recorded status: `partial`.
 
 ### Tester
 

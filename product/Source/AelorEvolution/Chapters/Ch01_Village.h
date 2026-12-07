@@ -480,6 +480,7 @@ public:
     void BeginRiversideBossScene(AAelorRiversideRampage& Boss, bool bPhaseTwo);
     bool IsCombatEnabled() const { return IsPlaying() && State.CurrentHealth > 0 && State.Inventory.HasSwordEquipped(); }
     void CompleteArrival(bool bDirect);
+    void RestoreHomewardUnregistrationBudget();
     void ShowArrivalFailure();
 
     bool HasCheckpoint() const;
@@ -593,6 +594,7 @@ private:
     bool bReturnToVillage = false;
     TWeakObjectPtr<ULevel> HomewardRetiringLevel;
     double HomewardRetirementDeadline = 0.;
+    TOptional<float> PreviousHomewardUnregistrationBudgetMs;
     bool bVillageReunionShot = false;
     bool bVillageCreditsShown = false;
     TOptional<FTransform> VillageHomecomingGateView;

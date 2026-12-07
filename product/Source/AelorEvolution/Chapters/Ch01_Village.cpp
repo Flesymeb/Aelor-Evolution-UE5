@@ -33,6 +33,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
@@ -49,6 +50,12 @@ const FString CampaignSlots[] = { TEXT("Aelor_Campaign_Auto_A"), TEXT("Aelor_Cam
 const FName SwordSocket(TEXT("hand_r"));
 const FName ArmorBone(TEXT("spine_03"));
 constexpr float Reach = 215.f;
+constexpr float HomewardUnregistrationBudgetMs = 4.f;
+
+IConsoleVariable* FindUnregistrationBudget()
+{
+    return IConsoleManager::Get().FindConsoleVariable(TEXT("s.UnregisterComponentsTimeLimit"));
+}
 
 const UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
 {
@@ -542,6 +549,7 @@ void AAelorOpeningController::BeginPlay()
 
 void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 {
+    RestoreHomewardUnregistrationBudget();
     StopMeadowScore();
     FinishMeadowCinematic(false);
     if (Menu) { Menu->DeactivateWidget(); Menu->RemoveFromParent(); }
@@ -875,6 +883,17 @@ bool AAelorOpeningController::PrepareVillage(ULevel* Level, const APlayerStart& 
     {
         HomewardRetiringLevel = RiversideArrival->GetLevel();
         HomewardRetirementDeadline = FPlatformTime::Seconds() + 20.;
+        // Keep incremental retirement enabled while the return loading view
+        // covers the old scene. The journal and Village pawn are already committed.
+        if (IConsoleVariable* Budget = FindUnregistrationBudget();
+            Budget && Budget->GetFloat() > 0.f && Budget->GetFloat() < HomewardUnregistrationBudgetMs &&
+            (Budget->GetFlags() & ECVF_SetByMask) < ECVF_SetByCommandline)
+        {
+            PreviousHomewardUnregistrationBudgetMs = Budget->GetFloat();
+            Budget->SetWithCurrentPriority(HomewardUnregistrationBudgetMs);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward component retirement budget %.1f -> %.1f ms"),
+                PreviousHomewardUnregistrationBudgetMs.GetValue(), Budget->GetFloat());
+        }
     }
     bReturnToVillage = false;
     LockOldMeadow();
@@ -996,6 +1015,16 @@ bool AAelorOpeningController::SpawnAt(const AActor& Arrival, const FOpeningState
     return true;
 }
 
+void AAelorOpeningController::RestoreHomewardUnregistrationBudget()
+{
+    if (!PreviousHomewardUnregistrationBudgetMs.IsSet()) return;
+    if (IConsoleVariable* Budget = FindUnregistrationBudget();
+        Budget && Budget->GetFloat() == HomewardUnregistrationBudgetMs &&
+        (Budget->GetFlags() & ECVF_SetByMask) < ECVF_SetByCommandline)
+        Budget->SetWithCurrentPriority(PreviousHomewardUnregistrationBudgetMs.GetValue());
+    PreviousHomewardUnregistrationBudgetMs.Reset();
+}
+
 void AAelorOpeningController::CompleteArrival(bool bDirect)
 {
     // The return checkpoint is durable. Let the retiring stream remove its
@@ -1016,6 +1045,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
             UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward source retirement settled visible=%d now=%.6f"),
                 HomewardRetiringLevel.IsValid() && HomewardRetiringLevel->bIsVisible, FPlatformTime::Seconds());
         bVillageSkyRefreshPending = false;
+        RestoreHomewardUnregistrationBudget();
         HomewardRetirementDeadline = 0.;
         HomewardRetiringLevel.Reset();
         // The Village skylight may have captured while Riverside was still visible.
