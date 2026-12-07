@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 10 | 207 | 217 |
+| 14 | 207 | 221 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -39,7 +39,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 75 Tester summary
+
+Partial. PIE verified the ending, skip, save retry, completed Continue and fresh New Game at the exterior Village Gate. The first Riverside Continue still stalled, and the Homeward Gate rim remains faint at 720p and 1080p. An earned 1× repeat defeated Rampage in 33.32 game seconds. Win64 did not stage. Four new defects and follow-ups for the two existing issues were submitted through the Tester lifecycle artifact. Continuous audible score playback and sustained 1080p High combat remain unverified.
+
+Recorded status: `partial`.
 
 </details>
 
