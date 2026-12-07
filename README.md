@@ -113,6 +113,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 <details>
+<summary>Round 83</summary>
+
+
+### Planner
+
+Cycle 83 restores the packaged Patrol Bow and melee flank query, then targets one fresh Win64 campaign through credits and fresh-process Continue. Riverside entry, Homeward handoff and both Rampage phases receive matched profiling while the independently verified CG09 fix returns to smoke coverage.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 82</summary>
 
 
