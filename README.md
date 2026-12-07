@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 75</summary>
+
+
+### Planner
+
+Cycle 75 prioritizes recovering Win64 packaging on the bound NVMe, then fixes the Riverside Continue stall and the faint Homeward Gate rim. The plan calls for a packaged ending and fresh opening smoke, audible score and cinematic checks, and a three-chapter balance comparison against earned 1× play.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 74</summary>
 
 
