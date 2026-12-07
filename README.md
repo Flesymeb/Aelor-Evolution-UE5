@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 12 | 217 | 229 |
+| 13 | 217 | 230 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -110,6 +110,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 82</summary>
+
+
+### Planner
+
+Cycle 82 prioritizes restoring the required Outpost Hound in Win64 so a fresh campaign can reach the bow, complete all three chapters, and Continue after credits. The plan also targets Pillar and Homeward delays, CG09 hitches, and Rampage frame pacing while retaining the verified cooldown repair in smoke coverage.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 81</summary>
