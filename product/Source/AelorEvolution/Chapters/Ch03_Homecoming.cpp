@@ -160,6 +160,7 @@ void AAelorOpeningController::PresentRiversideReturn()
         OnStateChanged.Broadcast();
         UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward Gate ready at %s effect_ready=%d authored_portal=%d"),
             *Point.ToCompactString(), bEffectReady, Portal != nullptr);
+        Director()->PrefetchVillageHomecoming();
         return;
     }
     PresentRiversideVictoryLoot();

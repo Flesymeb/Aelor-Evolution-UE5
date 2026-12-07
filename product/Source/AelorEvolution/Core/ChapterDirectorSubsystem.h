@@ -36,6 +36,7 @@ public:
     void ScheduleMeadowPrefetch(UWorld* World);
     void ScheduleRiversidePrefetch();
     void PrefetchRiverside();
+    void PrefetchVillageHomecoming();
     void NotePillarInteraction() const;
     void NoteTravelMovement() const;
     void ObserveTravelFrame(bool bGameplayInputAvailable = false);
@@ -48,8 +49,8 @@ private:
     void PrefetchMeadow();
     void ClearPrefetch();
 #if WITH_EDITOR
-    void SetRiversidePrefetchTickExemption(bool bEnable);
-    bool bRiversidePrefetchTickExempt = false;
+    void SetTravelTickExemption(bool bEnable);
+    bool bTravelTickExempt = false;
 #endif
     void RecordTravelStage(const TCHAR* Stage, FName ChapterId, uint64 TravelId, double Began) const;
     void RecordPrefetchQueued(FName ChapterId);

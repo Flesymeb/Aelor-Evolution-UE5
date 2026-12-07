@@ -1,4 +1,4 @@
-# Aelor-Evolution-UE5-20261201
+# Aelor-Evolution-UE5
 
 <!-- HoH generated development record; do not edit. -->
 
@@ -17,7 +17,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
-See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) for details, reproduction steps, and repair verification.
+See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details, reproduction steps, and repair verification.
 
 ## Development Progress
 
@@ -31,7 +31,11 @@ Cycle 77 prioritizes a complete Win64 Development cook and stage on the bound NV
 
 ### Developer
 
-No summary has been published.
+# Cycle 77 summary
+
+The Win64 Editor and Development Game targets built. PIE confirmed the Homeward label clearance, faster first crossings, ending handback and a durable Pillar retry. The label is pending independent verification. Disk capacity blocks full Win64 staging. Cold frame gaps, Riverside Lumen pressure, the 60 FPS target and listener-side score continuity remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 

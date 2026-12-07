@@ -1415,9 +1415,9 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         return;
     }
     Marker->SetVisibility(ESlateVisibility::HitTestInvisible);
-    // On the lookout approach, the idle Ridgewarden can reach above the projected torso.
-    // Keep that space clear during the arrival pose and the first camera handback.
-    if (Target == PC->RiversideLookout.Get() && PC->GetOpeningState().Inventory.HasSwordEquipped())
+    // On both Riverside approaches, the stowed blade can extend well above the torso.
+    if ((Target == PC->RiversideLookout.Get() || Target == PC->RiversideReturn.Get()) &&
+        PC->GetOpeningState().Inventory.HasSwordEquipped())
         BodyBounds.Min.Y = FMath::Min(BodyBounds.Min.Y, Size.Y * .20);
     const FVector Position = PC->ObjectivePoint();
     FVector2D Screen;

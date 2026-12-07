@@ -149,22 +149,22 @@ ULevelStreamingDynamic* UChapterDirectorSubsystem::QueueHiddenLevel(UWorld& Worl
 }
 
 #if WITH_EDITOR
-void UChapterDirectorSubsystem::SetRiversidePrefetchTickExemption(bool bEnable)
+void UChapterDirectorSubsystem::SetTravelTickExemption(bool bEnable)
 {
-    if (bEnable == bRiversidePrefetchTickExempt) return;
+    if (bEnable == bTravelTickExempt) return;
 
     // UE's asset compiler requests Slate responsive mode while work is queued.
     // In PIE that skips gameplay world ticks, even when the editor still renders.
     FSlateThrottleManager::Get().DisableThrottle(bEnable);
-    bRiversidePrefetchTickExempt = bEnable;
-    UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside PIE prefetch tick exemption=%d"), bEnable);
+    bTravelTickExempt = bEnable;
+    UE_LOG(LogTemp, Display, TEXT("Aelor: PIE chapter streaming tick exemption=%d"), bEnable);
 }
 #endif
 
 void UChapterDirectorSubsystem::ClearPrefetch()
 {
 #if WITH_EDITOR
-    SetRiversidePrefetchTickExemption(false);
+    SetTravelTickExemption(false);
 #endif
     if (auto* Stream = PrefetchedStream.Get()) Stream->SetIsRequestingUnloadAndRemoval(true);
     PrefetchedStream.Reset();
@@ -220,7 +220,7 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
             Now - FMath::Max(LastFrameAt, PrefetchStartedAt) > PrefetchLargestFrame)
         {
             PrefetchLargestFrame = Now - FMath::Max(LastFrameAt, PrefetchStartedAt);
-            if (PrefetchedId == RiversideId && PrefetchLargestFrame >= .10)
+            if ((PrefetchedId == RiversideId || ActiveId == RiversideId) && PrefetchLargestFrame >= .10)
             {
 #if WITH_EDITOR
                 const int32 Compiling = FAssetCompilingManager::Get().GetNumRemainingAssets();
@@ -228,7 +228,7 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
                 const int32 Compiling = 0;
 #endif
                 const uint64 EngineFrameDelta = GFrameCounter - LastObservedEngineFrame;
-                TRACE_BOOKMARK(TEXT("Aelor Riverside prefetch gap %.1f ms, %llu engine frames"),
+                TRACE_BOOKMARK(TEXT("Aelor chapter prefetch gap %.1f ms, %llu engine frames"),
                     PrefetchLargestFrame * 1000., static_cast<unsigned long long>(EngineFrameDelta));
                 UE_LOG(LogTemp, Display,
                     TEXT("AelorTravel id=%llu stage=prefetch_peak now=%.6f gap_ms=%.1f level_loaded=%d cast_loaded=%d assets_compiling=%d engine_frames=%llu"),
@@ -247,17 +247,17 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
         bPrefetchReported = true;
         RecordTravelStage(TEXT("prefetch_done"), PrefetchedId, PrefetchTravelId, PrefetchStartedAt);
     }
-    if (PrefetchedId == RiversideId && !bPrefetchAssetsReported &&
+    if (!bPrefetchAssetsReported &&
         PrefetchedArrivalAssets && PrefetchedArrivalAssets->HasLoadCompleted())
     {
         bPrefetchAssetsReported = true;
         RecordTravelStage(TEXT("prefetch_assets_done"), PrefetchedId, PrefetchTravelId, PrefetchStartedAt);
     }
 #if WITH_EDITOR
-    if (bRiversidePrefetchTickExempt && (!PrefetchedStream.IsValid() ||
+    if (bTravelTickExempt && !IsPending() && (!PrefetchedStream.IsValid() ||
         (bPrefetchReported && (!PrefetchedArrivalAssets || bPrefetchAssetsReported) &&
             FAssetCompilingManager::Get().GetNumRemainingAssets() == 0)))
-        SetRiversidePrefetchTickExemption(false);
+        SetTravelTickExemption(false);
 #endif
 }
 
@@ -324,7 +324,7 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = RiversideId;
 #if WITH_EDITOR
-    if (World->WorldType == EWorldType::PIE) SetRiversidePrefetchTickExemption(true);
+    if (World->WorldType == EWorldType::PIE) SetTravelTickExemption(true);
 #endif
     RecordPrefetchQueued(RiversideId);
     PrefetchedStream->SetPriority(-5);
@@ -339,6 +339,26 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
         MoveTemp(Paths), FStreamableDelegate(), -5);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));
     CSV_EVENT_GLOBAL(TEXT("AelorRiversidePrefetchQueued"));
+}
+
+void UChapterDirectorSubsystem::PrefetchVillageHomecoming()
+{
+    UWorld* World = StreamWorld.Get();
+    if (!World || IsPending() || ActiveId != RiversideId || bDirectActive || PrefetchedStream.IsValid()) return;
+
+    PrefetchedStream = QueueHiddenLevel(*World, VillageId);
+    if (!PrefetchedStream.IsValid()) return;
+    PrefetchedId = VillageId;
+    PrefetchedStream->SetPriority(-5);
+#if WITH_EDITOR
+    if (World->WorldType == EWorldType::PIE) SetTravelTickExemption(true);
+#endif
+    RecordPrefetchQueued(VillageId);
+    TArray<FSoftObjectPath> Paths;
+    for (const TCHAR* Path : AelorArrivalAssets::VillageReunion) Paths.Emplace(Path);
+    for (const TCHAR* Path : AelorArrivalAssets::VillageCivilians) Paths.Emplace(Path);
+    PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
+        MoveTemp(Paths), FStreamableDelegate(), -5);
 }
 
 void UChapterDirectorSubsystem::NotePillarInteraction() const
@@ -401,9 +421,6 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
         TravelStartedAt = PrefetchStartedAt;
         bPendingPrefetchIncomplete = !bPrefetchReported;
         PendingLookaheadAssets = MoveTemp(PrefetchedArrivalAssets);
-#if WITH_EDITOR
-        SetRiversidePrefetchTickExemption(false);
-#endif
         PrefetchedStream.Reset();
         PrefetchedId = NAME_None;
     }
@@ -419,6 +436,11 @@ bool UChapterDirectorSubsystem::StreamToChapter(UObject* Context, FName ChapterI
     if (!Stream) return false;
     PendingId = ChapterId;
     PendingStream = Stream;
+#if WITH_EDITOR
+    if (World->WorldType == EWorldType::PIE && (ChapterId == RiversideId ||
+        (ChapterId == VillageId && ActiveId == RiversideId)))
+        SetTravelTickExemption(true);
+#endif
     Stream->SetPriority(20);
     RaiseLoadingPriority(*World);
     RequestTime = QueuedAt;
@@ -641,6 +663,9 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     auto* World = StreamWorld.Get();
     if (!World) return;
     World->GetTimerManager().ClearTimer(TransitionTimer);
+#if WITH_EDITOR
+    SetTravelTickExemption(false);
+#endif
     RestoreLoadingPriority(*World);
     const FName TransitionId = PendingId;
     const double StartTime = RequestTime;
