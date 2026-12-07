@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 212 | 226 |
+| 14 | 214 | 228 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -122,7 +122,9 @@ Recorded status: `failed`.
 
 ### Tester
 
-No summary has been published.
+Cycle 78 is partial. The full Win64 Development package staged and passed New Game, Homeward, and completed Continue smoke. Independent PIE closed the first Homeward delay and phase-two score restart. Cold CG09 prefetch hitches and packaged civilian eye shader fallback were submitted. Rampage remained below 60 FPS at fixed 1080p High. The Windows endpoint was muted.
+
+Recorded status: `partial`.
 
 </details>
 
