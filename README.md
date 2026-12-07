@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 76</summary>
+
+
+### Planner
+
+Cycle 76 prioritizes a complete Win64 Development stage and playable ending after Cycle 75 verified the route in PIE. It pairs the widget and cook-path repairs with Riverside first-entry profiling, a clearer Homeward Gate and chapter minimap integration where the donor dependencies compile. Independent verification covers normal input, cinematic handback, score continuity and the saved ending.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 75</summary>
 
 
