@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 217 | 228 |
+| 12 | 217 | 229 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -126,7 +126,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 80 QA is partial. Win64 Development passed the fresh opening and a separate earned ending with fresh-process Continue. Cold Pillar and Homeward still hitch, and both Rampage phases missed 60 FPS. Windows loopback matched exploration and boss music. Four issue operations cover three existing performance findings and one new cooldown-ring defect. Continuous packaged play and Shipping remain pending.
+
+Recorded status: `partial`.
 
 </details>
 
