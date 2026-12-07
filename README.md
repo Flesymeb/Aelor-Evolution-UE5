@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>76 adopted updates · Rounds 2–79 (harness · tools · skills · prompts)</summary>
+<summary>77 adopted updates · Rounds 2–80 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 80 | `prompt` | Direct long iterate jobs to the named-dispatch recipe and scope the existing fixed wait instruction to the other two... |
 | 79 | `harness` | Add operator_interrupted to the digest when the recorded failed outcome and hash-bound pause settlement match the... |
 | 78 | `harness` | Publish journal transitions via the existing fsynced atomic writer |
 | 78 | `tool+skill` | Prioritized DrvFS source slices, high-churn brief passthrough, 8-cell viewport sweep, and combat log telemetry |
@@ -119,7 +120,9 @@ Cycle 80 targets cold Pillar loading, the post-rescue prefetch stall, and Rampag
 
 ### Developer
 
-No summary has been published.
+The final HUD revision compiled, loaded, ran focused PIE checks and staged as Win64 Development. Packaged smoke covered fresh New Game and a separate earned Homeward-to-credits route with fresh-process Continue. The streaming experiment was reverted after it increased cold travel wait. The final cold Pillar run still had a 1.22 s callback gap, and both Rampage phases remained below 60 FPS. All shared save hashes matched.
+
+Recorded status: `partial`.
 
 ### Tester
 

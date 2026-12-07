@@ -131,6 +131,8 @@ private:
     UPROPERTY() TArray<TObjectPtr<UTextBlock>> SkillKeys;
     UPROPERTY() TArray<TObjectPtr<UTextBlock>> SkillTimes;
     float SkillCooldownFractions[5]{};
+    int32 DisplayedSkillSeconds[5]{};
+    bool bObjectiveLayoutDirty = true;
     UPROPERTY() TObjectPtr<UProgressBar> Experience;
     FDelegateHandle ProgressionSubscription;
     float ProgressionRewardRemaining = 0.f;

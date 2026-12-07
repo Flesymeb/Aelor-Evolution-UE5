@@ -1045,6 +1045,7 @@ void UAelorOpeningHUD::RefreshState()
 {
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || !Objective) return;
+    bObjectiveLayoutDirty = true;
     Objective->SetText(PC->ObjectiveText());
     if (auto* Position = Cast<UCanvasPanelSlot>(ObjectiveGroup->Slot))
         Position->SetPosition(FVector2D(-37, PC->IsMeadow() ? 118 : 88));
@@ -1305,9 +1306,28 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     }
     const auto* Hero = PC->GetPawn<AAelorOpeningPawn>();
     const bool bAiming = Hero && Hero->IsBowAiming();
-    Prompt->SetVisibility(bAiming || Prompt->GetText().IsEmpty()
-        ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-    ObjectiveGroup->ForceLayoutPrepass();
+    const ESlateVisibility PromptVisibility = bAiming || Prompt->GetText().IsEmpty()
+        ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible;
+    if (Prompt->GetVisibility() != PromptVisibility)
+    {
+        Prompt->SetVisibility(PromptVisibility);
+        bObjectiveLayoutDirty = true;
+    }
+    if (PC->IsRiverside())
+    {
+        const FText CurrentObjective = PC->ObjectiveText();
+        if (!Objective->GetText().EqualTo(CurrentObjective))
+        {
+            Objective->SetText(CurrentObjective);
+            bObjectiveLayoutDirty = true;
+        }
+    }
+    // Nameplates and markers use the objective's new desired size this frame.
+    if (bObjectiveLayoutDirty)
+    {
+        ObjectiveGroup->ForceLayoutPrepass();
+        bObjectiveLayoutDirty = false;
+    }
     // Lay out the whole squad after its movement and committed attacks have ticked.
     // Every reservation sees the same poses used by the screen-space widgets.
     const auto UpdatePlate = [](AAelorMeadowGuard* Guard)
@@ -1331,11 +1351,6 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
     RefreshBoss(Delta);
     ProgressionRewardRemaining = FMath::Max(0.f, ProgressionRewardRemaining - Delta);
     ProgressionReward->SetRenderOpacity(FMath::Min(ProgressionRewardRemaining, 1.f));
-    if (PC->IsRiverside() && Objective)
-    {
-        const FText CurrentObjective = PC->ObjectiveText();
-        if (!Objective->GetText().EqualTo(CurrentObjective)) Objective->SetText(CurrentObjective);
-    }
     const float Yaw = FRotator::ClampAxis(PC->GetControlRotation().Yaw);
     const TCHAR* Directions[] = {TEXT("N"), TEXT("NE"), TEXT("E"), TEXT("SE"), TEXT("S"), TEXT("SW"), TEXT("W"), TEXT("NW")};
     Compass->SetText(FText::FromString(Directions[FMath::RoundToInt(Yaw / 45.f) % 8]));
@@ -1361,8 +1376,13 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
         SkillCooldownFractions[Index] = Fraction;
         if (!bKnown) continue;
         SkillKeys[Index]->SetText(Hero->SkillGlyph(Skill.Id));
-        SkillTimes[Index]->SetText(Remaining > 0.f ?
-            FText::Format(LOCTEXT("SkillSeconds", "{0}"), FMath::CeilToInt(Remaining)) : FText::GetEmpty());
+        const int32 VisibleSeconds = FMath::CeilToInt(Remaining);
+        if (DisplayedSkillSeconds[Index] != VisibleSeconds)
+        {
+            DisplayedSkillSeconds[Index] = VisibleSeconds;
+            SkillTimes[Index]->SetText(VisibleSeconds > 0 ?
+                FText::Format(LOCTEXT("SkillSeconds", "{0}"), VisibleSeconds) : FText::GetEmpty());
+        }
         SkillIcons[Index]->SetRenderOpacity(Remaining == 0.f && Hero->CanUseSkill(Skill.Id) ? 1.f : .48f);
     }
     SkillRow->SetVisibility(bHasSkill ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
