@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 207 | 221 |
+| 12 | 211 | 223 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -37,7 +37,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 76 Tester summary
+
+Partial. Four repairs verified. Independent PIE covered a real two-phase Rampage win, both ending paths, completed Continue and a fresh start via Title and mouse-confirmed ending restart. Full Win64 staging remains blocked by C: capacity. Cold Pillar travel, Riverside Lumen warnings, the live minimap, audible continuity and sustained 1080p High combat remain pending.
+
+Recorded status: `partial`.
 
 </details>
 
