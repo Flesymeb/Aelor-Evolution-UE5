@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 214 | 228 |
+| 11 | 217 | 228 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -127,7 +127,13 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 79 QA summary
+
+Partial. Verified three repairs and submitted closures for the Riverside Lumen warning, the Herbalist’s dagger greeting, and the two packaged eye shader fallbacks. The current Win64 Development build passed fresh New Game and a separate earned Homeward crossing, natural reunion and fresh-process completed Continue.
+
+Independent tests still missed the Pillar and Homeward latency targets and 60 FPS in both Rampage samples. Moving Village prefetch cleared the original in-scene CG09 stall during the sampled run, with a 1.02 s frame gap after the scene. The earned Pillar save-failure retry passed. The Unreal mixer confirmed score transitions. The Windows endpoint was muted, and deliberate disengagement was inconclusive. Continuous packaged completion, matched iris close-ups, and Shipping remain pending.
+
+Recorded status: `partial`.
 
 </details>
 
