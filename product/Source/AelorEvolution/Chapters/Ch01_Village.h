@@ -644,6 +644,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> MeadowMusic;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> FadingMeadowMusic;
     double MeadowScoreFadeDeadline = 0.;
+    double RiversideScoreRetreatSince = -1.;
     void PresentMeadowArrivalObjective();
     bool StartRiversideArrivalReveal();
     void NoteRiversideTravelControl();

@@ -1012,6 +1012,9 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     }
     if (HomewardRetirementDeadline > 0. || bVillageSkyRefreshPending)
     {
+        if (HomewardRetirementDeadline > 0.)
+            UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward source retirement settled visible=%d now=%.6f"),
+                HomewardRetiringLevel.IsValid() && HomewardRetiringLevel->bIsVisible, FPlatformTime::Seconds());
         bVillageSkyRefreshPending = false;
         HomewardRetirementDeadline = 0.;
         HomewardRetiringLevel.Reset();

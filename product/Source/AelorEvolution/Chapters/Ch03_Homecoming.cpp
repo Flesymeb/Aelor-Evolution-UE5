@@ -257,6 +257,7 @@ void AAelorOpeningController::PresentVillageEpilogue()
     }
     VillageOren = Oren;
     StageVillageWelcome(*Host, *Hero, Oren);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: Homeward cast staged now=%.6f"), FPlatformTime::Seconds());
     if (auto* Lantern = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::BeaconLantern))
     {
         for (AAelorOpeningLandmark* Resident : {Host, Oren})

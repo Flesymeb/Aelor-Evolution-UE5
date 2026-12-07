@@ -33,6 +33,7 @@ void AAelorOpeningController::StopMeadowScore()
     ReleaseScoreComponent(MeadowMusic);
     ReleaseScoreComponent(FadingMeadowMusic);
     MeadowScoreFadeDeadline = 0.;
+    RiversideScoreRetreatSince = -1.;
     MeadowScore = EMeadowScore::Silent;
 }
 
@@ -76,13 +77,33 @@ void AAelorOpeningController::UpdateMeadowScore()
     }
     else if (bRiversideArrivalShot)
         Desired = EMeadowScore::Silent;
-    else if (!bRiversideRampageDefeated && (bRiversideScene || ActiveRiversideBoss() ||
-        (MeadowScore == EMeadowScore::Rampage && bRiversideBossRevealed &&
-         FVector::DistSquared2D(Hero->GetActorLocation(), RiversideArenaCenter) <=
-             FMath::Square(AAelorRiversideRampage::Leash))))
-        Desired = EMeadowScore::Rampage;
     else
+    {
         Desired = EMeadowScore::RiversideExploration;
+        const bool bBossPresent = RiversideBoss.IsValid() && !bRiversideRampageDefeated;
+        if (bBossPresent && (bRiversideScene || ActiveRiversideBoss()))
+        {
+            Desired = EMeadowScore::Rampage;
+            RiversideScoreRetreatSince = -1.;
+        }
+        else if (bBossPresent && bRiversideBossRevealed && MeadowScore == EMeadowScore::Rampage)
+        {
+            // A dodge can cross the combat leash for a few frames. Give the music
+            // its own exit margin and require a sustained retreat before fading.
+            constexpr double ScoreExitRadius = AAelorRiversideRampage::Leash + 250.;
+            constexpr double ScoreRetreatSeconds = 2.;
+            const bool bOutsideArena = FVector::DistSquared2D(Hero->GetActorLocation(), RiversideArenaCenter) >
+                FMath::Square(ScoreExitRadius);
+            if (!bOutsideArena)
+                RiversideScoreRetreatSince = -1.;
+            else if (RiversideScoreRetreatSince < 0.)
+                RiversideScoreRetreatSince = Now;
+            if (RiversideScoreRetreatSince < 0. || Now - RiversideScoreRetreatSince < ScoreRetreatSeconds)
+                Desired = EMeadowScore::Rampage;
+        }
+        else
+            RiversideScoreRetreatSince = -1.;
+    }
 
     const float Volume = Desired == EMeadowScore::Guardian ? .19f :
         (Desired == EMeadowScore::Exploration ? .29f : .24f);

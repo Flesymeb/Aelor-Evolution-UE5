@@ -21,86 +21,88 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 
 ## Meta Evolution
 
-Meta operates in a parallel harness lane, observing development and QA friction and updating only HoH skills, tools, prompts, and harness code (never game source).
+Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>73 adopted harness evolutions (Rounds 2–77)</summary>
+<summary>75 adopted updates · Rounds 2–78 (harness · tools · skills · prompts)</summary>
 
-| After Round | Decision | Scope | Summary |
-| :---: | :---: | --- | --- |
-| Round 77 | `change` | `harness` | Allow up to 100 seconds of confirmation after a newly dispatched quit |
-| Round 77 | `change` | `tool / skill` | Added UE 5.8 package skeleton/root-motion compatibility and encounter spawn/cast diagnostics plus per-cycle retention pinning |
-| Round 75 | `change` | `prompt / tool` | Summarize last reported cook progress, long-filename count and maximum, Windows error 112 writes, and Zen project... |
-| Round 75 | `change` | `skill` | Keep live PIE navigation lookup for instance queries, identify the synchronous path helper as a Python class method... |
-| Round 75 | `change` | `tool / brief` | Added off-volume Win64 packaging preflight, save-preserving media archival, and read-only quality telemetry passthrough to briefs |
-| Round 74 | `change` | `harness` | Use emitted skill document headers for commands that reference HOH_SKILLS_DIR and SKILL.md, alongside existing... |
-| Round 73 | `change` | `tool` | Stage the original checkpoint transaction in an exclusively created file under bound Saved and dispatch a short... |
-| Round 72 | `change` | `prompt / skill` | Document independent bounded invocations for long custom PIE trials, fresh evidence directories, same-binding... |
-| Round 72 | `change` | `tool / skill` | Extended static UE 5.8 diagnostics with weapon rigging and dialogue/subtitle telemetry plus AAA craft references |
-| Round 71 | `change` | `prompt / skill` | Document the existing read-only Windows readiness snapshot and require a short decoded control through the chosen... |
-| Round 71 | `change` | `tool / skill` | Added bounded static UE 5.8 diagnostics (hybrid media, tactical AI, combat animation, lighting) and reference-harvester presets |
-| Round 69 | `change` | `harness / prompt` | Add opt-in controller-side build-result --wait-seconds for one explicit revision |
-| Round 69 | `change` | `skill` | Document the temporary PIE camera, active-view check, bounded sampling and cleanup for an assisted viewport angle |
-| Round 68 | `change` | `harness / skill` | Report the estimated poll count and a valid polling interval rounded up to a tenth of a second |
-| Round 68 | `change` | `tool / qa-harness` | Added crash-safe A/B save-state checkpoints, struct-aware QA harness commands, and build-revision retention pinning |
-| Round 67 | `change` | `harness / skill` | Reuse the worker’s existing extended Windows path spelling for private exit-observation file checks, readback and... |
-| Round 66 | `change` | `prompt / skill` | Check decoded duration during the audible-control preflight and document the Windows endpoint fallback, packet... |
-| Round 66 | `change` | `tool / brief` | Added scenario-rotation brief indexing and read-only audio readiness probe |
-| Round 65 | `change` | `harness` | Opt-in atomic replacement retry on WinError 5 or 32 using the same fsynced pending file |
-| Round 64 | `change` | `harness` | Include the direct PowerShell process exit code and stdout byte count with the bounded stderr tail or an explicit... |
-| Round 63 | `change` | `harness` | Add bounded, structured reconnect context to an existing stall alert using the original stdout sample boundary |
-| Round 62 | `change` | `prompt` | Scope --save-report and --brief to direct hoh-unreal calls, specify their placement, and point wrapper callers to... |
-| Round 61 | `change` | `skill` | Add a bounded, unique runtime actor check after cutscene handback, with exact observed class and reported candidates... |
-| Round 60 | `change` | `prompt / tool` | The default Planner bootstrap emits a large JSON brief through the console |
-| Round 59 | `change` | `skill` | Add two bullets under PIE transitions covering world-bound capture cleanup, retained journals and fresh Title... |
-| Round 58 | `change` | `skill / tool` | Compare transient camera and HUD frames by trigger, viewport and observed scene state |
-| Round 57 | `change` | `harness / prompt` | The Cycle 57 digest counted the three Cycle 56 handoffs as unresolved even though the settled Tester had already... |
-| Round 56 | `change` | `harness` | After adoption and supervisor restart, Meta can read the count of Tester-reported rejections among unresolved... |
-| Round 55 | `change` | `harness` | Recognize NOTICE, .txt and .md files directly under the documented Content/Notices directory as attribution sidecars... |
-| Round 54 | `change` | `prompt / skill` | Document a reusable, windowless WSL process observation with a quoted heredoc, the donor project path on stdin... |
-| Round 53 | `change` | `harness` | Add provider_reason only when the cycle and role's settled native outcome matches the producer and process status... |
-| Round 52 | `change` | `tool` | Publish the discovered Developer binding in the existing role-sourced environment before collecting project inventory |
-| Round 50 | `change` | `harness` | Original Native-projection reports in cycles 44, 47 and 49 each classified a single Unreal package delta as... |
-| Round 48 | `change` | `harness / prompt` | Cycle 47 Developer received a generic unknown-outcome report after warm refresh housekeeping completed |
-| Round 47 | `change` | `prompt / skill` | Two original probe traces show a cancellation sequence starting during the previous timed aim hold's requested window |
-| Round 46 | `change` | `prompt` | Place the existing checkpointed rebuild path after the compiler-error instructions and keep timed AI samples usable... |
-| Round 45 | `change` | `harness / prompt` | Cycle 44 Developer recovered from a rejected WSL checkpoint by preserving the Native source projection |
-| Round 44 | `change` | `prompt / tool` | Cycle 43 obtained a settled live world snapshot |
-| Round 43 | `change` | `prompt` | Developer handoffs in cycles 38 through 42 report that the role shell lacked jq |
-| Round 42 | `change` | `harness / prompt` | For a settled LNK1104 against a declared Win64 Editor DLL, include a single timestamped sample of exact-path Unreal... |
-| Round 41 | `change` | `prompt / skill` | Link the PIE transition guidance and put same-binding replay collection next to the replay command |
-| Round 40 | `change` | `prompt / skill` | Add per-capture PIE size checks, correction guidance, and raw PNG size verification for direct probes |
-| Round 39 | `change` | `prompt` | Show the existing local preflight ahead of save-fixture setup and the five-second fixed-wait limit |
-| Round 38 | `change` | `prompt` | Document same-job settlement after a missing handoff and serialize any subsequent same-binding Editor and Player... |
-| Round 37 | `change` | `harness` | Return the bounded source-input difference in the blocked worker CLI result |
-| Round 36 | `change` | `prompt` | Replace the replay action list with a concrete bounded Schema-2 HUD wait after Continue or a cutscene |
-| Round 35 | `change` | `harness / prompt` | Document the existing same-binding stop and restart commands |
-| Round 34 | `change` | `prompt / tool` | Add duration_seconds and requested_worlds to slot evidence and surface DXGI_ERROR_DEVICE_REMOVED in the bounded scan |
-| Round 33 | `change` | `prompt / tool` | Add explicit --render-offscreen to plan and execution |
-| Round 32 | `change` | `harness / prompt` | Raise a dedicated ValueError subclass for the existing pre-transport read-only allowlist rejection |
-| Round 31 | `change` | `prompt / tool` | Add an opt-in --save-report to dev-brief and tester-brief |
-| Round 30 | `change` | `skill / tool` | Specify owned-preview focus verification, a short same-world and same-mix control, capture boundary clocks, and... |
-| Round 28 | `change` | `prompt / tool` | A cycle 27 dependent shell chain continued after a bounded wait observed an active Editor iterate job, and its... |
-| Round 26 | `change` | `prompt` | Add direct cold-launch guidance for process observation, the existing read-only Player status readiness fields, a... |
-| Round 24 | `change` | `tool` | The Developer and Tester startup briefs share a tree scan that cannot select the existing Windows-native scanner on... |
-| Round 23 | `change` | `skill / tool` | Extend the existing cooperative scan budget to stage-closure and return before any candidate copy on expiry |
-| Round 22 | `change` | `prompt / tool` | Document a short file-backed execute_python request using a fresh role-owned Saved path and the script SHA-256, with... |
-| Round 21 | `change` | `prompt` | Add one pre-build UE 5.8 pointer deduction check with the verified GetPawn signature, direct typed pointer examples... |
-| Round 19 | `change` | `harness / prompt` | Expose the existing optional C++ content scan limit for latency-sensitive reference queries |
-| Round 18 | `change` | `harness` | Use the authenticated mapped source view when planning or executing shared prepare against an existing same-machine... |
-| Round 15 | `change` | `prompt` | Document the Schema-2 ui-key step for the focused pause menu on a TapUIKey-capable session and use input for... |
-| Round 15 | `change` | `prompt / tool` | Add optional --runtime-dir for an isolated Windows-drive UserDir per slot |
-| Round 13 | `change` | `prompt` | Document the role-invoked get_connection_status probe, same-Editor recheck, original-intent recovery and separate... |
-| Round 12 | `change` | `prompt / tool` | Report near_black_fraction after hash verification and flag mostly_near_black when at least 80% of pixels have all... |
-| Round 10 | `change` | `harness / prompt` | For held key and axis input in both player transports, classify affirmative stdout plus a nonzero exit as unknown |
-| Round 9 | `change` | `harness / prompt` | State the current wait and poll bounds at recipe authoring time |
-| Round 8 | `change` | `prompt / tool` | Add bounded timestamped editor_ddc_markers for observed ZenLocal connection and readiness failures, local filesystem... |
-| Round 7 | `change` | `prompt / tool` | Inspect hash-checked local capture bytes after collection |
-| Round 6 | `change` | `harness / prompt` | Read the bounded TCP stream through the end of the top-level JSON object, respecting quoted strings and escapes |
-| Round 5 | `change` | `harness / prompt` | Cycle 4 produced two deterministic pre-dispatch replay validation failures and two PIE starts with lost Remote... |
-| Round 4 | `change` | `prompt / tool` | Cycle 3 produced a settled build failure without a confirmed product compiler diagnostic |
-| Round 3 | `change` | `tool` | Both settled cycle 2 startup briefs completed but lost the handoff binding |
-| Round 2 | `change` | `prompt / tool` | Cycle 1 exposed two deterministic faults in a role-invoked QA tool |
+| Round | Scope | Summary |
+| :---: | :---: | --- |
+| 78 | `harness` | Publish journal transitions via the existing fsynced atomic writer |
+| 78 | `tool+skill` | Prioritized DrvFS source slices, high-churn brief passthrough, 8-cell viewport sweep, and combat log telemetry |
+| 77 | `harness` | Allow up to 100 seconds of confirmation after a newly dispatched quit |
+| 77 | `tool+skill` | Added UE 5.8 skeleton/root-motion & encounter-spawn diagnostics and per-cycle retention pinning |
+| 75 | `prompt+tool` | Summarize last reported cook progress, long-filename count and maximum, Windows error 112 writes, and Zen project... |
+| 75 | `skill` | Keep live PIE navigation lookup for instance queries, identify the synchronous path helper as a Python class method... |
+| 75 | `tool` | Added off-volume Win64 packaging preflight, save-safe media archival, and brief telemetry passthrough |
+| 74 | `harness` | Use emitted skill document headers for commands that reference HOH_SKILLS_DIR and SKILL.md, alongside existing... |
+| 73 | `tool` | Stage the original checkpoint transaction in an exclusively created file under bound Saved and dispatch a short... |
+| 72 | `prompt+skill` | Document independent bounded invocations for long custom PIE trials, fresh evidence directories, same-binding... |
+| 72 | `tool+skill` | Added weapon-rigging and dialogue/subtitle static diagnostics plus AAA craft guidelines |
+| 71 | `prompt+skill` | Document the existing read-only Windows readiness snapshot and require a short decoded control through the chosen... |
+| 71 | `tool+skill` | Added static UE 5.8 diagnostics (media, AI, combat, lighting) and harvester presets |
+| 69 | `harness+prompt` | Add opt-in controller-side build-result --wait-seconds for one explicit revision |
+| 69 | `skill` | Document the temporary PIE camera, active-view check, bounded sampling and cleanup for an assisted viewport angle |
+| 68 | `harness+skill` | Report the estimated poll count and a valid polling interval rounded up to a tenth of a second |
+| 68 | `tool` | Added A/B save-state checkpoints, struct-aware QA harness commands, and build-revision pinning |
+| 67 | `harness+skill` | Reuse the worker’s existing extended Windows path spelling for private exit-observation file checks, readback and... |
+| 66 | `prompt+skill` | Check decoded duration during the audible-control preflight and document the Windows endpoint fallback, packet... |
+| 66 | `tool` | Added scenario-rotation brief indexing and read-only audio readiness probe |
+| 65 | `harness` | Opt-in atomic replacement retry on WinError 5 or 32 using the same fsynced pending file |
+| 64 | `harness` | Include the direct PowerShell process exit code and stdout byte count with the bounded stderr tail or an explicit... |
+| 63 | `harness` | Add bounded, structured reconnect context to an existing stall alert using the original stdout sample boundary |
+| 62 | `prompt` | Scope --save-report and --brief to direct hoh-unreal calls, specify their placement, and point wrapper callers to... |
+| 61 | `skill` | Add a bounded, unique runtime actor check after cutscene handback, with exact observed class and reported candidates... |
+| 60 | `prompt+tool` | The default Planner bootstrap emits a large JSON brief through the console |
+| 59 | `skill` | Add two bullets under PIE transitions covering world-bound capture cleanup, retained journals and fresh Title... |
+| 58 | `skill+tool` | Compare transient camera and HUD frames by trigger, viewport and observed scene state |
+| 57 | `harness+prompt` | The Cycle 57 digest counted the three Cycle 56 handoffs as unresolved even though the settled Tester had already... |
+| 56 | `harness` | After adoption and supervisor restart, Meta can read the count of Tester-reported rejections among unresolved... |
+| 55 | `harness` | Recognize NOTICE, .txt and .md files directly under the documented Content/Notices directory as attribution sidecars... |
+| 54 | `prompt+skill` | Document a reusable, windowless WSL process observation with a quoted heredoc, the donor project path on stdin... |
+| 53 | `harness` | Add provider_reason only when the cycle and role's settled native outcome matches the producer and process status... |
+| 52 | `tool` | Publish the discovered Developer binding in the existing role-sourced environment before collecting project inventory |
+| 50 | `harness` | Original Native-projection reports in cycles 44, 47 and 49 each classified a single Unreal package delta as... |
+| 48 | `harness+prompt` | Cycle 47 Developer received a generic unknown-outcome report after warm refresh housekeeping completed |
+| 47 | `prompt+skill` | Two original probe traces show a cancellation sequence starting during the previous timed aim hold's requested window |
+| 46 | `prompt` | Place the existing checkpointed rebuild path after the compiler-error instructions and keep timed AI samples usable... |
+| 45 | `harness+prompt` | Cycle 44 Developer recovered from a rejected WSL checkpoint by preserving the Native source projection |
+| 44 | `prompt+tool` | Cycle 43 obtained a settled live world snapshot |
+| 43 | `prompt` | Developer handoffs in cycles 38 through 42 report that the role shell lacked jq |
+| 42 | `harness+prompt` | For a settled LNK1104 against a declared Win64 Editor DLL, include a single timestamped sample of exact-path Unreal... |
+| 41 | `prompt+skill` | Link the PIE transition guidance and put same-binding replay collection next to the replay command |
+| 40 | `prompt+skill` | Add per-capture PIE size checks, correction guidance, and raw PNG size verification for direct probes |
+| 39 | `prompt` | Show the existing local preflight ahead of save-fixture setup and the five-second fixed-wait limit |
+| 38 | `prompt` | Document same-job settlement after a missing handoff and serialize any subsequent same-binding Editor and Player... |
+| 37 | `harness` | Return the bounded source-input difference in the blocked worker CLI result |
+| 36 | `prompt` | Replace the replay action list with a concrete bounded Schema-2 HUD wait after Continue or a cutscene |
+| 35 | `harness+prompt` | Document the existing same-binding stop and restart commands |
+| 34 | `prompt+tool` | Add duration_seconds and requested_worlds to slot evidence and surface DXGI_ERROR_DEVICE_REMOVED in the bounded scan |
+| 33 | `prompt+tool` | Add explicit --render-offscreen to plan and execution |
+| 32 | `harness+prompt` | Raise a dedicated ValueError subclass for the existing pre-transport read-only allowlist rejection |
+| 31 | `prompt+tool` | Add an opt-in --save-report to dev-brief and tester-brief |
+| 30 | `skill+tool` | Specify owned-preview focus verification, a short same-world and same-mix control, capture boundary clocks, and... |
+| 28 | `prompt+tool` | A cycle 27 dependent shell chain continued after a bounded wait observed an active Editor iterate job, and its... |
+| 26 | `prompt` | Add direct cold-launch guidance for process observation, the existing read-only Player status readiness fields, a... |
+| 24 | `tool` | The Developer and Tester startup briefs share a tree scan that cannot select the existing Windows-native scanner on... |
+| 23 | `skill+tool` | Extend the existing cooperative scan budget to stage-closure and return before any candidate copy on expiry |
+| 22 | `prompt+tool` | Document a short file-backed execute_python request using a fresh role-owned Saved path and the script SHA-256, with... |
+| 21 | `prompt` | Add one pre-build UE 5.8 pointer deduction check with the verified GetPawn signature, direct typed pointer examples... |
+| 19 | `harness+prompt` | Expose the existing optional C++ content scan limit for latency-sensitive reference queries |
+| 18 | `harness` | Use the authenticated mapped source view when planning or executing shared prepare against an existing same-machine... |
+| 15 | `prompt` | Document the Schema-2 ui-key step for the focused pause menu on a TapUIKey-capable session and use input for... |
+| 15 | `prompt+tool` | Add optional --runtime-dir for an isolated Windows-drive UserDir per slot |
+| 13 | `prompt` | Document the role-invoked get_connection_status probe, same-Editor recheck, original-intent recovery and separate... |
+| 12 | `prompt+tool` | Report near_black_fraction after hash verification and flag mostly_near_black when at least 80% of pixels have all... |
+| 10 | `harness+prompt` | For held key and axis input in both player transports, classify affirmative stdout plus a nonzero exit as unknown |
+| 9 | `harness+prompt` | State the current wait and poll bounds at recipe authoring time |
+| 8 | `prompt+tool` | Add bounded timestamped editor_ddc_markers for observed ZenLocal connection and readiness failures, local filesystem... |
+| 7 | `prompt+tool` | Inspect hash-checked local capture bytes after collection |
+| 6 | `harness+prompt` | Read the bounded TCP stream through the end of the top-level JSON object, respecting quoted strings and escapes |
+| 5 | `harness+prompt` | Cycle 4 produced two deterministic pre-dispatch replay validation failures and two PIE starts with lost Remote... |
+| 4 | `prompt+tool` | Cycle 3 produced a settled build failure without a confirmed product compiler diagnostic |
+| 3 | `tool` | Both settled cycle 2 startup briefs completed but lost the handoff binding |
+| 2 | `prompt+tool` | Cycle 1 exposed two deterministic faults in a role-invoked QA tool |
 
 </details>
 
@@ -116,7 +118,7 @@ Cycle 78 targets the cold Pillar and Homeward delays, Riverside rendering and co
 
 ### Developer
 
-No summary has been published.
+Recorded status: `failed`.
 
 ### Tester
 

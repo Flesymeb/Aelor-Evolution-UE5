@@ -979,6 +979,9 @@ bool AAelorOpeningController::StartRiversideRescue()
         bRiversideRescueLamp = Hero->BeginLampLift();
         SetFeedback(LOCTEXT("RescueInProgress", "The Old Lamp burns away the rift."), 0.f);
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG09 started oren_binding=%d"), RiversideOren.IsValid());
+        // The victory is committed. Use the rescue scene to load the hidden Village
+        // while the gate remains locked until the rescue itself is saved.
+        if (bRiversideCampaign) Director()->PrefetchVillageHomecoming();
     }
     else RiversideRescueAfter = GetWorld()->GetTimeSeconds() + 1.;
     return bRiversideRescueScene;
