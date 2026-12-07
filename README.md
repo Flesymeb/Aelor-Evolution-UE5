@@ -111,6 +111,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 <details>
+<summary>Round 81</summary>
+
+
+### Planner
+
+Cycle 81 prioritizes matched fixes for Riverside travel and rescue hitches, Rampage frame pacing, and the skill cooldown ring. It proposes one earned Win64 Development campaign from New Game through credits and fresh-process Continue, with audible score checks and chapter balance measurements.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 80</summary>
 
 
