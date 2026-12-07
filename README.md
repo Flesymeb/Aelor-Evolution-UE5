@@ -22,6 +22,24 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5-20261201/issues) fo
 ## Development Progress
 
 <details>
+<summary>Round 77</summary>
+
+
+### Planner
+
+Cycle 77 prioritizes a complete Win64 Development cook and stage on the bound NVMe workspace and repairs both first-travel delays, the Homeward label and Riverside Lumen pressure. Cycle 76 verified the earned ending in PIE. Full staging requires additional measured disk headroom, and the live minimap is deferred.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 76</summary>
 
 
