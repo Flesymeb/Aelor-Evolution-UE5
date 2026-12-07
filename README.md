@@ -131,7 +131,9 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 81 failed the fresh Win64 campaign at the Outpost. Seven missing wolf packages prevent the required Hound from spawning and block the bow unlock. The independent 1080p and 720p cooldown-ring retest passed and its closure was submitted. Earned PIE travel and both boss phases remained playable, with cold transfer hitches and Rampage averages below 60 FPS. A separate packaged ending reached credits and fresh-process Continue. The first-sword checkpoint and issue evidence were retained.
+
+Recorded status: `failed`.
 
 </details>
 
