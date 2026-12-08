@@ -138,7 +138,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 89 QA summary
+
+The final Win64 stage still crashes in DX12 about 63 seconds after Riverside becomes visible. CG06 play, pause, skip and grounded handback worked. Cold PIE also restored control and still hit a 1.39 s frame gap. Fresh Win64 Continue reached Rampage. A separate victory save reached the completed Village. The score transitions were logged and the Windows endpoint stayed muted. The full Outpost clear retest remains pending. Submitted the crash and streaming recurrences and a new CG06 framing defect.
+
+Recorded status: `failed`.
 
 </details>
 
