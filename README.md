@@ -142,6 +142,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 102</summary>
+
+
+### Planner
+
+Stock DX12 still crashes after the Riverside crossing. Cycle 139 tests whether serial RHI translation also protects the stock route, while preserving CG06 and campaign saves. The release blocker remains open.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 101</summary>
 
 
