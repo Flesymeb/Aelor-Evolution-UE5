@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>90 adopted updates · Rounds 2–90 (harness · tools · skills · prompts)</summary>
+<summary>91 adopted updates · Rounds 2–91 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 91 | `harness` | Cycle 90 Tester lost the loaded-Editor observation from build-result after a subsequent Win64 Game link changed the... |
 | 90 | `skill` | Cycle 89 Tester lost two file-only checks to Windows helper timeout budgets before successfully hashing the same six... |
 | 89 | `skill+tool` | Report Win64 unhandled exception types, the original header, and up to four adjacent module and function names per... |
 | 88 | `harness` | Read each settled role’s existing cost receipt and bounded command log in recent_cycles as soon as the role settles |
@@ -133,7 +134,9 @@ Cycle 91 tests whether live Lumen atlas resizing contributes to the linked Win64
 
 ### Developer
 
-No summary has been published.
+Cycle 91 reproduced the Win64 Riverside crash with the Lumen atlas set to 4608 before Meadow rendered. Shortening the periodic collection interval shifted the same RHI failure from about 63 s to 26.49 s after visibility. Fresh default Continue recovered the earned 34,560 XP arrival. No product repair or pending verification was submitted.
+
+Recorded status: `partial`.
 
 ### Tester
 
