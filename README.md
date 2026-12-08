@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>105 adopted updates · Rounds 2–103 (harness · tools · skills · prompts)</summary>
+<summary>106 adopted updates · Rounds 2–104 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 104 | `skill` | After recorded adoption and actual skill use, fewer comparable custom modal-probe segments terminate on assertion or... |
 | 103 | `skill` | Replace the mounted-first Win64 stage recipe with conditional native-first hashing for already-known slow containers |
 | 101 | `harness+prompt` | Add failure_phase=pre_quit_mcp only when the project-checked MCP connection or read-only pre-quit call raises... |
 | 101 | `prompt` | In the cycle artifacts section, point foreground roles to record-friction before another long diagnostic, with... |
@@ -156,7 +157,7 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+The archived Win64 build still crashes about 56 seconds after the Riverside handoff. The first-chance dump captured the invalid DX12 binding slot, but does not show how it became invalid. The crossing saved once and a fresh Continue recovered Riverside. ISSUE-0234 remains a release blocker.
 
 </details>
 
