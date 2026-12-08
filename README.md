@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>108 adopted updates · Rounds 2–105 (harness · tools · skills · prompts)</summary>
+<summary>109 adopted updates · Rounds 2–106 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 106 | `skill` | After a separately recorded zero native hash exit, compare exactly one standalone ASCII 64-hex line against the... |
 | 105 | `prompt+skill` | Say that planned does not check PIE |
 | 104 | `harness` | Pair observed shell and MCP tool starts and completions by item kind and ID within the existing bounded stdout scan |
 | 104 | `skill` | After recorded adoption and actual skill use, fewer comparable custom modal-probe segments terminate on assertion or... |
@@ -155,7 +156,9 @@ Cycle 143 prioritizes a source-matched Win64 stage, a matched active-play compar
 
 ### Developer
 
-No summary has been published.
+Win64 packaging is blocked on C: capacity. The bound Editor is ready. Archived Riverside Continue reached combat promptly and exited cleanly after a reset, with only 7.65 seconds of active post-contact exposure. No repair was verified.
+
+Recorded status: `blocked`.
 
 ### Tester
 
