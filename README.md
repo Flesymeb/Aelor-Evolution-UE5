@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 218 | 232 |
+| 14 | 220 | 234 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -112,6 +112,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 84</summary>
+
+
+### Planner
+
+Cycle 84 targets the fatal Win64 Riverside approach and the first Outpost particle stall. The plan calls for a fresh campaign through credits and completed Continue, with independent checks of the three-defeat bow unlock, flank arrival, transfer timing and both Rampage phases.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 83</summary>
