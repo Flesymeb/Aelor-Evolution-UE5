@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>81 adopted updates · Rounds 2–84 (harness · tools · skills · prompts)</summary>
+<summary>82 adopted updates · Rounds 2–85 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 85 | `prompt+skill` | Add the existing windowless session probe, same-session launch and input recovery, and a bounded default-button... |
 | 84 | `prompt+skill` | Explain the default probe scope, how to use free-space checkpoints for custom output paths and per-volume headroom... |
 | 83 | `skill` | Document the existing viewport preflight, use consecutive target-size samples in the same PIE world, reset timing... |
 | 82 | `harness+prompt` | Enable progress in the named iterate command and point roles to the existing job stderr.log while work is in flight |
@@ -128,7 +129,9 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 85 QA failed after the fresh Win64 build reproduced the fatal D3D12 crash in Rampage phase one. The separate first-claw particle ensure was verified fixed. Fresh-process Continue recovered Riverside. An isolated Pillar write failure preserved the Meadow save and committed a single checkpoint on retry. A separate earned victory save reached the reunion and restored completed Village movement. The Outpost bow unlock and audible music remain unverified.
+
+Recorded status: `failed`.
 
 </details>
 
