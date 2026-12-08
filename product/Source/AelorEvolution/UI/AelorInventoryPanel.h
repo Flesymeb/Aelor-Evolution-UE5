@@ -9,6 +9,8 @@
 class ASceneCapture2D;
 class UDragDropOperation;
 class UImage;
+class UHorizontalBox;
+class UVerticalBox;
 class UTextBlock;
 class UTextureRenderTarget2D;
 
@@ -53,6 +55,11 @@ private:
     void ApplyEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
     void SortPack();
     void ChangeQuickItem();
+    void BeginQuantity(bool bDiscard);
+    void AdjustQuantity(int32 Delta);
+    void ConfirmQuantity();
+    void CancelQuantity();
+    void RefreshQuantity();
     void Close();
     void RenderHeroPortrait();
     FTSTicker::FDelegateHandle PortraitTicker;
@@ -81,6 +88,15 @@ private:
     UPROPERTY() TObjectPtr<UTextBlock> DetailText;
     UPROPERTY() TObjectPtr<UTextBlock> StateText;
     UPROPERTY() TObjectPtr<UTextBlock> StatusText;
+    UPROPERTY() TObjectPtr<UHorizontalBox> StackActions;
+    UPROPERTY() TObjectPtr<UVerticalBox> QuantityControls;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> SplitAction;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> DiscardAction;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> LessQuantity;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> MoreQuantity;
+    UPROPERTY() TObjectPtr<UAelorInventoryButton> ConfirmStackAction;
+    UPROPERTY() TObjectPtr<UTextBlock> QuantityText;
+    UPROPERTY() TObjectPtr<UTextBlock> ConfirmStackText;
     UPROPERTY() TObjectPtr<UImage> HeroImage;
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> HeroTexture;
     TWeakObjectPtr<ASceneCapture2D> CaptureActor;
@@ -88,6 +104,10 @@ private:
     int32 PressedCell = INDEX_NONE;
     EFilter Filter = EFilter::All;
     int32 Selection = INDEX_NONE;
+    int32 Quantity = 0;
+    int32 StackCountAtPrompt = 0;
+    FName StackIdAtPrompt;
+    bool bDiscardQuantity = false;
     bool bClosing = false;
     FKey PendingCloseKey;
 };

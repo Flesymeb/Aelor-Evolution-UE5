@@ -63,7 +63,10 @@ struct FAelorInventory
     const FAelorItemDefinition* EquippedSword() const { return Find(InSlot(EAelorEquipmentSlot::Melee)); }
     bool HasSwordEquipped() const { return EquippedSword() != nullptr; }
     bool SortBag();
+    int32 RoomFor(FName Id) const;
     bool TryAdd(FName Id, int32 Quantity);
+    bool TrySplitStack(int32 Index, FName Expected, int32 Quantity);
+    bool TryRemoveStackQuantity(int32 Index, FName Expected, int32 Quantity);
     bool TryClaimOpeningChest();
     bool TryClaimBowChest();
     bool TrySpendFieldArrow();

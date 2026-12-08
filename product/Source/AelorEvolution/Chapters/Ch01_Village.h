@@ -50,6 +50,19 @@ UENUM()
 enum class EAelorEnding : uint8 { None, ReunionPending, Complete, CreditsPending };
 
 USTRUCT()
+struct FAelorPackDrop
+{
+    GENERATED_BODY()
+    UPROPERTY() FGuid Guid;
+    UPROPERTY() FName Chapter;
+    UPROPERTY() FAelorItemStack Stack;
+    UPROPERTY() FVector Location = FVector::ZeroVector;
+
+    static constexpr int32 Limit = 64;
+    static bool Validate(const TArray<FAelorPackDrop>& Drops);
+};
+
+USTRUCT()
 struct FOpeningState
 {
     GENERATED_BODY()
@@ -70,6 +83,7 @@ struct FOpeningState
     UPROPERTY() int32 CurrentHealth = 100;
     UPROPERTY() int32 MaxHealth = 100;
     UPROPERTY() FAelorInventory Inventory;
+    UPROPERTY() TArray<FAelorPackDrop> PackDrops;
     UPROPERTY() TMap<FName, FVector> OutpostDefeats;
     UPROPERTY() bool bTwoGuardOutpost = false;
     UPROPERTY() TSet<FName> OutpostCollected;
@@ -94,7 +108,7 @@ class UAelorOpeningSave : public USaveGame
 {
     GENERATED_BODY()
 public:
-    static constexpr int32 CurrentVersion = 11;
+    static constexpr int32 CurrentVersion = 12;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
@@ -113,7 +127,7 @@ public:
 };
 
 UENUM()
-enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout, RiversideSupply, OutpostMarker, BowChest, OutpostDrop, RidgeMarker, MeadowPillar, MeadowReward };
+enum class EOpeningLandmark : uint8 { Isha, SwordChest, MeadowBeacon, RiversideLookout, RiversideSupply, OutpostMarker, BowChest, OutpostDrop, RidgeMarker, MeadowPillar, MeadowReward, PackDrop };
 
 UCLASS()
 class AELOREVOLUTION_API AAelorOpeningLandmark : public AActor
@@ -425,6 +439,7 @@ public:
     FText LearnSkill(EAelorSkill Skill);
     void CloseInventory();
     bool SortInventory();
+    bool ChangePackStack(int32 Index, FName Expected, int32 OriginalCount, int32 Quantity, bool bDiscard);
     bool SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
     bool SetQuickItem(FName Id);
     bool CanUseBow(const AAelorOpeningPawn& Hero) const;
@@ -730,7 +745,16 @@ private:
     bool bOutpostEngaged = false;
     bool bOutpostActorsRestored = false;
     double NextOutpostAttempt = 0.;
-    bool WriteMeadowCheckpoint();
+    bool WriteMeadowCheckpoint(bool bAllowEntry = false);
+    bool CanChangePackStacks() const;
+    bool CommitPackStackChange();
+    bool FindPackDropPlacement(FVector& Location) const;
+    AAelorOpeningLandmark* SpawnPackDrop(const FAelorPackDrop& Drop);
+    void RebuildPackDrops();
+    void ClaimPackDrop(AAelorOpeningLandmark& Actor);
+    FText PackDropPrompt(const AAelorOpeningLandmark& Actor) const;
+    AAelorOpeningLandmark* FindPackDropFocus() const;
+    TMap<FGuid, TWeakObjectPtr<AAelorOpeningLandmark>> PackDropActors;
     static bool DecodeMeadowHistory(const UAelorOpeningSave& Save, int32 RouteCount, FName* RecoveryAnchor = nullptr);
     bool ReadMeadowCheckpoint(FOpeningState& Out, TSet<FName>& Defeated, TSet<FName>& Lit,
         TSet<FName>& Claimed, FName& Anchor) const;

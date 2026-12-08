@@ -134,7 +134,8 @@ FReply UAelorInventoryPanel::NativeOnKeyUp(const FGeometry& Geometry, const FKey
     if (PendingCloseKey.IsValid() && Event.GetKey() == PendingCloseKey)
     {
         PendingCloseKey = FKey();
-        Close();
+        if (Quantity > 0) CancelQuantity();
+        else Close();
         return FReply::Handled();
     }
     return Super::NativeOnKeyUp(Geometry, Event);
@@ -307,6 +308,37 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     QuickActionText = Label(FText::GetEmpty(), 17);
     PutLabel(*QuickAction, *QuickActionText);
     Row(*Details, *Fit(Tree, *QuickAction, 262, 48), 14);
+    StackActions = Tree.ConstructWidget<UHorizontalBox>();
+    SplitAction = ButtonWithLabel(TEXT("PackSplit"), LOCTEXT("Split", "Split stack"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::BeginQuantity, false));
+    DiscardAction = ButtonWithLabel(TEXT("PackDiscard"), LOCTEXT("Discard", "Discard"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::BeginQuantity, true));
+    Column(*StackActions, *Fit(Tree, *SplitAction, 128, 54));
+    Column(*StackActions, *Fit(Tree, *DiscardAction, 128, 54), 6);
+    Row(*Details, *StackActions, 10);
+
+    QuantityControls = Tree.ConstructWidget<UVerticalBox>();
+    auto* AmountRow = Tree.ConstructWidget<UHorizontalBox>();
+    LessQuantity = ButtonWithLabel(TEXT("PackLess"), LOCTEXT("Less", "−"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::AdjustQuantity, -1));
+    MoreQuantity = ButtonWithLabel(TEXT("PackMore"), LOCTEXT("More", "+"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::AdjustQuantity, 1));
+    QuantityText = Label(FText::GetEmpty(), 19, Brass);
+    Column(*AmountRow, *Fit(Tree, *LessQuantity, 54, 52));
+    QuantityText->SetJustification(ETextJustify::Center);
+    AmountRow->AddChildToHorizontalBox(Fit(Tree, *QuantityText, 154, 52))->SetVerticalAlignment(VAlign_Center);
+    Column(*AmountRow, *Fit(Tree, *MoreQuantity, 54, 52));
+    Row(*QuantityControls, *AmountRow, 10);
+    auto* DecisionRow = Tree.ConstructWidget<UHorizontalBox>();
+    ConfirmStackAction = NewButton(TEXT("PackStackConfirm"), FSimpleDelegate::CreateUObject(this, &ThisClass::ConfirmQuantity));
+    ConfirmStackText = Label(FText::GetEmpty(), 18);
+    PutLabel(*ConfirmStackAction, *ConfirmStackText);
+    auto* CancelStack = ButtonWithLabel(TEXT("PackStackCancel"), LOCTEXT("CancelStack", "Cancel"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::CancelQuantity));
+    Column(*DecisionRow, *Fit(Tree, *ConfirmStackAction, 166, 54));
+    Column(*DecisionRow, *Fit(Tree, *CancelStack, 90, 54), 6);
+    Row(*QuantityControls, *DecisionRow, 6);
+    Row(*Details, *QuantityControls, 2);
     StatusText = Label(FText::GetEmpty(), 17, Brass);
     StatusText->SetAutoWrapText(true);
     Row(*Details, *StatusText, 8);
@@ -391,7 +423,7 @@ void UAelorInventoryPanel::Refresh()
     const FText Key = PC->QuickUseGlyph();
     PackQuickText->SetText(FText::Format(bBound ? LOCTEXT("PackQuickBound", "{0}   Healing Draught") :
         LOCTEXT("PackQuickEmpty", "{0}   Quickslot empty"), Key));
-    QuickAction->SetVisibility(bDraught ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    QuickAction->SetVisibility(bDraught && Quantity == 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     QuickActionText->SetText(FText::Format(bBound ? LOCTEXT("QuickClear", "Clear quickslot [{0}]") :
         LOCTEXT("QuickAssign", "Assign to quickslot [{0}]"), Key));
     const int32 SelectedCell = VisibleBagIndices.IndexOfByKey(Selection);
@@ -436,18 +468,31 @@ void UAelorInventoryPanel::Refresh()
             Info = FText::Format(LOCTEXT("ArmorComparison", "{0}\nEquipped damage reduction   {1}%"),
                 Info, EquippedArmor ? EquippedArmor->ArmorReductionPercent : 0);
     }
+    if (bEquipment && Item->bProtected)
+        Info = FText::Format(LOCTEXT("ProtectedStats", "{0}\nCannot be discarded"), Info);
+    else if (bEquipped)
+        Info = FText::Format(LOCTEXT("EquippedStats", "{0}\nUnequip before discarding"), Info);
     StateText->SetText(Info);
-    SwordAction->SetVisibility(bEquipment ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    SwordAction->SetVisibility(bEquipment && Quantity == 0 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     SwordActionText->SetText(bBow
         ? (bEquipped ? LOCTEXT("UnequipBow", "Unequip bow") : LOCTEXT("EquipBow", "Equip in ranged slot"))
         : bArmor ? (bEquipped ? LOCTEXT("UnequipArmor", "Unequip armor") : LOCTEXT("EquipArmor", "Equip in armor slot"))
             : (bEquipped ? LOCTEXT("Unequip", "Unequip sword") : LOCTEXT("Equip", "Equip in melee slot")));
     if (bEquipment && Cells.IsValidIndex(SelectedCell))
         Cells[SelectedCell]->SetNavigationRuleExplicit(EUINavigation::Right, SwordAction);
+    const bool bCanSplit = Item && Item->StackLimit > 1 && Count > 1;
+    const bool bCanDiscard = Record.CanDiscard(Selected);
+    StackActions->SetVisibility(Quantity == 0 && (bCanSplit || bCanDiscard)
+        ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+    SplitAction->SetVisibility(bCanSplit ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    DiscardAction->SetVisibility(bCanDiscard ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+    QuantityControls->SetVisibility(Quantity > 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+    RefreshQuantity();
 }
 
 void UAelorInventoryPanel::ChangeFilter(EFilter Next)
 {
+    Quantity = 0;
     Filter = Next;
     Selection = INDEX_NONE;
     if (const auto* PC = GetOwningPlayer<AAelorOpeningController>())
@@ -470,6 +515,7 @@ void UAelorInventoryPanel::SelectCell(int32 Index)
 
 void UAelorInventoryPanel::Select(int32 Index)
 {
+    Quantity = 0;
     Selection = Index;
     StatusText->SetText(FText::GetEmpty());
     Refresh();
@@ -547,6 +593,7 @@ void UAelorInventoryPanel::SortPack()
     auto* PC = GetOwningPlayer<AAelorOpeningController>();
     if (!PC || bClosing) return;
     const auto& Bag = PC->GetOpeningState().Inventory.Bag;
+    Quantity = 0;
     FName Selected;
     int32 Occurrence = 0;
     if (Bag.IsValidIndex(Selection))
@@ -560,9 +607,78 @@ void UAelorInventoryPanel::SortPack()
         if (!Selected.IsNone())
             Selection = Bag.IndexOfByPredicate([&](const auto& Stack)
                 { return Stack.Id == Selected && Occurrence-- == 0; });
-        Refresh();
     }
+    Refresh();
     StatusText->SetText(PC->FeedbackText());
+}
+
+void UAelorInventoryPanel::BeginQuantity(bool bDiscard)
+{
+    const auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC || bClosing || Quantity > 0) return;
+    const auto& Record = PC->GetOpeningState().Inventory;
+    if (!Record.Bag.IsValidIndex(Selection)) return;
+    const auto& Stack = Record.Bag[Selection];
+    const auto* Item = FAelorInventory::Find(Stack.Id);
+    if (!Item || (bDiscard ? !Record.CanDiscard(Stack.Id) : (Item->StackLimit < 2 || Stack.Quantity < 2))) return;
+    if (!bDiscard && Record.Bag.Num() >= FAelorInventory::Capacity)
+    {
+        StatusText->SetText(LOCTEXT("NeedSlot", "Free a pack slot to split this stack."));
+        return;
+    }
+    StackIdAtPrompt = Stack.Id;
+    StackCountAtPrompt = Stack.Quantity;
+    bDiscardQuantity = bDiscard;
+    Quantity = 1;
+    StatusText->SetText(FText::GetEmpty());
+    Refresh();
+    ConfirmStackAction->SetKeyboardFocus();
+}
+
+void UAelorInventoryPanel::RefreshQuantity()
+{
+    if (Quantity <= 0) return;
+    const int32 Maximum = StackCountAtPrompt - (bDiscardQuantity ? 0 : 1);
+    QuantityText->SetText(FText::Format(LOCTEXT("Amount", "{0} of {1}"), Quantity, Maximum));
+    LessQuantity->SetIsEnabled(Quantity > 1);
+    MoreQuantity->SetIsEnabled(Quantity < Maximum);
+    ConfirmStackText->SetText(bDiscardQuantity ? LOCTEXT("ConfirmDrop", "Confirm discard") :
+        LOCTEXT("ConfirmSplit", "Confirm split"));
+}
+
+void UAelorInventoryPanel::AdjustQuantity(int32 Delta)
+{
+    if (Quantity > 0)
+    {
+        Quantity = FMath::Clamp(Quantity + Delta, 1, StackCountAtPrompt - (bDiscardQuantity ? 0 : 1));
+        RefreshQuantity();
+        if ((Delta < 0 && !LessQuantity->GetIsEnabled()) || (Delta > 0 && !MoreQuantity->GetIsEnabled()))
+            ConfirmStackAction->SetKeyboardFocus();
+    }
+}
+
+void UAelorInventoryPanel::ConfirmQuantity()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC || bClosing || Quantity <= 0) return;
+    const int32 ConfirmedAmount = Quantity;
+    Quantity = 0;
+    const bool bChanged = PC->ChangePackStack(Selection, StackIdAtPrompt, StackCountAtPrompt,
+        ConfirmedAmount, bDiscardQuantity);
+    if (bChanged && bDiscardQuantity && ConfirmedAmount == StackCountAtPrompt) Selection = INDEX_NONE;
+    Refresh();
+    StatusText->SetText(PC->FeedbackText());
+    const int32 Cell = VisibleBagIndices.IndexOfByKey(Selection);
+    if (Selection != INDEX_NONE && Cells.IsValidIndex(Cell)) Cells[Cell]->SetKeyboardFocus();
+    else if (Tabs.IsValidIndex(static_cast<int32>(Filter))) Tabs[static_cast<int32>(Filter)]->SetKeyboardFocus();
+}
+
+void UAelorInventoryPanel::CancelQuantity()
+{
+    if (Quantity <= 0) return;
+    Quantity = 0;
+    Refresh();
+    (bDiscardQuantity ? DiscardAction : SplitAction)->SetKeyboardFocus();
 }
 
 FReply UAelorInventoryPanel::NativeOnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)

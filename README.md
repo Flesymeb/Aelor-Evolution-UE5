@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>97 adopted updates · Rounds 2–97 (harness · tools · skills · prompts)</summary>
+<summary>98 adopted updates · Rounds 2–98 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 98 | `skill+tool` | Cycle 134 already demonstrated that a standalone preflight on the launch host can identify the same missing D3D12... |
 | 97 | `skill` | Explain how to schedule the complete hash outside a timed Win64 run, hold cache preparation constant, record both... |
 | 96 | `harness+skill` | Add opt-in --check-powershell SCRIPT to the existing windowless CLI |
 | 96 | `prompt` | Document individual bash -n preflight for each generated wrapper and helper, keeping those files unchanged until the... |
@@ -144,7 +145,7 @@ Cycle 135 builds on independently verified Pack sorting and drag-to-equip by add
 
 ### Developer
 
-No summary has been published.
+Pack splitting and discard-to-world recovery compiled, loaded and passed focused Meadow PIE self-checks. Fresh Continue restored the discarded crate at the same location. Re-pick recovered the exact count once, and discarding the last units cleared the quickslot. Both repairs await independent Tester verification. No Win64 package or Riverside crash fix in this cycle.
 
 ### Tester
 

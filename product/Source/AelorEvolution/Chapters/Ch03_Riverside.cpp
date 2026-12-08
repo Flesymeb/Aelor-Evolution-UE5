@@ -437,7 +437,7 @@ void AAelorOpeningController::NoteRiversideTravelControl()
 
 bool AAelorOpeningController::SaveRiversideProgress()
 {
-    if (!IsRiverside() || (!IsPlaying() && Mode != EMode::Skills) || !bRiversideCampaign) return false;
+    if (!IsRiverside() || (!IsPlaying() && Mode != EMode::Skills && Mode != EMode::Inventory) || !bRiversideCampaign) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Version = UAelorOpeningSave::CurrentVersion;
     Save->ChapterId = UChapterDirectorSubsystem::RiversideId;
@@ -789,6 +789,7 @@ void AAelorOpeningController::RetryRiversideFight()
     }
     RetireRiversideBoss();
     State = MoveTemp(Recovery);
+    RebuildPackDrops();
     if (auto* Hero = GetPawn<AAelorOpeningPawn>())
     {
         if (State.bBowChestClaimed) Hero->PrimeBowAssets();

@@ -180,4 +180,38 @@ bool FAelorBowStockSaveTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FAelorPackStackTest, "Aelor.Inventory.PackStacks",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FAelorPackStackTest::RunTest(const FString&)
+{
+    FAelorInventory Pack;
+    Pack.TryAdd(Pack.PatrolSword, 1);
+    Pack.TryAdd(Pack.HealingDraught, 2);
+    Pack.TryBindQuickItem(Pack.HealingDraught);
+    TestFalse(TEXT("Whole stack cannot be split"), Pack.TrySplitStack(1, Pack.HealingDraught, 2));
+    TestFalse(TEXT("Zero split rejected"), Pack.TrySplitStack(1, Pack.HealingDraught, 0));
+    TestFalse(TEXT("ID guard rejects stale slot"), Pack.TrySplitStack(0, Pack.HealingDraught, 1));
+    TestTrue(TEXT("Valid stack split"), Pack.TrySplitStack(1, Pack.HealingDraught, 1));
+    TestEqual(TEXT("Separate one-unit stacks"), Pack.Bag.Num(), 3);
+    TestEqual(TEXT("Total preserved"), Pack.Count(Pack.HealingDraught), 2);
+    TestFalse(TEXT("Protected sword stays"), Pack.TryRemoveStackQuantity(0, Pack.PatrolSword, 1));
+    TestTrue(TEXT("One stack removed"), Pack.TryRemoveStackQuantity(1, Pack.HealingDraught, 1));
+    TestEqual(TEXT("Quick remains bound with one item left"), Pack.QuickItem, Pack.HealingDraught);
+    TestTrue(TEXT("Last unit removed"), Pack.TryRemoveStackQuantity(1, Pack.HealingDraught, 1));
+    TestTrue(TEXT("Quick cleared at zero"), Pack.QuickItem.IsNone());
+    Pack.TryAdd(Pack.RidgeSword, 1);
+    Pack.TrySetEquipment(Pack.RidgeSword, EAelorEquipmentSlot::Melee, true);
+    TestFalse(TEXT("Equipped upgrade stays"), Pack.TryRemoveStackQuantity(1, Pack.RidgeSword, 1));
+    TestTrue(TEXT("Valid pack"), Pack.IsValid());
+
+    FAelorInventory Full;
+    Full.TryAdd(Full.HealingDraught, FAelorInventory::Capacity * 5 - 1);
+    TestFalse(TEXT("Full pack cannot split"), Full.TrySplitStack(0, Full.HealingDraught, 1));
+    TestEqual(TEXT("One unit can still merge"), Full.RoomFor(Full.HealingDraught), 1);
+    TestFalse(TEXT("Two units cannot be added atomically"), Full.TryAdd(Full.HealingDraught, 2));
+    TestTrue(TEXT("One unit fills remaining capacity"), Full.TryAdd(Full.HealingDraught, 1));
+    TestEqual(TEXT("No remaining capacity"), Full.RoomFor(Full.HealingDraught), 0);
+    return true;
+}
 #endif

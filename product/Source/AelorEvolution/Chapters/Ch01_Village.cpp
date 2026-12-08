@@ -562,7 +562,7 @@ void AAelorOpeningController::EndPlay(const EEndPlayReason::Type Reason)
 
 bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const
 {
-    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != 9 && Version != 10 && Version != CurrentVersion) return false;
+    if (Version != LegacyVersion && Version != 3 && Version != 4 && Version != 5 && Version != 6 && Version != 7 && Version != 8 && Version != 9 && Version != 10 && Version != 11 && Version != CurrentVersion) return false;
     FOpeningState Decoded = Progress;
     if (Version == LegacyVersion)
     {
@@ -599,13 +599,16 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
         Decoded.bTwoGuardOutpost = Decoded.OutpostDefeats.Num() == 2 &&
             Decoded.OutpostDefeats.Contains(TEXT("Village_Outpost_Watch")) &&
             Decoded.OutpostDefeats.Contains(TEXT("Village_Outpost_Reaver"));
-    if (!Decoded.HasValidProgression() ||
+    if (Version <= 11) Decoded.PackDrops.Reset();
+    if (!FAelorPackDrop::Validate(Decoded.PackDrops) || !Decoded.HasValidProgression() ||
         (LegacyVersion == 1 && !AAelorOpeningController::ValidateOutpostProgress(Decoded))) return false;
     Decoded.Medicine = 0;
     Decoded.bOldLamp = Decoded.bPatrolSword = Decoded.bSwordEquipped = false;
-    if (!Decoded.Inventory.IsValid() ||
-        (Decoded.bRidgeSwordClaimed && !Decoded.bRidgeGuardDefeated) ||
-        Decoded.Inventory.Count(FAelorInventory::RidgeSword) > static_cast<int32>(Decoded.bRidgeSwordClaimed)) return false;
+    int32 RidgeSwords = Decoded.Inventory.Count(FAelorInventory::RidgeSword);
+    for (const auto& Drop : Decoded.PackDrops)
+        if (Drop.Stack.Id == FAelorInventory::RidgeSword) RidgeSwords += Drop.Stack.Quantity;
+    if (!Decoded.Inventory.IsValid() || (Decoded.bRidgeSwordClaimed && !Decoded.bRidgeGuardDefeated) ||
+        RidgeSwords > static_cast<int32>(Decoded.bRidgeSwordClaimed)) return false;
     Out = MoveTemp(Decoded);
     return true;
 }
@@ -1078,6 +1081,7 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     if (!State.Inventory.QuickItem.IsNone())
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeDraughtAssets();
     ActiveChapter = ArrivalChapter;
+    RebuildPackDrops();
     bCheckpointWritten = bContinueRequested;
     VillageRetryProgress.Reset();
     bVillageRetrySaved = false;
@@ -1369,6 +1373,7 @@ FText AAelorOpeningController::ObjectiveText() const
 FText AAelorOpeningController::FocusText() const
 {
     if (!Focus.IsValid()) return FText::GetEmpty();
+    if (Focus->Kind == EOpeningLandmark::PackDrop) return PackDropPrompt(*Focus.Get());
     if (Focus.Get() == RidgeMarker.Get() && CanUseVillagePortal(State))
         return State.bVillagePortalRestored ? WithInteractKey(LOCTEXT("EnterGate", "{0}   Enter Meadow"))
             : WithInteractKey(LOCTEXT("RestoreGate", "{0}   Restore with the Old Lamp"));
@@ -1417,6 +1422,7 @@ void AAelorOpeningController::UpdateFocus()
             if (!Next || FVector::DistSquared2D(GetPawn()->GetActorLocation(), Loot->GetActorLocation()) <
                 FVector::DistSquared2D(GetPawn()->GetActorLocation(), Next->GetActorLocation()))
                 Next = Loot;
+    if (!Next) Next = FindPackDropFocus();
     if (Next != Focus.Get())
     {
         Focus = Next;
@@ -1504,6 +1510,7 @@ void AAelorOpeningController::UseFocusedTarget()
         return;
     }
     if (!Target || !CanUse(*Target)) return;
+    if (Target->Kind == EOpeningLandmark::PackDrop) { ClaimPackDrop(*Target); return; }
     if (IsRiverside())
     {
         if (Target == RiversideReturn.Get()) UseRiversideReturn();

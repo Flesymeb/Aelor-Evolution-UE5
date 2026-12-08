@@ -85,18 +85,25 @@ bool FAelorInventory::SortBag()
     return false;
 }
 
+int32 FAelorInventory::RoomFor(FName Id) const
+{
+    const auto* Definition = Find(Id);
+    if (!Definition) return 0;
+    const bool bQuest = Definition->Group == EAelorItemGroup::Quest;
+    const auto& Stacks = bQuest ? Quest : Bag;
+    int32 Room = bQuest ? FMath::Max(0, 1 - Quest.Num()) :
+        FMath::Max(0, Capacity - Bag.Num()) * Definition->StackLimit;
+    if (Definition->bProtected) return Room > 0 && Count(Id) == 0 ? 1 : 0;
+    for (const auto& Stack : Stacks)
+        if (Stack.Id == Id) Room += Definition->StackLimit - Stack.Quantity;
+    return Room;
+}
+
 bool FAelorInventory::TryAdd(FName Id, int32 Quantity)
 {
     const auto* Definition = Find(Id);
-    if (!Definition || Quantity <= 0) return false;
-    const bool bQuest = Definition->Group == EAelorItemGroup::Quest;
-    if (Definition->bProtected && (Quantity != 1 || Count(Id) != 0)) return false;
-    auto& Stacks = bQuest ? Quest : Bag;
-    int32 Room = bQuest ? 1 : FMath::Max(0, Capacity - Stacks.Num()) * Definition->StackLimit;
-    if (!Definition->bProtected)
-        for (const auto& Stack : Stacks)
-            if (Stack.Id == Id) Room += Definition->StackLimit - Stack.Quantity;
-    if (Quantity > Room) return false;
+    if (!Definition || Quantity <= 0 || Quantity > RoomFor(Id)) return false;
+    auto& Stacks = Definition->Group == EAelorItemGroup::Quest ? Quest : Bag;
     if (!Definition->bProtected)
         for (auto& Stack : Stacks)
             if (Stack.Id == Id && Quantity > 0)
@@ -112,6 +119,27 @@ bool FAelorInventory::TryAdd(FName Id, int32 Quantity)
         Stack.Quantity = FMath::Min(Quantity, Definition->StackLimit);
         Quantity -= Stack.Quantity;
     }
+    return true;
+}
+
+bool FAelorInventory::TrySplitStack(int32 Index, FName Expected, int32 Quantity)
+{
+    const auto* Item = Find(Expected);
+    if (!Item || Item->bProtected || Item->StackLimit < 2 || Bag.Num() >= Capacity ||
+        !Bag.IsValidIndex(Index) || Bag[Index].Id != Expected ||
+        Quantity < 1 || Quantity >= Bag[Index].Quantity) return false;
+    Bag[Index].Quantity -= Quantity;
+    Bag.Add({Expected, Quantity});
+    return true;
+}
+
+bool FAelorInventory::TryRemoveStackQuantity(int32 Index, FName Expected, int32 Quantity)
+{
+    if (!Bag.IsValidIndex(Index) || Bag[Index].Id != Expected || !CanDiscard(Expected) ||
+        Quantity < 1 || Quantity > Bag[Index].Quantity) return false;
+    Bag[Index].Quantity -= Quantity;
+    if (Bag[Index].Quantity == 0) Bag.RemoveAt(Index);
+    if (QuickItem == Expected && Count(Expected) == 0) QuickItem = NAME_None;
     return true;
 }
 

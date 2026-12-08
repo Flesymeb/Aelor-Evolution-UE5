@@ -1569,9 +1569,9 @@ bool AAelorOpeningController::HasRiversideBeaconHistory(const TSet<FName>& Lit)
     return true;
 }
 
-bool AAelorOpeningController::WriteMeadowCheckpoint()
+bool AAelorOpeningController::WriteMeadowCheckpoint(bool bAllowEntry)
 {
-    if (!IsMeadow() || (MeadowDefeated.IsEmpty() && !bMeadowRunHasCheckpoint)) return false;
+    if (!IsMeadow() || (!bAllowEntry && MeadowDefeated.IsEmpty() && !bMeadowRunHasCheckpoint)) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Version = UAelorOpeningSave::CurrentVersion;
     Save->ChapterId = UChapterDirectorSubsystem::MeadowId;

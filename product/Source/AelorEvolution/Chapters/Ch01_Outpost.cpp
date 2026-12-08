@@ -498,6 +498,7 @@ void AAelorOpeningController::RestoreOutpostCheckpoint()
     ClearOutpostRuntime(false);
     ClearRidge(false);
     State = MoveTemp(Saved);
+    RebuildPackDrops();
     bCheckpointWritten = bVillageRetrySaved;
     MeadowPlayerRecoveryUntil = 0.;
     BindGameInput();
@@ -887,6 +888,10 @@ bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progr
     const int32 Count = Progress.OutpostDefeats.Num();
     const int32 ArrowGrant = Progress.OutpostCollected.Num() * DropArrows +
         (Progress.bBowChestClaimed ? FAelorInventory::BowChestArrows : 0);
+    int32 VillageArrowsInWorld = 0;
+    for (const auto& Drop : Progress.PackDrops)
+        if (Drop.Chapter == UChapterDirectorSubsystem::VillageId && Drop.Stack.Id == FAelorInventory::FieldArrow)
+            VillageArrowsInWorld += Drop.Stack.Quantity;
     const bool bCleared = HasClearedOutpost(Progress);
     if (Progress.bTwoGuardOutpost && (!bCleared || Count != UE_ARRAY_COUNT(Patrol))) return false;
     const int32 OutpostXP = Progress.bLegacyOutpostAward ? Count * LegacyGuardXP
@@ -903,7 +908,7 @@ bool AAelorOpeningController::ValidateOutpostProgress(const FOpeningState& Progr
         (!Progress.bBowChestOpened || bCleared) &&
         (!Progress.bBowChestClaimed || Progress.bBowChestOpened) &&
         Progress.Inventory.Count(FAelorInventory::PatrolBow) == static_cast<int32>(Progress.bBowChestClaimed) &&
-        Progress.Inventory.Count(FAelorInventory::FieldArrow) == ArrowGrant - Progress.FieldArrowsSpent;
+        Progress.Inventory.Count(FAelorInventory::FieldArrow) + VillageArrowsInWorld == ArrowGrant - Progress.FieldArrowsSpent;
 }
 
 void AAelorOpeningController::BindRidge(ULevel& Level)
