@@ -132,6 +132,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 96</summary>
+
+
+### Planner
+
+Cycle 133 will test whether the current Win64 DX12 crash still occurs with the Lumen atlas fixed from startup. Any proposed repair must preserve the earned Pillar crossing and pass on the default build, since a fresh Continue alone does not prove uninterrupted travel.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 95</summary>
 
 
