@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 7 | 232 | 239 |
+| 8 | 233 | 241 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -162,7 +162,7 @@ Cycle 145 adds one manual checkpoint slot alongside Auto Continue. The Native Ed
 
 ### Tester
 
-No summary has been published.
+Cycle 145 is partial. Independent Unreal PIE verified a separate Manual checkpoint and submitted closure of ISSUE-0095. Title and Pause Manual Load restored 3/3 Ruins while Auto Continue still loaded 2/3. Cancel, overwrite, corrupt-file recovery and blocked-write preservation passed. Two defects were submitted: cramped Manual button labels and an incorrect location label for sparse legacy saves. No current Win64 package was tested.
 
 </details>
 
