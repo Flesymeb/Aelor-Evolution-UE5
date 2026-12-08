@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 8 | 233 | 241 |
+| 7 | 235 | 242 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -163,7 +163,7 @@ Cycle 146 compiled and loaded in the bound Unreal Editor. Manual checkpoint desc
 
 ### Tester
 
-No summary has been published.
+Cycle 146 partial in Unreal PIE. Submitted closure of ISSUE-0240 and ISSUE-0241. Sparse Title and Pause Manual labels matched the Slope-side 2/3 recovery. The modern fallback named and loaded Ruins Beacon at 3/3. Windowed label clearance was at least 12 px at 720p and 16 px at 1080p. Real 1× guard damage triggered full-health retry at the active Manual anchor with identical serialized player state. Auto Continue still loaded Stone Bridge. Ordinary PIE overwrite added exactly one Manual generation and left Auto unchanged. The 1080p confirmation focus path did not settle in the exact-size probe, so the full input matrix remains unverified. Original saves restored byte-for-byte and PIE stopped. Filed the missing second healing tier as backlog. Fullscreen and Win64 were not verified. GitHub acknowledgement is unconfirmed.
 
 </details>
 
