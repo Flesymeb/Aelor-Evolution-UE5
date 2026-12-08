@@ -136,6 +136,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 99</summary>
+
+
+### Planner
+
+Cycle 136 prioritizes the Win64 Riverside crash with a diagnostic that can run on the bound GPU host. Fresh Continue recovered the arrival journal in the prior test, but the linked crossing still crashed. The Pack split and discard issues are closed locally, and the two newly tracked presentation fixes are deferred.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 98</summary>
 
 
