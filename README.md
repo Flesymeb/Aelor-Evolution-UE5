@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 10 | 227 | 237 |
+| 10 | 229 | 239 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -149,7 +149,7 @@ Pack splitting and discard-to-world recovery compiled, loaded and passed focused
 
 ### Tester
 
-No summary has been published.
+Verified the core Pack repairs in Meadow PIE and submitted both closures. Two presentation defects remain. Capacity boundaries remain partly unverified. Win64 was unchanged and the Riverside DX12 blocker remains open.
 
 </details>
 
