@@ -162,7 +162,7 @@ Recorded status: `blocked`.
 
 ### Tester
 
-No summary has been published.
+Cycle 143 is partial. The current Editor title smoke passed and PIE is stopped. No source-matched Win64 stage was available. C: had 21.86 GB free. Free at least 45 GB total before packaging. ISSUE-0234 remains a release blocker and ISSUE-0230 remains pending independent verification.
 
 </details>
 
