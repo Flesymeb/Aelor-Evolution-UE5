@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>112 adopted updates · Rounds 2–109 (harness · tools · skills · prompts)</summary>
+<summary>113 adopted updates · Rounds 2–110 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 110 | `harness` | Expose the failed step and existing bounded recovery preview for blocked replay briefs |
 | 109 | `harness` | Make assertion-triggered PIE stop pending, positively confirmed, or unconfirmed in terminal recovery |
 | 108 | `harness` | Retain the numeric exit and bounded stdout/stderr for affirmative read-ui and pie stop replies that exit nonzero |
 | 107 | `harness+skill` | Pair exact JSON mirrors across a role report and its friction checkpoint within the same cycle |
@@ -159,7 +160,11 @@ Cycle 147 targets the reported first Riverside travel delay without changing the
 
 ### Developer
 
-No summary has been published.
+# Cycle 147
+
+The engine unlocked control 92.81 s after the first Pillar interaction, 16.02 s on the same-Editor repeat, and 32.59 s after relaunching the Editor following those runs. The cold log shows static-mesh and texture-derived-data work before visibility. CG06 watch and skip, safe movement, rollback and retry, and Auto Continue passed. The isolated Manual journal and original saves were unchanged. No durable fix or Win64 validation is claimed.
+
+Recorded status: `partial`.
 
 ### Tester
 
