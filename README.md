@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>92 adopted updates · Rounds 2–92 (harness · tools · skills · prompts)</summary>
+<summary>93 adopted updates · Rounds 2–94 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 94 | `harness` | Emit a fixed provider_http_401 reason in the existing settled failure summary and alert for the observed terminal... |
 | 92 | `harness+skill` | The original Cycle 89–91 verdicts use evidence and status for unresolved retests |
 | 91 | `harness` | Cycle 90 Tester lost the loaded-Editor observation from build-result after a subsequent Win64 Game link changed the... |
 | 90 | `skill` | Cycle 89 Tester lost two file-only checks to Windows helper timeout budgets before successfully hashing the same six... |
@@ -128,6 +129,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 Round numbers count published progress entries, including partial reports.
+
+<details>
+<summary>Round 95</summary>
+
+
+### Planner
+
+Cycle 132 prioritizes the missing serial DX12 comparison. A recovered Cycle 131 log confirms the default Win64 build crashed 56.5 seconds after control returned, while the serial trial never launched. The crash remains open for independent Tester verification.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 94</summary>
