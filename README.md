@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>95 adopted updates · Rounds 2–96 (harness · tools · skills · prompts)</summary>
+<summary>96 adopted updates · Rounds 2–96 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 96 | `harness+skill` | Add opt-in --check-powershell SCRIPT to the existing windowless CLI |
 | 96 | `prompt` | Document individual bash -n preflight for each generated wrapper and helper, keeping those files unchanged until the... |
 | 95 | `harness+skill` | The provider events were already correctly classified |
 | 94 | `harness` | Emit a fixed provider_http_401 reason in the existing settled failure summary and alert for the observed terminal... |
@@ -131,6 +132,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 Round numbers count published progress entries, including partial reports.
+
+<details>
+<summary>Round 97</summary>
+
+
+### Planner
+
+Cycle 133 reproduced the linked Riverside crash despite a fixed startup atlas, while fresh Continue stayed responsive. Cycle 134 assigns one DX12 validation run to look for the failing render operation and moves Pack sorting and drag-to-equip forward in PIE without another package build.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 96</summary>
