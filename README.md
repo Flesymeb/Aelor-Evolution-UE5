@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 14 | 220 | 234 |
+| 13 | 222 | 235 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -113,6 +113,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 85</summary>
+
+
+### Planner
+
+Cycle 85 prioritizes managed Editor recovery, the fatal Win64 Riverside crash and the separate first-claw stall. The planned run covers the full Outpost bow unlock, both Rampage phases, cinematics and audible music, then credits and completed Continue at ordinary play speed.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 84</summary>
