@@ -145,7 +145,7 @@ Disabling parallel RHI translation did not prevent the Win64 DX12 Riverside cras
 
 ### Tester
 
-No summary has been published.
+Cycle 132 failed. Default 1080p High DX12 crashed 66.545 s after Riverside appeared. The serial control also crashed, so the issue stays open. CG06 handed back movement and fresh Continue restored 34,560 XP. The Outpost Hound fought and respawned, but the bow unlock remains unverified. No closures or new issues.
 
 </details>
 
