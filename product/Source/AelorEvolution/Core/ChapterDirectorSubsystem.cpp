@@ -96,6 +96,10 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     RetiringMeadowChildren.Reset();
     RiversideRetirementTravelId = 0;
     MeadowRetirementStartedAt = 0.;
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+    MeadowLifetimeLevels.Reset();
+    bMeadowLifetimeReleased = false;
+#endif
     if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
     RequiredArrivalPaths.Reset();
     PendingArrivalAssets.Reset();
@@ -213,8 +217,12 @@ void UChapterDirectorSubsystem::RecordPrefetchQueued(FName ChapterId)
 
 void UChapterDirectorSubsystem::RecordRiversideGarbageCollection(const TCHAR* Stage) const
 {
-    if (ActiveId != RiversideId || !RiversideRetirementTravelId ||
-        FPlatformTime::Seconds() - MeadowRetirementStartedAt > 150.) return;
+    if (ActiveId != RiversideId || !RiversideRetirementTravelId) return;
+    double EvidenceWindowSeconds = 150.;
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+    if (!MeadowLifetimeLevels.IsEmpty()) EvidenceWindowSeconds = 250.;
+#endif
+    if (FPlatformTime::Seconds() - MeadowRetirementStartedAt > EvidenceWindowSeconds) return;
     const ULevelStreaming* Stream = RetiringMeadowStream.Get();
     const UWorld* World = StreamWorld.Get();
     int32 ListedChildren = 0, LoadedChildren = 0, VisibleChildren = 0;
@@ -233,7 +241,38 @@ void UChapterDirectorSubsystem::RecordRiversideGarbageCollection(const TCHAR* St
         Stream && Stream->IsLevelVisible(), Stream && Stream->GetLoadedLevel(),
         World && Stream && World->GetStreamingLevels().Contains(RetiringMeadowStream.Get()),
         RetiringMeadowChildren.Num(), ListedChildren, LoadedChildren, VisibleChildren);
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+    RecordMeadowLevelLifetime(Stage, World);
+#endif
 }
+
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+void UChapterDirectorSubsystem::RecordMeadowLevelLifetime(const TCHAR* Stage, const UWorld* World) const
+{
+    if (MeadowLifetimeLevels.IsEmpty()) return;
+    const FPlatformMemoryStats Memory = FPlatformMemory::GetStats();
+    UE_LOG(LogTemp, Display, TEXT("AelorMeadowLifetime id=%llu stage=%s now=%.6f levels=%d released=%d physical_mib=%llu available_mib=%llu"),
+        static_cast<unsigned long long>(RiversideRetirementTravelId), Stage, FPlatformTime::Seconds(),
+        MeadowLifetimeLevels.Num(), bMeadowLifetimeReleased,
+        static_cast<unsigned long long>(Memory.UsedPhysical / (1024 * 1024)),
+        static_cast<unsigned long long>(Memory.AvailablePhysical / (1024 * 1024)));
+    for (const FRetiredMeadowLevel& Entry : MeadowLifetimeLevels)
+    {
+        ULevel* Level = Entry.Observed.Get();
+        UE_LOG(LogTemp, Display, TEXT("AelorMeadowLifetime stage=%s level=%s object=%p alive=%d held=%d registered=%d visible=%d"),
+            Stage, *Entry.Path, static_cast<const void*>(Level), Level != nullptr, Entry.Held.Get() != nullptr,
+            World && Level && World->GetLevels().Contains(Level), Level && Level->bIsVisible);
+    }
+}
+
+void UChapterDirectorSubsystem::ReleaseMeadowLevelHold(const UWorld* World)
+{
+    for (FRetiredMeadowLevel& Entry : MeadowLifetimeLevels)
+        Entry.Held.Reset();
+    bMeadowLifetimeReleased = true;
+    RecordMeadowLevelLifetime(TEXT("released"), World);
+}
+#endif
 
 void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
 {
@@ -243,6 +282,10 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
         TravelAwaitingInput = 0;
     }
     const double Now = FPlatformTime::Seconds();
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+    if (!MeadowLifetimeLevels.IsEmpty() && !bMeadowLifetimeReleased && Now - MeadowRetirementStartedAt >= 135.)
+        ReleaseMeadowLevelHold(StreamWorld.Get());
+#endif
     if (LastFrameAt > 0.)
     {
         const double Gap = Now - LastFrameAt;
@@ -724,6 +767,24 @@ void UChapterDirectorSubsystem::RetireMeadowInstances(UWorld& World, ULevelStrea
                 Levels.Add(LoadedLevel);
         }
     }
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+    if (FParse::Param(FCommandLine::Get(), TEXT("AelorTrackMeadowLevels")) ||
+        FParse::Param(FCommandLine::Get(), TEXT("AelorHoldMeadowLevels")))
+    {
+        const bool bHoldLevels = FParse::Param(FCommandLine::Get(), TEXT("AelorHoldMeadowLevels"));
+        MeadowLifetimeLevels.Reset();
+        bMeadowLifetimeReleased = !bHoldLevels;
+        for (ULevel* Level : Levels)
+        {
+            FRetiredMeadowLevel& Entry = MeadowLifetimeLevels.AddDefaulted_GetRef();
+            Entry.Path = Level->GetPathName();
+            Entry.Observed = Level;
+            if (bHoldLevels)
+                Entry.Held.Reset(Level);
+        }
+        RecordMeadowLevelLifetime(TEXT("captured"), &World);
+    }
+#endif
     const bool bParentOnly = FParse::Param(FCommandLine::Get(), TEXT("AelorMeadowParentOnly"));
     UE_LOG(LogTemp, Display, TEXT("AelorTravel id=%llu stage=meadow_child_retire now=%.6f streams=%d parent_only=%d"),
         static_cast<unsigned long long>(RiversideRetirementTravelId), FPlatformTime::Seconds(),

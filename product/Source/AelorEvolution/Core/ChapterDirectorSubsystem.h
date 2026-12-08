@@ -4,8 +4,12 @@
 #include "Engine/TimerHandle.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "UObject/SoftObjectPath.h"
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+#include "UObject/StrongObjectPtr.h"
+#endif
 #include "ChapterDirectorSubsystem.generated.h"
 
+class ULevel;
 class ULevelStreaming;
 class ULevelStreamingDynamic;
 struct FStreamableHandle;
@@ -51,6 +55,18 @@ private:
     TArray<TWeakObjectPtr<ULevelStreaming>> RetiringMeadowChildren;
     uint64 RiversideRetirementTravelId = 0;
     double MeadowRetirementStartedAt = 0.;
+#if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR
+    struct FRetiredMeadowLevel
+    {
+        FString Path;
+        TWeakObjectPtr<ULevel> Observed;
+        TStrongObjectPtr<ULevel> Held;
+    };
+    TArray<FRetiredMeadowLevel> MeadowLifetimeLevels;
+    bool bMeadowLifetimeReleased = false;
+    void RecordMeadowLevelLifetime(const TCHAR* Stage, const UWorld* World) const;
+    void ReleaseMeadowLevelHold(const UWorld* World);
+#endif
     ULevelStreamingDynamic* QueueHiddenLevel(UWorld& World, FName ChapterId);
     void PrefetchMeadow();
     void ClearPrefetch();

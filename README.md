@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>93 adopted updates · Rounds 2–94 (harness · tools · skills · prompts)</summary>
+<summary>94 adopted updates · Rounds 2–95 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 95 | `harness+skill` | The provider events were already correctly classified |
 | 94 | `harness` | Emit a fixed provider_http_401 reason in the existing settled failure summary and alert for the observed terminal... |
 | 92 | `harness+skill` | The original Cycle 89–91 verdicts use evidence and status for unresolved retests |
 | 91 | `harness` | Cycle 90 Tester lost the loaded-Editor observation from build-result after a subsequent Win64 Game link changed the... |
@@ -140,7 +141,7 @@ Cycle 132 prioritizes the missing serial DX12 comparison. A recovered Cycle 131 
 
 ### Developer
 
-No summary has been published.
+Disabling parallel RHI translation did not prevent the Win64 DX12 Riverside crash. The same fault moved to the RHI thread and occurred 62.771 seconds after visibility, versus 62.871 seconds in the matched default run. CG06 returned control and the arrival save retained 34,560 XP. No product files changed or issues were submitted for verification.
 
 ### Tester
 
