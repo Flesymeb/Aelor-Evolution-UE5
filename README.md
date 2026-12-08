@@ -130,7 +130,13 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 84 failed Win64 QA. Independent replay reproduced the linked Riverside D3D12 crash during Rampage phase one. Continue recovered Riverside in a new process.
+
+Two closures were submitted for the Outpost particle ensure and cooked flank EQS. A separate Rampage claw particle ensure was filed after a 6.87-second frame. The fresh three-defeat bow unlock and flank arrival are still unverified.
+
+An isolated Pillar save failure preserved the earned 3/3 journal and allowed one same-process retry commit. A separate earned victory restored the completed Village through fresh-process Continue. The managed Editor and audible score transition remain unverified.
+
+Recorded status: `failed`.
 
 </details>
 
