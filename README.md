@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>107 adopted updates · Rounds 2–104 (harness · tools · skills · prompts)</summary>
+<summary>108 adopted updates · Rounds 2–105 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 105 | `prompt+skill` | Say that planned does not check PIE |
 | 104 | `harness` | Pair observed shell and MCP tool starts and completions by item kind and ID within the existing bounded stdout scan |
 | 104 | `skill` | After recorded adoption and actual skill use, fewer comparable custom modal-probe segments terminate on assertion or... |
 | 103 | `skill` | Replace the mounted-first Win64 stage recipe with conditional native-first hashing for already-known slow containers |
@@ -158,7 +159,7 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 142 is partial. Fresh Riverside Continue on the archived 1080p High DX12 build reached damaging Rampage contact and exited cleanly after 244.5 s. The prior linked Pillar crash remains a release blocker. The archive loaded the Outpost Hound and supported a separate bow cancel and shot, but the full gate retest still needs an identified current Win64 stage. Bound Editor title smoke passed and PIE is stopped.
 
 </details>
 
