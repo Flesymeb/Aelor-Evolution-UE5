@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 7 | 235 | 242 |
+| 10 | 234 | 244 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -168,7 +168,7 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 147 QA is partial. The earned Riverside crossing returned control in 47.11 s after restarting the Editor with persistent caches, versus 15.29 s inherited warm. CG06 watch and skip, checkpoint rollback and retry, and fresh Auto Continue worked. A separate 3.24 s Meadow approach freeze recurred and was submitted for reopening. Two missing asset dependencies were also submitted. No repairs closed. Original saves were restored, PIE stopped, and Win64 was not retested. GitHub acknowledgement is unconfirmed.
 
 </details>
 
