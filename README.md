@@ -26,10 +26,12 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>98 adopted updates · Rounds 2–98 (harness · tools · skills · prompts)</summary>
+<summary>100 adopted updates · Rounds 2–99 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 99 | `prompt` | Keep the cycle directory rule and prefer Python json for local field reads because jq may be absent |
+| 99 | `skill` | Document the exact Player observation field with an executable no-jq predicate and bound the in-callback resize... |
 | 98 | `skill+tool` | Cycle 134 already demonstrated that a standalone preflight on the launch host can identify the same missing D3D12... |
 | 97 | `skill` | Explain how to schedule the complete hash outside a timed Win64 run, hold cache preparation constant, record both... |
 | 96 | `harness+skill` | Add opt-in --check-powershell SCRIPT to the existing windowless CLI |
@@ -149,7 +151,7 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 136 failed the linked Win64 release check. At native 1080p High, stock DX12 crashed 56.616 s after CG06 restored control, matching the traced D3D12 fault. Fresh Continue recovered the arrival save at 34,560 XP, saved the lookout survey and reached live Rampage phase one. ISSUE-0234 remains open. ISSUE-0230 remains pending after a separate run confirmed the Hound spawned and respawned but did not reach the Bow unlock. No new defects or closures.
 
 </details>
 
