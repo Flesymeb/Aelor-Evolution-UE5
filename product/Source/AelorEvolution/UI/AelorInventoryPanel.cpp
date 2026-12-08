@@ -339,9 +339,15 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     Column(*DecisionRow, *Fit(Tree, *CancelStack, 90, 54), 6);
     Row(*QuantityControls, *DecisionRow, 6);
     Row(*Details, *QuantityControls, 2);
+    // Pack-wide feedback has its own inset lane, independent of the selected
+    // item's description and stack controls in the right column.
     StatusText = Label(FText::GetEmpty(), 17, Brass);
-    StatusText->SetAutoWrapText(true);
-    Row(*Details, *StatusText, 8);
+    StatusText->SetWrapTextAt(630.f);
+    StatusText->SetVisibility(ESlateVisibility::HitTestInvisible);
+    UOverlaySlot* FeedbackPlace = Surface->AddChildToOverlay(Fit(Tree, *StatusText, 645, 42));
+    FeedbackPlace->SetHorizontalAlignment(HAlign_Left);
+    FeedbackPlace->SetVerticalAlignment(VAlign_Bottom);
+    FeedbackPlace->SetPadding(FMargin(46, 0, 0, 16));
 
     auto Widget = Super::RebuildWidget();
     Refresh();

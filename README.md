@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>104 adopted updates · Rounds 2–101 (harness · tools · skills · prompts)</summary>
+<summary>105 adopted updates · Rounds 2–103 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 103 | `skill` | Replace the mounted-first Win64 stage recipe with conditional native-first hashing for already-known slow containers |
 | 101 | `harness+prompt` | Add failure_phase=pre_quit_mcp only when the project-checked MCP connection or read-only pre-quit call raises... |
 | 101 | `prompt` | In the cycle artifacts section, point foreground roles to record-friction before another long diagnostic, with... |
 | 100 | `skill` | Document a small export smoke check, positive proof of command execution and CSV data, bounded event filters, and a... |
@@ -151,7 +152,7 @@ Cycle 140 pairs two Pack readability fixes in warm PIE with a bounded review of 
 
 ### Developer
 
-No summary has been published.
+Cycle 140 compiled and loaded the Pack fixes. Sort feedback stays inside the frame at 1080p and 720p. The Slope chest is visible before its prompt, survives fresh Continue and recovers once without rebinding an empty quickslot. Both fixes await independent verification. Offline dump analysis narrowed the DX12 fault to the same poisoned-looking argument on stock and serial translation. The release blocker remains open.
 
 ### Tester
 

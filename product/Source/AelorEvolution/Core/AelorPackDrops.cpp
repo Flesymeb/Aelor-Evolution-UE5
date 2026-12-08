@@ -13,7 +13,8 @@
 
 namespace
 {
-constexpr TCHAR RecoveryCrate[] = TEXT("/Game/Viking_Village_Pack/Meshes/SM_Box_1.SM_Box_1");
+constexpr TCHAR RecoveryChest[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/TreasureChest/SM_QuestTreasureChest.SM_QuestTreasureChest");
+constexpr TCHAR FallbackCrate[] = TEXT("/Game/Viking_Village_Pack/Meshes/SM_Box_1.SM_Box_1");
 bool IsPackChapter(FName Chapter)
 {
     return Chapter == UChapterDirectorSubsystem::VillageId ||
@@ -88,18 +89,18 @@ bool AAelorOpeningController::FindPackDropPlacement(FVector& Location) const
     const FVector Forward = FRotator(0, GetControlRotation().Yaw, 0).Vector();
     FCollisionQueryParams Query(SCENE_QUERY_STAT(PackDropPlacement), false, Hero);
     const FCollisionShape PlayerClearance = FCollisionShape::MakeCapsule(Radius, HalfHeight - 8.f);
-    for (const float Yaw : {0.f, 45.f, -45.f, 90.f, -90.f, 180.f})
+    const auto TryPlacement = [&](float Yaw, float Distance)
     {
-        const FVector Target = Feet + Forward.RotateAngleAxis(Yaw, FVector::UpVector) * 145.f;
+        const FVector Target = Feet + Forward.RotateAngleAxis(Yaw, FVector::UpVector) * Distance;
         FHitResult Floor;
         if (!GetWorld()->LineTraceSingleByChannel(Floor, Target + FVector(0, 0, 65),
                 Target - FVector(0, 0, 48), ECC_Visibility, Query) ||
-            !Hero->GetCharacterMovement()->IsWalkable(Floor)) continue;
+            !Hero->GetCharacterMovement()->IsWalkable(Floor)) return false;
         const FVector Standing = Floor.ImpactPoint + FVector(0, 0, HalfHeight + 5.f);
         if (GetWorld()->SweepTestByProfile(Origin + FVector(0, 0, 5), Standing, FQuat::Identity,
                 TEXT("Pawn"), PlayerClearance, Query) ||
             GetWorld()->OverlapBlockingTestByProfile(Standing, FQuat::Identity,
-                TEXT("Pawn"), PlayerClearance, Query)) continue;
+                TEXT("Pawn"), PlayerClearance, Query)) return false;
         bool bCrowded = false;
         for (TActorIterator<AAelorOpeningLandmark> It(GetWorld()); It; ++It)
             if (!It->IsHidden() && It->GetLevel()->bIsVisible &&
@@ -108,17 +109,33 @@ bool AAelorOpeningController::FindPackDropPlacement(FVector& Location) const
                 bCrowded = true;
                 break;
             }
-        if (bCrowded) continue;
+        if (bCrowded) return false;
         Location = Floor.ImpactPoint;
         return true;
-    }
+    };
+    // Prefer a point offset into the gameplay view and outside the 215 cm
+    // interaction reach. Keep the nearer legal fallback for tight spaces.
+    for (const float Distance : {245.f, 145.f})
+        for (const float Yaw : {22.f, -22.f, 0.f, 65.f, -65.f, 90.f, -90.f, 180.f})
+            if (TryPlacement(Yaw, Distance)) return true;
     return false;
 }
 
 AAelorOpeningLandmark* AAelorOpeningController::SpawnPackDrop(const FAelorPackDrop& Drop)
 {
-    auto* Crate = LoadObject<UStaticMesh>(nullptr, RecoveryCrate);
+    UStaticMesh* Crate = LoadObject<UStaticMesh>(nullptr, RecoveryChest);
+    if (!Crate) Crate = LoadObject<UStaticMesh>(nullptr, FallbackCrate);
     if (!Crate) return nullptr;
+
+    // Reconstruct presentation from the saved contact point. Keep actor and
+    // interaction geometry upright and never change the persisted transform.
+    FCollisionQueryParams GroundQuery(SCENE_QUERY_STAT(PackDropGround), false, GetPawn());
+    FHitResult Ground;
+    const FVector Vertical(0, 0, 12);
+    const FRotator Facing = GetWorld()->LineTraceSingleByChannel(Ground, Drop.Location + Vertical,
+        Drop.Location - Vertical, ECC_Visibility, GroundQuery) && Ground.ImpactNormal.Z >= .75
+        ? FRotationMatrix::MakeFromZX(Ground.ImpactNormal, FVector::ForwardVector).Rotator()
+        : FRotator::ZeroRotator;
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     auto* Actor = GetWorld()->SpawnActor<AAelorOpeningLandmark>(Drop.Location, FRotator::ZeroRotator, Params);
@@ -129,9 +146,13 @@ AAelorOpeningLandmark* AAelorOpeningController::SpawnPackDrop(const FAelorPackDr
     Actor->Prop->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Actor->Prop->SetStaticMesh(Crate);
     const FBox Bounds = Crate->GetBoundingBox();
-    const float Scale = 42.f / FMath::Max(1., Bounds.GetSize().GetMax());
-    Actor->Prop->SetRelativeScale3D(FVector(Scale));
-    Actor->Prop->SetRelativeLocation(FVector(-Bounds.GetCenter().X, -Bounds.GetCenter().Y, -Bounds.Min.Z) * Scale);
+    const FVector Size = Bounds.GetSize();
+    const double FootprintScale = 78. / FMath::Max(1., FMath::Max(Size.X, Size.Y));
+    const FVector Scale(FootprintScale, FootprintScale, FMath::Max(FootprintScale, 56. / FMath::Max(1., Size.Z)));
+    const FVector Pivot(-Bounds.GetCenter().X, -Bounds.GetCenter().Y, -Bounds.Min.Z);
+    Actor->Prop->SetRelativeScale3D(Scale);
+    Actor->Prop->SetRelativeRotation(Facing);
+    Actor->Prop->SetRelativeLocation(Facing.RotateVector(Pivot * Scale));
     return Actor;
 }
 
