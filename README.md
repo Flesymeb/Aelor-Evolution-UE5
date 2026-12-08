@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>109 adopted updates · Rounds 2–106 (harness · tools · skills · prompts)</summary>
+<summary>110 adopted updates · Rounds 2–107 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 107 | `harness+skill` | Pair exact JSON mirrors across a role report and its friction checkpoint within the same cycle |
 | 106 | `skill` | After a separately recorded zero native hash exit, compare exactly one standalone ASCII 64-hex line against the... |
 | 105 | `prompt+skill` | Say that planned does not check PIE |
 | 104 | `harness` | Pair observed shell and MCP tool starts and completions by item kind and ID within the existing bounded stdout scan |
@@ -156,7 +157,9 @@ Cycle 144 prioritizes a current Win64 stage for separate Riverside DX12 and Outp
 
 ### Developer
 
-No summary has been published.
+Legacy Meadow saves now restore the core beacons recorded by IDs 1, 3, and 6. The bound Editor build and save automation passed. Title Continue showed 3/3 and the Riverside Pillar for the full set, 2/3 and Slope Camp for the sparse set, and 0/3 for an aggregate-only save. The original journals were restored and hash-checked. Independent verification is next.
+
+No current Win64 package was staged. The same-volume preflight was 23.85 GB short of the 45 GB target. The packaged Riverside DX12 and Outpost-to-Bow retests remain outstanding.
 
 ### Tester
 

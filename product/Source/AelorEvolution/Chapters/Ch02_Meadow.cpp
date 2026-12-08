@@ -1561,6 +1561,55 @@ void AAelorOpeningController::UpdateMeadowPillar()
     }
 }
 
+void UAelorOpeningSave::NormalizeLegacyBeaconHistory()
+{
+    const bool bMeadow = ChapterId == UChapterDirectorSubsystem::MeadowId;
+    if ((!bMeadow && ChapterId != UChapterDirectorSubsystem::RiversideId &&
+            Progress.Ending == EAelorEnding::None) || Version < 2 || Version > CurrentVersion)
+        return;
+
+    // Numbered slots 2, 4 and 5 did not become core beacons. The first ID
+    // already matches the current Slope ID. Do not infer any light from an
+    // anchor, aggregate count, inventory or a later light.
+    const int32 CoreIndex[] = {0, INDEX_NONE, 1, INDEX_NONE, INDEX_NONE, 2};
+    bool bLegacyLayout = Version == 2;
+    for (int32 Index = 1; Index < UE_ARRAY_COUNT(CoreIndex); ++Index)
+    {
+        const FName OldId(*FString::Printf(TEXT("Meadow_Beacon%02d"), Index + 1));
+        const FName OldAnchor(*FString::Printf(TEXT("Meadow_Beacon%02d_Checkpoint"), Index + 1));
+        const bool bLit = LitBeaconIds.Remove(OldId) > 0;
+        bLegacyLayout |= bLit || (bMeadow && CheckpointId == OldAnchor);
+        if (bLit && CoreIndex[Index] != INDEX_NONE)
+            LitBeaconIds.Add(Sites[CoreIndex[Index]].Beacon);
+    }
+    if (!bMeadow || !bLegacyLayout) return;
+
+    FName Anchor = UChapterDirectorSubsystem::MeadowId;
+    for (const auto& Site : Sites)
+    {
+        if (!LitBeaconIds.Contains(Site.Beacon)) continue;
+        // A recorded light proves this node was cleared. Do not grant XP or
+        // a claim, and do not mark newly added adjacent encounters defeated.
+        DefeatedIds.Add(Site.Enemy);
+        Anchor = Site.Checkpoint;
+    }
+
+    if (CheckpointId == UChapterDirectorSubsystem::MeadowId || CheckpointId == RuinsApproachTag ||
+        CheckpointId == Sites[0].Checkpoint || CheckpointId == Sites[1].Checkpoint ||
+        CheckpointId == Sites[2].Checkpoint)
+    {
+        if (CheckpointId != RuinsApproachTag || !HasForestRecovery(DefeatedIds, LitBeaconIds))
+            CheckpointId = Anchor;
+        return;
+    }
+    for (int32 Index = 2; Index <= UE_ARRAY_COUNT(CoreIndex); ++Index)
+        if (CheckpointId == FName(*FString::Printf(TEXT("Meadow_Beacon%02d_Checkpoint"), Index)))
+        {
+            CheckpointId = Anchor;
+            return;
+        }
+}
+
 bool AAelorOpeningController::HasRiversideBeaconHistory(const TSet<FName>& Lit)
 {
     if (Lit.Num() != BeaconTotal) return false;
@@ -1600,23 +1649,31 @@ bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save,
     TSet<FName> KnownDefeats, KnownBeacons, KnownClaims;
     KnownClaims.Add(ArrivalRestClaim);
     for (const FName Id : SlopeIds) KnownDefeats.Add(Id);
-    if (RouteCount >= 2 && Save.LitBeaconIds.Contains(Sites[0].Beacon)) KnownDefeats.Add(WyvernId);
-    if (RouteCount >= 3 && Save.LitBeaconIds.Contains(Sites[1].Beacon))
+    if (RouteCount >= 2 && (Save.LitBeaconIds.Contains(Sites[0].Beacon) ||
+        Save.LitBeaconIds.Contains(Sites[1].Beacon))) KnownDefeats.Add(WyvernId);
+    if (RouteCount >= 3 && (Save.LitBeaconIds.Contains(Sites[1].Beacon) ||
+        Save.LitBeaconIds.Contains(Sites[2].Beacon)))
         for (const FName Id : RuinsIds) KnownDefeats.Add(Id);
 
     FName Anchor = UChapterDirectorSubsystem::MeadowId;
+    FName ContiguousAnchor = Anchor;
     bool bPreviousLit = true;
+    bool bContiguous = true;
     for (int32 Index = 0; Index < RouteCount; ++Index)
     {
         const auto& Site = Sites[Index];
-        if (bPreviousLit) KnownDefeats.Add(Site.Enemy);
-        const bool bDefeated = bPreviousLit && Save.DefeatedIds.Contains(Site.Enemy);
+        const bool bLit = Save.LitBeaconIds.Contains(Site.Beacon);
+        const bool bKnown = bPreviousLit || bLit;
+        if (bKnown) KnownDefeats.Add(Site.Enemy);
+        const bool bDefeated = bKnown && Save.DefeatedIds.Contains(Site.Enemy);
         if (bDefeated && !Site.Reward.IsNone()) KnownClaims.Add(Site.Reward);
-        bPreviousLit = bDefeated && Save.LitBeaconIds.Contains(Site.Beacon);
+        bPreviousLit = bDefeated && bLit;
+        bContiguous &= bPreviousLit;
         if (bPreviousLit)
         {
             KnownBeacons.Add(Site.Beacon);
             Anchor = Site.Checkpoint;
+            if (bContiguous) ContiguousAnchor = Anchor;
         }
     }
     // Journals written before the Forest checkpoint retain the Stone Bridge ID.
@@ -1628,7 +1685,9 @@ bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save,
         if (!KnownDefeats.Contains(Id)) return false;
     for (const FName Id : Save.MeadowRewardClaims)
         if (!KnownClaims.Contains(Id)) return false;
-    if (RecoveryAnchor) *RecoveryAnchor = ResolvedAnchor;
+    // Sparse legacy histories keep their recorded lights, but resume before
+    // the first missing encounter rather than past the locked route.
+    if (RecoveryAnchor) *RecoveryAnchor = bContiguous || Anchor == ContiguousAnchor ? ResolvedAnchor : ContiguousAnchor;
     return true;
 }
 
@@ -1636,9 +1695,10 @@ bool AAelorOpeningController::ReadMeadowCheckpoint(FOpeningState& Out, TSet<FNam
     TSet<FName>& Claimed, FName& Anchor) const
 {
     int32 Slot;
-    const auto* Save = bMeadowEntrySeeded
-        ? Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(MeadowSlot, 0))
-        : ReadCampaignJournal(Slot, Out);
+    auto* Diagnostic = bMeadowEntrySeeded
+        ? Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(MeadowSlot, 0)) : nullptr;
+    if (Diagnostic) Diagnostic->NormalizeLegacyBeaconHistory();
+    const auto* Save = bMeadowEntrySeeded ? Diagnostic : ReadCampaignJournal(Slot, Out);
     if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId ||
         Save->bMeadowCampaignEligible == bMeadowEntrySeeded ||
         !DecodeMeadowHistory(*Save, MeadowEncounters.Num(), &Anchor)) return false;

@@ -57,7 +57,7 @@ IConsoleVariable* FindUnregistrationBudget()
     return IConsoleManager::Get().FindConsoleVariable(TEXT("s.UnregisterComponentsTimeLimit"));
 }
 
-const UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
+UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
 {
     TArray<uint8> Bytes;
     if (!UGameplayStatics::LoadDataFromSlot(Bytes, Slot, 0)) return nullptr;
@@ -676,7 +676,7 @@ const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(
     const UAelorOpeningSave* Latest = nullptr;
     for (int32 Index = 0; Index < UE_ARRAY_COUNT(CampaignSlots); ++Index)
     {
-        const auto* Save = ReadOpeningSaveSlot(CampaignSlots[Index]);
+        auto* Save = ReadOpeningSaveSlot(CampaignSlots[Index]);
         FOpeningState Decoded;
         if (!Save || Save->CampaignGeneration <= 0)
         {
@@ -686,6 +686,7 @@ const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(
         }
         const bool bNewer = !Latest || Save->CampaignGeneration > Latest->CampaignGeneration;
         if (!bNewer && !bRejectedJournal) continue;
+        Save->NormalizeLegacyBeaconHistory();
         if (!DecodeCampaignCheckpoint(*Save, Decoded))
         {
             if (bRejectedJournal) *bRejectedJournal = true;

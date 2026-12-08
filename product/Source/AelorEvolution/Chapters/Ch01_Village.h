@@ -110,6 +110,7 @@ class UAelorOpeningSave : public USaveGame
 public:
     static constexpr int32 CurrentVersion = 12;
     bool ResolveProgress(int32 LegacyVersion, FOpeningState& Out) const;
+    void NormalizeLegacyBeaconHistory();
     UPROPERTY() int32 Version = 1;
     UPROPERTY() FOpeningState Progress;
     UPROPERTY() FName ChapterId;
@@ -516,6 +517,9 @@ public:
     FProgressionAward OnProgressionAward;
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FAelorLegacyBeaconSaveTest;
+#endif
     enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending, Skills };
     bool ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal = nullptr) const;
     static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
