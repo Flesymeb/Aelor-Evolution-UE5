@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 12 | 224 | 236 |
+| 13 | 224 | 237 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -121,6 +121,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 90</summary>
+
+
+### Planner
+
+Cycle 90 targets the recurring Win64 DX12 Riverside crash, cold crossing delays and Rampage frame pacing. It also plans a clearer CG06 captive reveal, audible score verification and a comparison of the three-chapter balance model against ordinary play.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 89</summary>
