@@ -130,6 +130,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 94</summary>
+
+
+### Planner
+
+Cycle 131 targets the Win64 DX12 crash that still occurred after the earned Riverside crossing with the Meadow hold enabled. The plan compares one verified render control with the default route while protecting CG06, the arrival save and fresh Continue. The full ending and separate streaming repair remain deferred.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 93</summary>
 
 
