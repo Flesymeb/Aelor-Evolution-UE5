@@ -1544,7 +1544,7 @@ void AAelorOpeningController::FinishMeadowCinematic(bool bRestoreControl)
     {
         PillarCrossingSettledAt = FPlatformTime::Seconds();
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 settled elapsed=%.2f"), MeadowShotElapsed);
-        if (!Director()->StreamToChapter(this, UChapterDirectorSubsystem::RiversideId)) ShowArrivalFailure();
+        TravelFromPillar(bShowRiversideArrivalReveal);
     }
     if (bArrivalReveal) NoteRiversideTravelControl();
     if (bReunion && bHadCamera) FinishVillageEpilogue();

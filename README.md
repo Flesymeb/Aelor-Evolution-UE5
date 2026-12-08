@@ -151,7 +151,7 @@ Stock DX12 still crashes after the Riverside crossing. Cycle 139 tests whether s
 
 ### Developer
 
-No summary has been published.
+Serial RHI translation did not prevent the stock Win64 DX12 Pillar crash. The same Direct3D 12 stack faulted about 57 seconds after control returned, after a damaging Rampage hit. Fresh default Continue restored Riverside movement with all three lamps and 34,560 XP intact. No product files changed. ISSUE-0234 remains open.
 
 ### Tester
 

@@ -246,7 +246,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     FOpeningState Diagnostic;
     Diagnostic.Step = EOpeningStep::Checkpoint;
     Diagnostic.Inventory = FAelorInventory::DiagnosticKit();
-    const bool bFromPillar = IsMeadow() && bMeadowRiversideTravel && HasRiversideBeaconHistory(MeadowLit);
+    const bool bFromPillar = (IsMeadow() || bFreshPillarArrival) && bMeadowRiversideTravel && HasRiversideBeaconHistory(MeadowLit);
     const bool bFromContinue = bContinueRequested && !bArrivalDiagnostic;
     const bool bEligiblePillar = bFromPillar && !bMeadowEntrySeeded && !bArrivalDiagnostic;
     bool bSurveyed = false;
@@ -317,6 +317,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     };
     if (!SpawnAt(Start, Diagnostic, Destination, nullptr, CommitEntry)) return EArrivalResult::Rejected;
 
+    bFreshPillarArrival = false;
     LockOldMeadow();
     LockOldRiverside();
     bRiversideCampaign = bEligiblePillar || bFromContinue;

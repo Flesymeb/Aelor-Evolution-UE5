@@ -526,6 +526,7 @@ void AAelorOpeningController::BeginPlay()
     Super::BeginPlay();
     if (!IsLocalController()) return;
     UAelorOpeningMenu::RestoreAudioPreference(*GetWorld());
+    if (ResumeFreshPillarWorld()) return;
     if (!Director()->BootDirect(*this))
     {
         const double TitleStart = FPlatformTime::Seconds();
@@ -1117,6 +1118,11 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
         ClearOutpostRuntime(true);
         ClearRidge(true);
         PresentMeadowArrivalRest();
+        if (bFreshPillarRollback)
+        {
+            bFreshPillarRollback = false;
+            SetFeedback(LOCTEXT("FreshPillarRollback", "The crossing failed. Your Meadow checkpoint is safe. Try the pillar again."), 6.f);
+        }
         if (MeadowLit.Num() >= 2) Director()->ScheduleRiversidePrefetch();
         if (bPresentMeadowEntry) StartMeadowArrivalReveal();
         if (MeadowLit.IsEmpty() && !bMeadowArrivalShot) PresentMeadowArrivalObjective();
@@ -1152,6 +1158,12 @@ void AAelorOpeningController::ShowArrivalFailure()
     ArrivalProgress = State;
     bMeadowRiversideTravel = false;
     bShowRiversideArrivalReveal = false;
+    if (bFreshPillarArrival)
+    {
+        bFreshPillarArrival = false;
+        GetWorldTimerManager().SetTimerForNextTick(this, &AAelorOpeningController::RecoverFreshPillarMeadow);
+        return;
+    }
     PillarCrossingSettledAt = 0.;
     bReturnToVillage = false;
     bContinueRequested = false;

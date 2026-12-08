@@ -814,6 +814,5 @@ void AAelorOpeningController::StartPillarCrossing(AAelorOpeningLandmark& Target)
     {
         UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 live crossing started"));
     }
-    else if (!Director()->StreamToChapter(this, UChapterDirectorSubsystem::RiversideId))
-        ShowArrivalFailure();
+    else TravelFromPillar(false);
 }

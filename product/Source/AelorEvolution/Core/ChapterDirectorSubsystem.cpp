@@ -28,6 +28,7 @@
 #include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 #include "TimerManager.h"
+#include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
 
 const FName UChapterDirectorSubsystem::VillageId(TEXT("Ch01_Village"));
@@ -439,6 +440,37 @@ void UChapterDirectorSubsystem::PrefetchVillageHomecoming()
     for (const TCHAR* Path : AelorArrivalAssets::VillageCivilians) Paths.Emplace(Path);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
         MoveTemp(Paths), FStreamableDelegate(), -5);
+}
+
+bool UChapterDirectorSubsystem::QueueFreshPillarWorld(UWorld& World, UAelorOpeningSave& Intent, double SettledAt, bool bReveal)
+{
+    const FName Shell(TEXT("/Game/Maps/L_Frontend"));
+    if (FreshPillarIntent || StreamWorld.Get() != &World || ActiveId != MeadowId || IsPending() ||
+        !FPackageName::DoesPackageExist(Shell.ToString())) return false;
+
+    FreshPillarIntent = &Intent;
+    FreshPillarSettledAt = SettledAt;
+    bFreshPillarReveal = bReveal;
+    PillarSourceWorldId = World.GetUniqueID();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: fresh Pillar world departing world=%u package=%s xp=%d lamps=%d"),
+        PillarSourceWorldId, *World.GetOutermost()->GetName(), Intent.Progress.XP, Intent.LitBeaconIds.Num());
+    return true;
+}
+
+const UAelorOpeningSave* UChapterDirectorSubsystem::TakeFreshPillarWorld(
+    UWorld& World, double& SettledAt, bool& bReveal)
+{
+    if (!FreshPillarIntent || !World.URL.HasOption(TEXT("AelorPillarFreshWorld")) ||
+        StreamWorld.Get() == &World) return nullptr;
+    // Retire the old world's weak runtime state before queuing anything in the new shell.
+    ResetForWorld(&World);
+    UE_LOG(LogTemp, Display, TEXT("Aelor: fresh Pillar world arrived old_world=%u new_world=%u package=%s"),
+        PillarSourceWorldId, World.GetUniqueID(), *World.GetOutermost()->GetName());
+    SettledAt = FreshPillarSettledAt;
+    bReveal = bFreshPillarReveal;
+    const UAelorOpeningSave* Intent = FreshPillarIntent.Get();
+    FreshPillarIntent = nullptr;
+    return Intent;
 }
 
 void UChapterDirectorSubsystem::NotePillarInteraction() const

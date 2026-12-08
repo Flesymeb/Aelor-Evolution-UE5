@@ -15,6 +15,7 @@ class ULevelStreamingDynamic;
 struct FStreamableHandle;
 class APlayerStart;
 class AAelorOpeningController;
+class UAelorOpeningSave;
 
 USTRUCT()
 struct FHoHChapterEntry
@@ -42,6 +43,8 @@ public:
     void PrefetchRiverside();
     void PrefetchVillageHomecoming();
     void NotePillarInteraction() const;
+    bool QueueFreshPillarWorld(UWorld& World, UAelorOpeningSave& Intent, double SettledAt, bool bReveal);
+    const UAelorOpeningSave* TakeFreshPillarWorld(UWorld& World, double& SettledAt, bool& bReveal);
     void NoteTravelMovement() const;
     void ObserveTravelFrame(bool bGameplayInputAvailable = false);
     FName GetActiveChapterId() const { return ActiveId; }
@@ -53,6 +56,11 @@ private:
     void RetireMeadowInstances(UWorld& World, ULevelStreaming& MeadowStream);
     TWeakObjectPtr<ULevelStreaming> RetiringMeadowStream;
     TArray<TWeakObjectPtr<ULevelStreaming>> RetiringMeadowChildren;
+    // Value-only campaign snapshot. No actor, level, or stream crosses this boundary.
+    UPROPERTY(Transient) TObjectPtr<UAelorOpeningSave> FreshPillarIntent;
+    uint32 PillarSourceWorldId = 0;
+    double FreshPillarSettledAt = 0.;
+    bool bFreshPillarReveal = false;
     uint64 RiversideRetirementTravelId = 0;
     double MeadowRetirementStartedAt = 0.;
 #if UE_BUILD_DEVELOPMENT && PLATFORM_WINDOWS && !WITH_EDITOR

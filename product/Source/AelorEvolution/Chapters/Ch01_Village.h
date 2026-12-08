@@ -662,6 +662,9 @@ private:
     double RiversideScoreRetreatSince = -1.;
     void PresentMeadowArrivalObjective();
     bool StartRiversideArrivalReveal();
+    void TravelFromPillar(bool bReveal);
+    bool ResumeFreshPillarWorld();
+    void RecoverFreshPillarMeadow();
     void NoteRiversideTravelControl();
     bool BeginMeadowCinematic(ULevel& Level, float FieldOfView);
     void TickMeadowCinematic(float DeltaTime);
@@ -823,6 +826,8 @@ private:
     bool bArrivalDiagnostic = false;
     bool bMeadowEntrySeeded = true;
     bool bMeadowRiversideTravel = false;
+    bool bFreshPillarArrival = false;
+    bool bFreshPillarRollback = false;
     bool bShowRiversideArrivalReveal = false;
     bool bRiversideArrivalShot = false;
     TArray<FChapterArrivalView, TInlineAllocator<3>> RiversideArrivalViews;
