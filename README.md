@@ -135,6 +135,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 98</summary>
+
+
+### Planner
+
+Cycle 135 builds on independently verified Pack sorting and drag-to-equip by adding safe stack splitting and discard with world recovery in Meadow PIE. The linked Win64 Riverside crash remains open after the validation run failed before title. A separate preflight will prepare the next diagnostic without repeating the failed launch.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 97</summary>
 
 
