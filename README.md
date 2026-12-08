@@ -21,13 +21,16 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 
 ## Meta Evolution
 
+<!-- HoH public Meta round numbers -->
+
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>91 adopted updates · Rounds 2–91 (harness · tools · skills · prompts)</summary>
+<summary>92 adopted updates · Rounds 2–92 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 92 | `harness+skill` | The original Cycle 89–91 verdicts use evidence and status for unresolved retests |
 | 91 | `harness` | Cycle 90 Tester lost the loaded-Editor observation from build-result after a subsequent Win64 Game link changed the... |
 | 90 | `skill` | Cycle 89 Tester lost two file-only checks to Windows helper timeout budgets before successfully hashing the same six... |
 | 89 | `skill+tool` | Report Win64 unhandled exception types, the original header, and up to four adjacent module and function names per... |
@@ -123,6 +126,26 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+Round numbers count published progress entries, including partial reports.
+
+<details>
+<summary>Round 93</summary>
+
+
+### Planner
+
+No summary has been published.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+Cycle 130 failed the linked Win64 Riverside crossing. At native 1080p High DX12, the control and Meadow hold runs faulted in the same D3D12 stack at 62.861 s and 89.569 s after visibility. Fresh default Continue restored the 34,560 XP arrival and accepted walking to the lookout. The Outpost Hound spawned, fought and respawned, but the player died before the three-enemy clear and bow claim. The crash stays open and the Hound repair remains pending. Two existing issues received Tester follow-ups. The XP, damage, cooldown, resources and time-to-kill simulation matched Cycle 91.
+
+</details>
 
 <details>
 <summary>Round 92</summary>
