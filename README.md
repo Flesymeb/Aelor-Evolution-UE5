@@ -140,7 +140,13 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 91 QA summary
+
+The Riverside Win64 slice failed. A fixed startup Lumen atlas still produced the DX12 fault at 63.205 s. Shorter periodic GC moved the matching fault to 26.389 s. Fresh default Continue recovered 34,560 XP and stayed live for 156.212 s.
+
+PIE verified CG06 watch, pause/resume, skip and isolated save failure/retry. The first approach still dropped a 1.406 s frame. The Outpost Hound appeared before and after defeat. The bow unlock and linked Win64 ending remain unverified.
+
+Recorded status: `failed`.
 
 </details>
 
