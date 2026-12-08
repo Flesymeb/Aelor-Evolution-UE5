@@ -7,6 +7,7 @@
 #include "AelorInventoryPanel.generated.h"
 
 class ASceneCapture2D;
+class UDragDropOperation;
 class UImage;
 class UTextBlock;
 class UTextureRenderTarget2D;
@@ -37,13 +38,20 @@ protected:
     void NativeDestruct() override;
     TSharedRef<SWidget> RebuildWidget() override;
     FReply NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event) override;
+    FReply NativeOnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event) override;
+    FReply NativeOnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event) override;
+    void NativeOnDragDetected(const FGeometry& Geometry, const FPointerEvent& Event, UDragDropOperation*& Operation) override;
+    bool NativeOnDrop(const FGeometry& Geometry, const FDragDropEvent& Event, UDragDropOperation* Operation) override;
     FReply NativeOnKeyUp(const FGeometry& Geometry, const FKeyEvent& Event) override;
 
 private:
     enum class EFilter : uint8 { All, Equipment, Consumables, Quest };
     void ChangeFilter(EFilter Next);
     void Select(int32 Index);
+    void SelectCell(int32 Index);
     void ChangeEquipment();
+    void ApplyEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
+    void SortPack();
     void ChangeQuickItem();
     void Close();
     void RenderHeroPortrait();
@@ -76,6 +84,8 @@ private:
     UPROPERTY() TObjectPtr<UImage> HeroImage;
     UPROPERTY() TObjectPtr<UTextureRenderTarget2D> HeroTexture;
     TWeakObjectPtr<ASceneCapture2D> CaptureActor;
+    TArray<int32> VisibleBagIndices;
+    int32 PressedCell = INDEX_NONE;
     EFilter Filter = EFilter::All;
     int32 Selection = INDEX_NONE;
     bool bClosing = false;

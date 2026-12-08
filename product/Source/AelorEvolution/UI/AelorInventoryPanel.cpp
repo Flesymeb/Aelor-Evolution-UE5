@@ -3,6 +3,8 @@
 #include "Chapters/Ch01_Village.h"
 #include "Core/AelorControls.h"
 
+#include "Blueprint/DragDropOperation.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
@@ -179,7 +181,11 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     Header->AddChildToHorizontalBox(Title)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
     auto* Back = ButtonWithLabel(TEXT("InventoryClose"), LOCTEXT("Close", "Close   Esc"),
         FSimpleDelegate::CreateUObject(this, &ThisClass::Close));
-    Column(*Header, *Fit(Tree, *Back, 142, 49));
+    auto* SortButton = ButtonWithLabel(TEXT("PackSort"), LOCTEXT("Sort", "Sort pack"),
+        FSimpleDelegate::CreateUObject(this, &ThisClass::SortPack));
+    SortButton->SetToolTipText(LOCTEXT("SortHelp", "Sort all carried items by category and item."));
+    Column(*Header, *Fit(Tree, *SortButton, 142, 49));
+    Column(*Header, *Fit(Tree, *Back, 142, 49), 10);
     Row(*Body, *Header);
     Row(*Body, *Label(LOCTEXT("Subheading", "Aelor’s travelling kit"), 19, Brass), 0);
 
@@ -207,7 +213,7 @@ TSharedRef<SWidget> UAelorInventoryPanel::RebuildWidget()
     {
         auto* Cell = NewButton(Index == QuestIndex ? FName(TEXT("PackQuestItem")) :
             FName(*FString::Printf(TEXT("PackCell%02d"), Index)),
-            FSimpleDelegate::CreateUObject(this, &ThisClass::Select, Index), true);
+            FSimpleDelegate::CreateUObject(this, &ThisClass::SelectCell, Index), true);
         auto* Stack = Tree.ConstructWidget<UOverlay>();
         Stack->SetVisibility(ESlateVisibility::HitTestInvisible);
         OutIcon = Tree.ConstructWidget<UImage>();
@@ -326,17 +332,22 @@ void UAelorInventoryPanel::Refresh()
     const auto& Record = PC->GetOpeningState().Inventory;
     FName Selected;
     int32 Count = 0;
+    VisibleBagIndices.Reset();
+    for (int32 Index = 0; Index < Record.Bag.Num(); ++Index)
+        if (Matches(Record.Bag[Index].Id)) VisibleBagIndices.Add(Index);
     for (int32 Index = 0; Index < Cells.Num(); ++Index)
     {
-        const auto* Stack = Record.Bag.IsValidIndex(Index) && Matches(Record.Bag[Index].Id) ? &Record.Bag[Index] : nullptr;
+        const int32 BagIndex = VisibleBagIndices.IsValidIndex(Index) ? VisibleBagIndices[Index] : INDEX_NONE;
+        const auto* Stack = Record.Bag.IsValidIndex(BagIndex) ? &Record.Bag[BagIndex] : nullptr;
         Cells[Index]->SetIsEnabled(Stack != nullptr);
-        Style(*Cells[Index], true, Stack && Selection == Index);
+        Style(*Cells[Index], true, Stack && Selection == BagIndex);
+        Cells[Index]->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Escape);
         const auto* Definition = Stack ? FAelorInventory::Find(Stack->Id) : nullptr;
         SetIcon(*Icons[Index], Definition);
         Cells[Index]->SetToolTipText(Definition ? Definition->Name : FText::GetEmpty());
         Quantities[Index]->SetText(Stack && Stack->Quantity > 1
             ? FText::Format(LOCTEXT("StackCount", "×{0}"), FText::AsNumber(Stack->Quantity)) : FText::GetEmpty());
-        if (Stack && Selection == Index) { Selected = Stack->Id; Count = Stack->Quantity; }
+        if (Stack && Selection == BagIndex) { Selected = Stack->Id; Count = Stack->Quantity; }
     }
     const auto* QuestStack = !Record.Quest.IsEmpty() && Matches(Record.Quest[0].Id) ? &Record.Quest[0] : nullptr;
     QuestCell->SetIsEnabled(QuestStack != nullptr);
@@ -364,16 +375,16 @@ void UAelorInventoryPanel::Refresh()
             : FText::Format(LOCTEXT("MeleeWithSword", "Melee   {0}"), EquippedSword->Name))
         : LOCTEXT("MeleeEmpty", "Melee   Empty"));
     MeleeButton->SetToolTipText(EquippedSword ? EquippedSword->Name : FText::GetEmpty());
-    MeleeButton->SetIsEnabled(Record.HasSwordEquipped());
+    MeleeButton->SetIsEnabled(true);
     const auto* EquippedBow = Record.EquippedBow();
     RangedText->SetText(EquippedBow ? FText::Format(LOCTEXT("RangedWithBow", "Ranged   {0}"), EquippedBow->Name)
         : LOCTEXT("RangedEmpty", "Ranged   Empty"));
     RangedButton->SetToolTipText(EquippedBow ? EquippedBow->Name : FText::GetEmpty());
-    RangedButton->SetIsEnabled(EquippedBow != nullptr);
+    RangedButton->SetIsEnabled(true);
     const auto* EquippedArmor = FAelorInventory::Find(Record.InSlot(EAelorEquipmentSlot::Armor));
     ArmorText->SetText(EquippedArmor ? FText::Format(LOCTEXT("ArmorWithWard", "Armor   {0}"), EquippedArmor->Name)
         : LOCTEXT("ArmorEmpty", "Armor   Empty"));
-    ArmorButton->SetIsEnabled(EquippedArmor != nullptr);
+    ArmorButton->SetIsEnabled(true);
     const auto* Item = FAelorInventory::Find(Selected);
     const bool bDraught = Selected == FAelorInventory::HealingDraught;
     const bool bBound = Record.QuickItem == FAelorInventory::HealingDraught;
@@ -383,8 +394,9 @@ void UAelorInventoryPanel::Refresh()
     QuickAction->SetVisibility(bDraught ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
     QuickActionText->SetText(FText::Format(bBound ? LOCTEXT("QuickClear", "Clear quickslot [{0}]") :
         LOCTEXT("QuickAssign", "Assign to quickslot [{0}]"), Key));
-    if (bDraught && Cells.IsValidIndex(Selection))
-        Cells[Selection]->SetNavigationRuleExplicit(EUINavigation::Right, QuickAction);
+    const int32 SelectedCell = VisibleBagIndices.IndexOfByKey(Selection);
+    if (bDraught && Cells.IsValidIndex(SelectedCell))
+        Cells[SelectedCell]->SetNavigationRuleExplicit(EUINavigation::Right, QuickAction);
     NameText->SetText(Item ? Item->Name : LOCTEXT("NoSelection", "No item selected"));
     DetailText->SetText(Item ? Item->Description : LOCTEXT("SelectHelp", "Choose an item to see what you are carrying."));
     const bool bSword = Item && Item->Slot == EAelorEquipmentSlot::Melee;
@@ -430,8 +442,8 @@ void UAelorInventoryPanel::Refresh()
         ? (bEquipped ? LOCTEXT("UnequipBow", "Unequip bow") : LOCTEXT("EquipBow", "Equip in ranged slot"))
         : bArmor ? (bEquipped ? LOCTEXT("UnequipArmor", "Unequip armor") : LOCTEXT("EquipArmor", "Equip in armor slot"))
             : (bEquipped ? LOCTEXT("Unequip", "Unequip sword") : LOCTEXT("Equip", "Equip in melee slot")));
-    if (bEquipment && Cells.IsValidIndex(Selection))
-        Cells[Selection]->SetNavigationRuleExplicit(EUINavigation::Right, SwordAction);
+    if (bEquipment && Cells.IsValidIndex(SelectedCell))
+        Cells[SelectedCell]->SetNavigationRuleExplicit(EUINavigation::Right, SwordAction);
 }
 
 void UAelorInventoryPanel::ChangeFilter(EFilter Next)
@@ -448,6 +460,12 @@ void UAelorInventoryPanel::ChangeFilter(EFilter Next)
     }
     StatusText->SetText(FText::GetEmpty());
     Refresh();
+}
+
+void UAelorInventoryPanel::SelectCell(int32 Index)
+{
+    if (Index == QuestIndex) Select(QuestIndex);
+    else if (VisibleBagIndices.IsValidIndex(Index)) Select(VisibleBagIndices[Index]);
 }
 
 void UAelorInventoryPanel::Select(int32 Index)
@@ -490,7 +508,26 @@ void UAelorInventoryPanel::ChangeEquipment()
     const FName Id = Record.Bag[Selection].Id;
     const auto* Item = FAelorInventory::Find(Id);
     if (!Item || Item->Group != EAelorItemGroup::Equipment || Item->Slot == EAelorEquipmentSlot::None) return;
-    if (PC->SetInventoryEquipment(Id, Item->Slot, Record.InSlot(Item->Slot) != Id))
+    ApplyEquipment(Id, Item->Slot, Record.InSlot(Item->Slot) != Id);
+}
+
+void UAelorInventoryPanel::ApplyEquipment(FName Id, EAelorEquipmentSlot TargetSlot, bool bEquip)
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC || bClosing) return;
+    const auto& Record = PC->GetOpeningState().Inventory;
+    const auto* Item = FAelorInventory::Find(Id);
+    if (!Item || Item->Group != EAelorItemGroup::Equipment || Record.Count(Id) != 1 || Item->Slot != TargetSlot)
+    {
+        StatusText->SetText(LOCTEXT("WrongPackSlot", "That item does not fit this equipment slot."));
+        return;
+    }
+    if (bEquip && Record.InSlot(TargetSlot) == Id)
+    {
+        StatusText->SetText(LOCTEXT("AlreadyEquipped", "That item is already equipped."));
+        return;
+    }
+    if (PC->SetInventoryEquipment(Id, TargetSlot, bEquip))
     {
         if (Item->Slot == EAelorEquipmentSlot::Melee)
             if (auto* Hero = PC->GetPawn<AAelorOpeningPawn>())
@@ -505,10 +542,110 @@ void UAelorInventoryPanel::ChangeEquipment()
         : LOCTEXT("NotChanged", "Equipment cannot be changed during an encounter."));
 }
 
+void UAelorInventoryPanel::SortPack()
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC || bClosing) return;
+    const auto& Bag = PC->GetOpeningState().Inventory.Bag;
+    FName Selected;
+    int32 Occurrence = 0;
+    if (Bag.IsValidIndex(Selection))
+    {
+        Selected = Bag[Selection].Id;
+        for (int32 Index = 0; Index < Selection; ++Index)
+            if (Bag[Index].Id == Selected) ++Occurrence;
+    }
+    if (PC->SortInventory())
+    {
+        if (!Selected.IsNone())
+            Selection = Bag.IndexOfByPredicate([&](const auto& Stack)
+                { return Stack.Id == Selected && Occurrence-- == 0; });
+        Refresh();
+    }
+    StatusText->SetText(PC->FeedbackText());
+}
+
+FReply UAelorInventoryPanel::NativeOnPreviewMouseButtonDown(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+    if (!bClosing && Event.GetEffectingButton() == EKeys::LeftMouseButton)
+        if (const auto* PC = GetOwningPlayer<AAelorOpeningController>())
+        {
+            const auto& Bag = PC->GetOpeningState().Inventory.Bag;
+            for (int32 Cell = 0; Cell < VisibleBagIndices.Num(); ++Cell)
+            {
+                const int32 Index = VisibleBagIndices[Cell];
+                if (!Bag.IsValidIndex(Index) || !Cells[Cell]->GetCachedGeometry().IsUnderLocation(Event.GetScreenSpacePosition()))
+                    continue;
+                const auto* Item = FAelorInventory::Find(Bag[Index].Id);
+                if (!Item || Item->Group != EAelorItemGroup::Equipment) break;
+                PressedCell = Cell;
+                return FReply::Handled().CaptureMouse(TakeWidget()).DetectDrag(TakeWidget(), EKeys::LeftMouseButton);
+            }
+        }
+    return Super::NativeOnPreviewMouseButtonDown(Geometry, Event);
+}
+
+FReply UAelorInventoryPanel::NativeOnMouseButtonUp(const FGeometry& Geometry, const FPointerEvent& Event)
+{
+    if (PressedCell != INDEX_NONE && Event.GetEffectingButton() == EKeys::LeftMouseButton)
+    {
+        const int32 Cell = PressedCell;
+        PressedCell = INDEX_NONE;
+        if (!bClosing && Cells.IsValidIndex(Cell) &&
+            Cells[Cell]->GetCachedGeometry().IsUnderLocation(Event.GetScreenSpacePosition()))
+        {
+            SelectCell(Cell);
+            Cells[Cell]->SetKeyboardFocus();
+        }
+        return FReply::Handled().ReleaseMouseCapture();
+    }
+    return Super::NativeOnMouseButtonUp(Geometry, Event);
+}
+
+void UAelorInventoryPanel::NativeOnDragDetected(const FGeometry& Geometry, const FPointerEvent& Event, UDragDropOperation*& Operation)
+{
+    const int32 Cell = PressedCell;
+    PressedCell = INDEX_NONE;
+    if (bClosing || !VisibleBagIndices.IsValidIndex(Cell)) return;
+    const auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC) return;
+    const auto& Bag = PC->GetOpeningState().Inventory.Bag;
+    const int32 Index = VisibleBagIndices[Cell];
+    if (!Bag.IsValidIndex(Index)) return;
+    const auto* Item = FAelorInventory::Find(Bag[Index].Id);
+    if (!Item || Item->Group != EAelorItemGroup::Equipment) return;
+    Select(Index);
+    Cells[Cell]->SetKeyboardFocus();
+    Operation = NewObject<UDragDropOperation>(this);
+    Operation->Payload = this;
+    Operation->Tag = Item->Id.ToString();
+    auto* Icon = NewObject<UImage>(Operation);
+    SetIcon(*Icon, Item);
+    Icon->SetDesiredSizeOverride(FVector2D(48, 48));
+    Operation->DefaultDragVisual = Icon;
+    Operation->Pivot = EDragPivot::CenterCenter;
+}
+
+bool UAelorInventoryPanel::NativeOnDrop(const FGeometry& Geometry, const FDragDropEvent& Event, UDragDropOperation* Operation)
+{
+    if (bClosing || !Operation || Operation->Payload != this) return false;
+    const auto At = Event.GetScreenSpacePosition();
+    const auto TargetSlot = MeleeButton->GetCachedGeometry().IsUnderLocation(At) ? EAelorEquipmentSlot::Melee
+        : RangedButton->GetCachedGeometry().IsUnderLocation(At) ? EAelorEquipmentSlot::Ranged
+        : ArmorButton->GetCachedGeometry().IsUnderLocation(At) ? EAelorEquipmentSlot::Armor
+        : EAelorEquipmentSlot::None;
+    if (TargetSlot == EAelorEquipmentSlot::None) return false;
+    ApplyEquipment(FName(*Operation->Tag), TargetSlot, true);
+    return true;
+}
+
 void UAelorInventoryPanel::Close()
 {
     if (bClosing) return;
     bClosing = true;
+    PressedCell = INDEX_NONE;
+    if (const auto* Drag = UWidgetBlueprintLibrary::GetDragDroppingContent(); Drag && Drag->Payload == this)
+        UWidgetBlueprintLibrary::CancelDragDrop();
     if (auto* PC = GetOwningPlayer<AAelorOpeningController>()) PC->CloseInventory();
 }
 

@@ -424,6 +424,7 @@ public:
     void CloseSkills();
     FText LearnSkill(EAelorSkill Skill);
     void CloseInventory();
+    bool SortInventory();
     bool SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip);
     bool SetQuickItem(FName Id);
     bool CanUseBow(const AAelorOpeningPawn& Hero) const;

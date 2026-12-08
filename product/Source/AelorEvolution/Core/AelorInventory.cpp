@@ -65,6 +65,26 @@ int32 FAelorInventory::MitigateDamage(int32 Damage) const
 
 FName FAelorInventory::InSlot(EAelorEquipmentSlot Slot) const { return Equipped.FindRef(Slot); }
 
+bool FAelorInventory::SortBag()
+{
+    TArray<FAelorItemStack> Ordered = Bag;
+    Ordered.StableSort([](const FAelorItemStack& A, const FAelorItemStack& B)
+    {
+        const auto* Left = Find(A.Id);
+        const auto* Right = Find(B.Id);
+        if (Left && Right && Left->Group != Right->Group) return Left->Group < Right->Group;
+        if ((Left != nullptr) != (Right != nullptr)) return Left != nullptr;
+        return A.Id.LexicalLess(B.Id);
+    });
+    for (int32 Index = 0; Index < Bag.Num(); ++Index)
+        if (Bag[Index].Id != Ordered[Index].Id)
+        {
+            Bag = MoveTemp(Ordered);
+            return true;
+        }
+    return false;
+}
+
 bool FAelorInventory::TryAdd(FName Id, int32 Quantity)
 {
     const auto* Definition = Find(Id);

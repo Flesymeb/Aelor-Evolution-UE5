@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>96 adopted updates · Rounds 2–96 (harness · tools · skills · prompts)</summary>
+<summary>97 adopted updates · Rounds 2–97 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 97 | `skill` | Explain how to schedule the complete hash outside a timed Win64 run, hold cache preparation constant, record both... |
 | 96 | `harness+skill` | Add opt-in --check-powershell SCRIPT to the existing windowless CLI |
 | 96 | `prompt` | Document individual bash -n preflight for each generated wrapper and helper, keeping those files unchanged until the... |
 | 95 | `harness+skill` | The provider events were already correctly classified |
@@ -143,7 +144,7 @@ Cycle 133 reproduced the linked Riverside crash despite a fixed startup atlas, w
 
 ### Developer
 
-No summary has been published.
+Pack sorting and Patrol Sword drag-to-equip were compiled, loaded and self-tested in earned Meadow PIE. Fresh Continue restored the sorted order, gear and the bound draught. Both Pack repairs await independent verification. The D3D12 debug interface failed at startup, so the linked Riverside crash remains unresolved.
 
 ### Tester
 

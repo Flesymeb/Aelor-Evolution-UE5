@@ -1558,6 +1558,53 @@ void AAelorOpeningController::UseFocusedTarget()
         State.Inventory.Count(FAelorInventory::HealingDraught), bCheckpointWritten);
 }
 
+bool AAelorOpeningController::SortInventory()
+{
+    const bool bMeadow = IsMeadow();
+    const bool bRiverside = IsRiverside();
+    const auto* Hero = GetPawn<AAelorOpeningPawn>();
+    if (Mode != EMode::Inventory || (ActiveChapter != UChapterDirectorSubsystem::VillageId && !bMeadow && !bRiverside) ||
+        State.CurrentHealth <= 0 || Director()->IsPending() || !Hero || Hero->IsBusyForInventory() ||
+        VillageCombatUncommitted() || MeadowCombatNearby(*Hero) || (bRiverside && ActiveRiversideBoss()))
+    {
+        SetFeedback(LOCTEXT("PackSortUnsafe", "Move to safety to sort your pack."), 4.f);
+        return false;
+    }
+    if (bMeadow && (bSlopeRekindlePending || bFinalRekindlePending || bBridgeVictoryPending || bRuinsVictoryPending))
+    {
+        SetFeedback(LOCTEXT("PackSortPending", "Secure the nearby checkpoint before sorting your pack."), 4.f);
+        return false;
+    }
+    FAelorInventory Proposed = State.Inventory;
+    if (!Proposed.SortBag())
+    {
+        SetFeedback(LOCTEXT("PackAlreadySorted", "Your pack is already sorted."), 3.f);
+        return false;
+    }
+    const bool bSaveMeadow = bMeadow && (bMeadowRunHasCheckpoint || !MeadowDefeated.IsEmpty());
+    const bool bSaveVillage = !bMeadow && !bRiverside && State.Step == EOpeningStep::Checkpoint;
+    const auto PreviousVillageRetry = VillageRetryProgress;
+    const bool bPreviousVillageRetrySaved = bVillageRetrySaved;
+    Swap(State.Inventory, Proposed);
+    if ((bSaveMeadow && !WriteMeadowCheckpoint()) || (bSaveVillage && !SaveVillageProgress()))
+    {
+        Swap(State.Inventory, Proposed);
+        VillageRetryProgress = PreviousVillageRetry;
+        bVillageRetrySaved = bPreviousVillageRetrySaved;
+        SetFeedback(LOCTEXT("PackSortFailed", "Checkpoint unavailable. Pack order unchanged."), 4.f);
+        return false;
+    }
+    if (bSaveMeadow) bMeadowCheckpointWritten = true;
+    if (bMeadow && !bSaveMeadow) MeadowEntryProgress.Inventory.SortBag();
+    if (bSaveVillage) bCheckpointWritten = true;
+    if (bRiverside) bRiversidePackChanged = true;
+    SetFeedback(LOCTEXT("PackSorted", "Pack sorted by category and item."), 3.f);
+    OnStateChanged.Broadcast();
+    UE_LOG(LogTemp, Display, TEXT("Aelor: pack sorted occupied=%d first=%s quickslot=%s"),
+        State.Inventory.Bag.Num(), *State.Inventory.Bag[0].Id.ToString(), *State.Inventory.QuickItem.ToString());
+    return true;
+}
+
 bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlot Slot, bool bEquip)
 {
     const bool bMeadow = IsMeadow();
@@ -1570,6 +1617,7 @@ bool AAelorOpeningController::SetInventoryEquipment(FName Id, EAelorEquipmentSlo
     const bool bRanged = Slot == EAelorEquipmentSlot::Ranged && Definition && Definition->Slot == Slot;
     const bool bArmor = Slot == EAelorEquipmentSlot::Armor && Definition && Definition->Slot == Slot;
     if (!Hero || Hero->IsBusyForInventory() || VillageCombatUncommitted() || MeadowCombatNearby(*Hero) ||
+        (Mode == EMode::Inventory && IsRiverside() && ActiveRiversideBoss()) ||
         (!bMelee && !bRanged && !bArmor)) return false;
     if (bRanged && bEquip && !Hero->IsBowReady(Id))
     {
