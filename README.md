@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 8 | 231 | 239 |
+| 7 | 232 | 239 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -163,7 +163,7 @@ No current Win64 package was staged. The same-volume preflight was 23.85 GB shor
 
 ### Tester
 
-No summary has been published.
+Cycle 144 independently verified legacy Meadow compatibility in the current Editor and submitted closure of ISSUE-0059. The full, sparse, count-only, modern and Riverside Continue cases behaved as expected. A live Pillar crossing wrote one Riverside checkpoint without changing the earned reward and inventory state. Win64 staging still needs about 24 GB more on the bound NVMe. The Riverside DX12 and Outpost-to-Bow release checks remain outstanding.
 
 </details>
 
