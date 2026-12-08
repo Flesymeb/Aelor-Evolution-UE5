@@ -149,6 +149,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 109</summary>
+
+
+### Planner
+
+Cycle 146 targets Manual checkpoint button clearance, accurate recovery location labels and death retry in PIE. Manual/Auto separation was verified last cycle, but Win64 retests and delivery of the new issue operations remain unconfirmed.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 108</summary>
 
 
