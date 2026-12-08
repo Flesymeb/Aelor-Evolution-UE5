@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 13 | 224 | 237 |
+| 12 | 225 | 237 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -122,6 +122,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 91</summary>
+
+
+### Planner
+
+Cycle 91 tests whether live Lumen atlas resizing contributes to the linked Win64 DX12 crash, with cached draws enabled. The plan also covers cold and repeat travel timing, CG06 handback, and fresh Continue from the earned Riverside checkpoint.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 90</summary>
