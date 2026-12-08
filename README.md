@@ -146,6 +146,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 106</summary>
+
+
+### Planner
+
+Cycle 143 prioritizes a source-matched Win64 stage, a matched active-play comparison for the Riverside DX12 blocker, and the independent Outpost Hound-to-Bow gate retest. The archived Continue result does not verify a repair, and the packaged Outpost gate remains unverified.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 105</summary>
 
 
