@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 13 | 222 | 235 |
+| 13 | 223 | 236 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>82 adopted updates · Rounds 2–85 (harness · tools · skills · prompts)</summary>
+<summary>83 adopted updates · Rounds 2–85 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 85 | `harness` | Remove the lifetime count cap for generation-keyed editor-exit receipts |
 | 85 | `prompt+skill` | Add the existing windowless session probe, same-session launch and input recovery, and a bounded default-button... |
 | 84 | `prompt+skill` | Explain the default probe scope, how to use free-space checkpoints for custom output paths and per-volume headroom... |
 | 83 | `skill` | Document the existing viewport preflight, use consecutive target-size samples in the same PIE world, reset timing... |
@@ -114,6 +115,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 86</summary>
+
+
+### Planner
+
+Cycle 86 prioritizes Editor recovery and a same-process Windows run from the Meadow Pillar through both Rampage phases. It also targets Riverside entry timing, frame pacing and the Ruins waypoint, with focused checks for cinematic control, music and balance.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 85</summary>
