@@ -125,6 +125,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 <details>
+<summary>Round 92</summary>
+
+
+### Planner
+
+Cycle 92 tests whether collecting retired Meadow levels contributes to the Win64 DX12 crash after the Pillar crossing. The comparison checks grounded CG06 handback and earned-save recovery on surviving runs.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 91</summary>
 
 
