@@ -120,6 +120,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 <details>
+<summary>Round 88</summary>
+
+
+### Planner
+
+Cycle 88 prioritizes the timed Riverside Win64 DX12 crash and a linked run from the earned Meadow checkpoint through Rampage, Homeward and fresh Continue. The plan prepares a separate CG06 vista and exploration and boss score, with audible playback and ordinary 1× balance comparisons still to verify.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 87</summary>
 
 
