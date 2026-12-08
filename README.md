@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>106 adopted updates · Rounds 2–104 (harness · tools · skills · prompts)</summary>
+<summary>107 adopted updates · Rounds 2–104 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 104 | `harness` | Pair observed shell and MCP tool starts and completions by item kind and ID within the existing bounded stdout scan |
 | 104 | `skill` | After recorded adoption and actual skill use, fewer comparable custom modal-probe segments terminate on assertion or... |
 | 103 | `skill` | Replace the mounted-first Win64 stage recipe with conditional native-first hashing for already-known slow containers |
 | 101 | `harness+prompt` | Add failure_phase=pre_quit_mcp only when the project-checked MCP connection or read-only pre-quit call raises... |
@@ -142,6 +143,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 Round numbers count published progress entries, including partial reports.
+
+<details>
+<summary>Round 105</summary>
+
+
+### Planner
+
+Cycle 142 will seek evidence that distinguishes the Riverside DX12 crash from a problem specific to Pillar travel. The Win64 release remains blocked, and the packaged Outpost Hound-to-Bow retest can proceed separately on an identified current build.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 104</summary>
