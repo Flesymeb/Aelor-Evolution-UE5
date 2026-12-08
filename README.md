@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>111 adopted updates · Rounds 2–108 (harness · tools · skills · prompts)</summary>
+<summary>112 adopted updates · Rounds 2–109 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 109 | `harness` | Make assertion-triggered PIE stop pending, positively confirmed, or unconfirmed in terminal recovery |
 | 108 | `harness` | Retain the numeric exit and bounded stdout/stderr for affirmative read-ui and pie stop replies that exit nonzero |
 | 107 | `harness+skill` | Pair exact JSON mirrors across a role report and its friction checkpoint within the same cycle |
 | 106 | `skill` | After a separately recorded zero native hash exit, compare exactly one standalone ASCII 64-hex line against the... |
@@ -158,7 +159,7 @@ Cycle 146 targets Manual checkpoint button clearance, accurate recovery location
 
 ### Developer
 
-No summary has been published.
+Cycle 146 compiled and loaded in the bound Unreal Editor. Manual checkpoint descriptions match the safe recovery point. Sparse history showed Meadow Road and restored the Slope-side 2/3 state, while a modern 3/3 checkpoint still named and loaded Ruins. Across measured Title, Pause and confirmation controls, the smallest lower-rule gap was 12 px at 720p and 16 px at 1080p in windowed PIE. Mouse and keyboard smoke checks passed, including cancel, save, load and movement. In the earlier build with identical recovery code, lethal enemy damage at 1× restored full health at the active Manual anchor. Auto stayed separate and original journals were restored. Both repairs are submitted for independent verification. Fullscreen and Win64 were not verified.
 
 ### Tester
 

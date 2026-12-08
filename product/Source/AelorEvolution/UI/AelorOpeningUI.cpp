@@ -193,7 +193,8 @@ float SavedMasterVolume()
     return FMath::IsFinite(Volume) ? FMath::Clamp(Volume, 0.f, 1.f) : 1.f;
 }
 
-void StyleMenuButton(UWidgetTree& Tree, UButton& Button, const FText& Label, bool bEnabled = true)
+void StyleMenuButton(UWidgetTree& Tree, UButton& Button, const FText& Label, bool bEnabled = true,
+    float LabelOffsetY = 0.f)
 {
     FButtonStyle Style = Button.GetStyle();
     Style.SetNormal(Art(TEXT("T_Button"), true));
@@ -208,9 +209,20 @@ void StyleMenuButton(UWidgetTree& Tree, UButton& Button, const FText& Label, boo
     Button.SetIsEnabled(bEnabled);
     auto* ButtonText = Text(Tree, Label, 23.f, bEnabled ? Ivory : Muted);
     ButtonText->SetJustification(ETextJustify::Center);
+    if (LabelOffsetY != 0.f) ButtonText->SetRenderTranslation(FVector2D(0.f, LabelOffsetY));
     auto* LabelSlot = CastChecked<UButtonSlot>(Button.AddChild(ButtonText));
     LabelSlot->SetHorizontalAlignment(HAlign_Fill);
     LabelSlot->SetVerticalAlignment(VAlign_Center);
+}
+
+UButton* AddManualButton(UWidgetTree& Tree, UVerticalBox& Column, FName Name, const FText& Label)
+{
+    auto* Button = Tree.ConstructWidget<UButton>(UButton::StaticClass(), Name);
+    // Center the visible serif glyphs between the brush's inset gold rules.
+    // Moving the label does not change the shared style or the click target.
+    StyleMenuButton(Tree, *Button, Label, true, -1.f);
+    AddLine(Column, *Fit(Tree, *Button, 334, 92), 8, HAlign_Center);
+    return Button;
 }
 
 void FillCanvas(UCanvasPanel& Canvas, UWidget& Child, int32 ZOrder = 0)
@@ -543,11 +555,9 @@ bool UAelorOpeningMenu::BindDonorScreen()
 
 void UAelorOpeningMenu::AddManualCheckpointEntry(UVerticalBox& Column)
 {
-    ManualEntry = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ManualCheckpointEntry"));
-    StyleMenuButton(*WidgetTree, *ManualEntry,
+    ManualEntry = AddManualButton(*WidgetTree, Column, TEXT("ManualCheckpointEntry"),
         bPause ? LOCTEXT("ManualEntry", "Manual Checkpoint") : LOCTEXT("ManualTitleEntry", "Load Manual"));
     ManualEntry->OnClicked.AddDynamic(this, &ThisClass::OpenManualCheckpoint);
-    AddLine(Column, *Fit(*WidgetTree, *ManualEntry, 306, 60), 8, HAlign_Center);
 }
 
 void UAelorOpeningMenu::OpenManualCheckpoint()
@@ -578,32 +588,25 @@ void UAelorOpeningMenu::OpenManualCheckpoint()
         ManualDetails = AddText(Ivory, 10);
         ManualStatus = AddText(Gold, 8);
 
-        auto AddAction = [&](UVerticalBox& Actions, FName Name, const FText& Label)
-        {
-            auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-            StyleMenuButton(*WidgetTree, *Button, Label);
-            AddLine(Actions, *Fit(*WidgetTree, *Button, 306, 60), 8, HAlign_Center);
-            return Button;
-        };
         auto* Actions = WidgetTree->ConstructWidget<UVerticalBox>();
         ManualActions = Actions;
         AddLine(*Column, *Actions, 10, HAlign_Center);
         if (bPause)
         {
-            ManualSave = AddAction(*Actions, TEXT("SaveManual"), LOCTEXT("ManualSaveAction", "Save Manual"));
+            ManualSave = AddManualButton(*WidgetTree, *Actions, TEXT("SaveManual"), LOCTEXT("ManualSaveAction", "Save Manual"));
             ManualSave->OnClicked.AddDynamic(this, &ThisClass::RequestManualSave);
         }
-        ManualLoad = AddAction(*Actions, TEXT("LoadManual"), LOCTEXT("ManualLoadAction", "Load Manual"));
+        ManualLoad = AddManualButton(*WidgetTree, *Actions, TEXT("LoadManual"), LOCTEXT("ManualLoadAction", "Load Manual"));
         ManualLoad->OnClicked.AddDynamic(this, &ThisClass::RequestManualLoad);
-        ManualBack = AddAction(*Actions, TEXT("BackFromManual"), LOCTEXT("ManualBack", "Back"));
+        ManualBack = AddManualButton(*WidgetTree, *Actions, TEXT("BackFromManual"), LOCTEXT("ManualBack", "Back"));
         ManualBack->OnClicked.AddDynamic(this, &ThisClass::CloseManualCheckpoint);
 
         auto* Confirm = WidgetTree->ConstructWidget<UVerticalBox>();
         ManualConfirmation = Confirm;
         AddLine(*Column, *Confirm, 10, HAlign_Center);
-        ManualCancel = AddAction(*Confirm, TEXT("CancelManualOverwrite"), LOCTEXT("ManualCancel", "Cancel"));
+        ManualCancel = AddManualButton(*WidgetTree, *Confirm, TEXT("CancelManualOverwrite"), LOCTEXT("ManualCancel", "Cancel"));
         ManualCancel->OnClicked.AddDynamic(this, &ThisClass::CancelManualSave);
-        AddAction(*Confirm, TEXT("ConfirmManualOverwrite"), LOCTEXT("ManualReplace", "Replace Checkpoint"))
+        AddManualButton(*WidgetTree, *Confirm, TEXT("ConfirmManualOverwrite"), LOCTEXT("ManualReplace", "Replace Checkpoint"))
             ->OnClicked.AddDynamic(this, &ThisClass::ConfirmManualSave);
 
         At(*CastChecked<UCanvasPanel>(WidgetTree->RootWidget), *Overlay, FVector2D(.5), FVector2D(.5), FVector2D::ZeroVector)

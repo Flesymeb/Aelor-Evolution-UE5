@@ -49,7 +49,8 @@ const UAelorOpeningSave* AAelorOpeningController::PendingCampaignArrival(FOpenin
     return Save && DecodeCampaignCheckpoint(*Save, Out) ? Save : nullptr;
 }
 
-const UAelorOpeningSave* AAelorOpeningController::ReadManualJournal(int32& Slot, FOpeningState& Out, bool& bRejected) const
+const UAelorOpeningSave* AAelorOpeningController::ReadManualJournal(
+    int32& Slot, FOpeningState& Out, bool& bRejected, FName* RecoveryAnchor) const
 {
     Slot = INDEX_NONE;
     bRejected = false;
@@ -60,9 +61,10 @@ const UAelorOpeningSave* AAelorOpeningController::ReadManualJournal(int32& Slot,
         if (!UGameplayStatics::DoesSaveGameExist(Name, 0)) continue;
         const auto* Save = ReadOpeningSaveSlot(Name);
         FOpeningState Decoded;
+        FName ResolvedAnchor;
         if (!Save || Save->Version != UAelorOpeningSave::CurrentVersion || Save->CampaignGeneration <= 0 ||
             Save->ManualSavedAt.GetTicks() <= 0 || Save->ManualSavedAt > FDateTime::MaxValue() ||
-            !DecodeCampaignCheckpoint(*Save, Decoded))
+            !DecodeCampaignCheckpoint(*Save, Decoded, &ResolvedAnchor))
         {
             bRejected = true;
             continue;
@@ -70,6 +72,7 @@ const UAelorOpeningSave* AAelorOpeningController::ReadManualJournal(int32& Slot,
         if (Latest && Latest->CampaignGeneration >= Save->CampaignGeneration) continue;
         Latest = Save;
         Slot = Index;
+        if (RecoveryAnchor) *RecoveryAnchor = ResolvedAnchor;
         Out = MoveTemp(Decoded);
     }
     return Latest;
@@ -80,7 +83,8 @@ FText AAelorOpeningController::DescribeManualCheckpoint(int64& Generation) const
     int32 Slot;
     FOpeningState Progress;
     bool bRejected = false;
-    const auto* Save = ReadManualJournal(Slot, Progress, bRejected);
+    FName RecoveryAnchor;
+    const auto* Save = ReadManualJournal(Slot, Progress, bRejected, &RecoveryAnchor);
     Generation = Save ? Save->CampaignGeneration : 0;
     if (!Save) return bRejected
         ? LOCTEXT("Unreadable", "The manual checkpoint is damaged or incompatible. Auto Continue is still available if you have an autosave.")
@@ -91,7 +95,7 @@ FText AAelorOpeningController::DescribeManualCheckpoint(int64& Generation) const
         : LOCTEXT("Village", "Village");
     const FText Stamp = FText::AsDateTime(Save->ManualSavedAt, EDateTimeStyle::Medium, EDateTimeStyle::Short, TEXT("Etc/UTC"));
     const FText Description = FText::Format(LOCTEXT("SlotDetails", "{0} · {1}\n{2} UTC"),
-        Chapter, AnchorLabel(Save->CheckpointId), Stamp);
+        Chapter, AnchorLabel(RecoveryAnchor), Stamp);
     return bRejected ? FText::Format(LOCTEXT("Fallback", "{0}\nRecovered the last readable manual checkpoint."), Description)
         : Description;
 }

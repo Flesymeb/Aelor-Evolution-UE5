@@ -624,7 +624,7 @@ bool UAelorOpeningSave::ResolveProgress(int32 LegacyVersion, FOpeningState& Out)
     return true;
 }
 
-bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& Data, FOpeningState& Out)
+bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& Data, FOpeningState& Out, FName* RecoveryAnchor)
 {
     const auto* Save = &Data;
     FOpeningState P;
@@ -638,16 +638,19 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
             !HasRiversideBeaconHistory(Save->LitBeaconIds) || !Save->ResolveProgress(2, P) || !CanUseVillagePortal(P) ||
             P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
             P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0) return false;
+        if (RecoveryAnchor) *RecoveryAnchor = Save->CheckpointId;
         Out = MoveTemp(P);
         return true;
     }
     if (Save->ChapterId == UChapterDirectorSubsystem::MeadowId)
     {
+        FName ResolvedAnchor;
         if (!Save->bMeadowCampaignEligible || !Save->ResolveProgress(2, P) ||
-            !CanUseVillagePortal(P) || !DecodeMeadowHistory(*Save, 3) ||
+            !CanUseVillagePortal(P) || !DecodeMeadowHistory(*Save, 3, &ResolvedAnchor) ||
             P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
             P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0)
             return false;
+        if (RecoveryAnchor) *RecoveryAnchor = ResolvedAnchor;
         Out = MoveTemp(P);
         return true;
     }
@@ -660,6 +663,7 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
             P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth ||
             P.Level < 1 || P.Level > 30 || P.XP < 0 || P.SkillPoints < 0)
             return false;
+        if (RecoveryAnchor) *RecoveryAnchor = Save->CheckpointId;
         Out = MoveTemp(P);
         return true;
     }
@@ -675,6 +679,7 @@ bool AAelorOpeningController::DecodeCampaignCheckpoint(const UAelorOpeningSave& 
             : P.Inventory.Count(FAelorInventory::HealingDraught) > 2) ||
         P.CurrentHealth <= 0 || P.CurrentHealth > P.MaxHealth || P.MaxHealth != 100 ||
         (Save->Version == 1 && !P.Inventory.HasSwordEquipped())) return false;
+    if (RecoveryAnchor) *RecoveryAnchor = ExpectedAnchor;
     Out = MoveTemp(P);
     return true;
 }

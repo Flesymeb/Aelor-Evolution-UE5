@@ -24,6 +24,14 @@ bool FAelorLegacyBeaconSaveTest::RunTest(const FString&)
     Save->Progress.XP = 34400;
     Save->Progress.RecalculateProgression();
     Save->Progress.Inventory = FAelorInventory::DiagnosticKit();
+    // Give the serialized fixtures earned Village access so the same
+    // campaign decoder used by Manual can authenticate the entire record.
+    TestTrue(TEXT("Starter bow earned"), Save->Progress.Inventory.TryClaimBowChest());
+    Save->Progress.bBowChestOpened = Save->Progress.bBowChestClaimed = true;
+    Save->Progress.bRidgeGuardDefeated = Save->Progress.bVillagePortalRestored = true;
+    for (const FName Guard : {FName(TEXT("Village_Outpost_Watch")), FName(TEXT("Village_Outpost_Reaver"))})
+        Save->Progress.OutpostDefeats.Add(Guard, FVector::ZeroVector);
+    Save->Progress.bTwoGuardOutpost = true;
     TestTrue(TEXT("Previously earned Captain Bow"), Save->Progress.Inventory.TryAdd(FAelorInventory::CaptainBow, 1));
     Save->CheckpointId = TEXT("Meadow_Beacon06_Checkpoint");
     Save->LitBeaconIds = {TEXT("Meadow_Beacon03"), TEXT("Meadow_Beacon04"), TEXT("Meadow_Beacon06")};
@@ -57,6 +65,12 @@ bool FAelorLegacyBeaconSaveTest::RunTest(const FString&)
     auto* Reopened = Reload(*Partial);
     if (!TestNotNull(TEXT("Canonical sparse save survives another round-trip"), Reopened)) return false;
     TestTrue(TEXT("Canonical sparse save validates"), AAelorOpeningController::DecodeMeadowHistory(*Reopened, 3, &Recovery));
+    FOpeningState ManualProgress;
+    FName ManualAnchor;
+    TestTrue(TEXT("Manual metadata accepts canonical sparse history"),
+        AAelorOpeningController::DecodeCampaignCheckpoint(*Reopened, ManualProgress, &ManualAnchor));
+    TestEqual(TEXT("Manual metadata matches sparse travel"), ManualAnchor, Recovery);
+    TestEqual(TEXT("Sparse journal keeps its stored Ruins ID"), Reopened->CheckpointId, FName(TEXT("Meadow_RuinsCheckpoint")));
     TestEqual(TEXT("No duplicate claim after reopening"), Reopened->MeadowRewardClaims.Num(), 2);
     TestEqual(TEXT("No inferred lights after reopening"), Reopened->LitBeaconIds.Num(), 2);
 
@@ -88,6 +102,23 @@ bool FAelorLegacyBeaconSaveTest::RunTest(const FString&)
     TestFalse(TEXT("No-ID state cannot open a new Pillar"), AAelorOpeningController::HasRiversideBeaconHistory(NoIds->LitBeaconIds));
 
     Complete->Version = UAelorOpeningSave::CurrentVersion;
+    auto* Modern = Reload(*Complete);
+    if (!TestNotNull(TEXT("Modern full route deserializes"), Modern)) return false;
+    TestTrue(TEXT("Manual metadata accepts modern 3/3"),
+        AAelorOpeningController::DecodeCampaignCheckpoint(*Modern, ManualProgress, &ManualAnchor));
+    TestEqual(TEXT("Modern Manual metadata keeps Ruins recovery"), ManualAnchor, FName(TEXT("Meadow_RuinsCheckpoint")));
+    // Some valid journals predate the explicit Forest checkpoint ID.
+    Modern->CheckpointId = TEXT("Meadow_StoneBridgeCheckpoint");
+    Modern->LitBeaconIds.Remove(Ruins);
+    Modern->MeadowRewardClaims.Remove(GuardianReward);
+    Modern->DefeatedIds.Remove(TEXT("Meadow_CorruptedGuardian"));
+    for (const FName Guard : {FName(TEXT("Meadow_RuinsHound")), FName(TEXT("Meadow_RuinsShield")),
+        FName(TEXT("Meadow_RuinsArcher"))})
+        Modern->DefeatedIds.Add(Guard);
+    TestTrue(TEXT("Older Stone Bridge record with Forest clear is readable"),
+        AAelorOpeningController::DecodeCampaignCheckpoint(*Modern, ManualProgress, &ManualAnchor));
+    TestEqual(TEXT("Manual metadata matches Forest recovery"), ManualAnchor, FName(TEXT("Meadow_RuinsApproach")));
+
     Complete->DefeatedIds.Remove(TEXT("Meadow_StoneBridgeCaptain"));
     auto* Inconsistent = Reload(*Complete);
     if (!TestNotNull(TEXT("Modern test fixture deserializes"), Inconsistent)) return false;

@@ -528,10 +528,10 @@ private:
     enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending, Skills };
     bool ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal = nullptr, const UAelorOpeningSave** Snapshot = nullptr) const;
     static UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot);
-    static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
+    static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out, FName* RecoveryAnchor = nullptr);
     const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out, bool* bRejectedJournal = nullptr) const;
     bool WriteCampaignJournal(UAelorOpeningSave& Save);
-    const UAelorOpeningSave* ReadManualJournal(int32& Slot, FOpeningState& Out, bool& bRejected) const;
+    const UAelorOpeningSave* ReadManualJournal(int32& Slot, FOpeningState& Out, bool& bRejected, FName* RecoveryAnchor = nullptr) const;
     const UAelorOpeningSave* PendingCampaignArrival(FOpeningState& Out) const;
     void BeginManualResume(const UAelorOpeningSave& Save, FOpeningState Progress);
     UPROPERTY(Transient) TObjectPtr<const UAelorOpeningSave> ArrivalCheckpoint;
