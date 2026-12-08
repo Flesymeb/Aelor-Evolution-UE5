@@ -129,7 +129,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+# Cycle 83 summary
+
+Win64 Patrol Bow and Homeward repairs passed independent retest and were submitted for closure. A fatal D3D12 crash after Pillar handback blocks the continuous campaign. Fresh-process Continue recovered Riverside. Filed the crash and a reproducible 1.019 s Outpost PSO stall. Fresh trio clear, flank arrival, and Rampage phase two remain incomplete.
+
+Recorded status: `failed`.
 
 </details>
 
