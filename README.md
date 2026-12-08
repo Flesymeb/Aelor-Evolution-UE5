@@ -155,7 +155,7 @@ Serial RHI translation did not prevent the stock Win64 DX12 Pillar crash. The sa
 
 ### Tester
 
-No summary has been published.
+Cycle 139 QA is partial. Serial RHI translation did not prevent the stock Win64 DX12 Pillar crash. It reproduced 56.395 seconds after grounded control returned, after Rampage dealt damage. ISSUE-0234 stays open. Fresh Continue preserved the campaign and restored movement. The Hound spawned, fought and respawned, but the squad clear and Patrol Bow unlock and use remain unverified. No issues closed.
 
 </details>
 
