@@ -12,6 +12,7 @@ class UBehaviorTree;
 class UDecalComponent;
 class UAudioComponent;
 class UPointLightComponent;
+class UNiagaraComponent;
 
 UENUM()
 enum class ERampageDecision : uint8 { Hold, Fight, Investigate, Return };
@@ -86,7 +87,7 @@ private:
     bool CanPounceAt(const APawn& Target, const FVector& Direction) const;
     bool StepPounce(APawn& Target);
     void ResolveRock(APawn& Target, float DeltaSeconds);
-    void Impact(const FVector& At);
+    void PlayImpact(const FVector& At, const FVector& Normal, const TCHAR* EffectPath, float Scale);
     AAelorOpeningController* Opening() const;
 
     UPROPERTY() TObjectPtr<UDecalComponent> Warning;
@@ -94,6 +95,7 @@ private:
     UPROPERTY() TObjectPtr<UAudioComponent> SceneVoice;
     UPROPERTY() TObjectPtr<UPointLightComponent> EnrageLight;
     UPROPERTY() TObjectPtr<UPrimitiveComponent> RockVisual;
+    TArray<TWeakObjectPtr<UNiagaraComponent>> ImpactEffects;
     TWeakObjectPtr<APawn> AttackTarget;
     FName CurrentPose;
     FVector Home = FVector::ZeroVector;

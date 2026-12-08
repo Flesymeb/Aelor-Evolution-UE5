@@ -740,17 +740,20 @@ bool AAelorOpeningController::StartRiversideArrivalReveal()
     {
         return FrameChapterSubject(Aim, LookoutPoint - Aim, Distance, Height, Query, Focus);
     };
-    const auto AddCut = [this]()
+    const auto MakeCut = [this](const FText& Caption) -> FChapterArrivalView
     {
-        RiversideArrivalViews.Emplace((MeadowCameraAim - MeadowCameraStart).Rotation(), MeadowCameraStart);
+        return {MeadowCameraStart, MeadowCameraEnd, MeadowCameraAim, Caption};
     };
 
     const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 20);
-    if (Frame(OrenFocus, 405., 56.)) AddCut();
+    if (Frame(OrenFocus, 405., 56.))
+        RiversideArrivalViews.Add(MakeCut(NSLOCTEXT("AelorRiverside", "ArrivalCaptive", "Oren is still alive.")));
     if (Core)
     {
         const FVector CoreFocus = Core->GetActorLocation();
-        if (Frame(CoreFocus, 550., 160.)) AddCut();
+        if (Frame(CoreFocus, 550., 160.))
+            RiversideArrivalViews.Add(MakeCut(NSLOCTEXT("AelorRiverside", "ArrivalCore",
+                "The corruption core holds him here.")));
         const FVector Pair[] = {OrenFocus, CoreFocus};
         const FVector Center = (CoreFocus + OrenFocus) * .5;
         const FVector Bankward = (LookoutPoint - Center).GetSafeNormal2D();
@@ -763,19 +766,18 @@ bool AAelorOpeningController::StartRiversideArrivalReveal()
             Frame(Center, 1260., 280., Pair))
         {
             // Start with the bank and arena, then cut to the captive and the core.
-            RiversideArrivalViews.Insert(FTransform((MeadowCameraAim - MeadowCameraStart).Rotation(),
-                MeadowCameraStart), 0);
+            RiversideArrivalViews.Insert(MakeCut(NSLOCTEXT("AelorRiverside", "ArrivalVista",
+                "The lamp road ends at the riverside ruins.")), 0);
         }
     }
     if (RiversideArrivalViews.IsEmpty()) return false;
-    const FTransform& OpeningView = RiversideArrivalViews[0];
-    MeadowCameraStart = OpeningView.GetLocation();
-    MeadowCameraAim = MeadowCameraStart + OpeningView.GetRotation().GetForwardVector();
+    const FChapterArrivalView& OpeningView = RiversideArrivalViews[0];
+    MeadowCameraStart = OpeningView.Start;
+    MeadowCameraAim = OpeningView.Aim;
     RiversideArrivalViewIndex = 0;
     bRiversideArrivalShot = BeginMeadowCinematic(*Oren->GetLevel(), 62.f);
     if (bRiversideArrivalShot && MeadowCinematicOverlay)
-        MeadowCinematicOverlay->SetCaption(NSLOCTEXT("AelorRiverside", "ArrivalReveal",
-            "Follow the riverbank to the ruins. Oren is bound beside the corruption core."));
+        MeadowCinematicOverlay->SetCaption(OpeningView.Caption);
     UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 Riverside reveal started=%d shots=%d subject=%s core=%s"),
         bRiversideArrivalShot, RiversideArrivalViews.Num(), *Oren->GetName(), *GetNameSafe(Core));
     return bRiversideArrivalShot;

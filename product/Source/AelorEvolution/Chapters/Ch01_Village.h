@@ -210,6 +210,7 @@ public:
     void CancelDodge();
     bool IsDodgeInvulnerable() const;
     void RebuildGameplayMappings();
+    const USkeletalMeshComponent* GetBowVisual() const { return Bow.Get(); }
     void StopSprint();
     void CancelDraught();
     void PrimeDraughtAssets();
@@ -659,12 +660,12 @@ private:
     TWeakObjectPtr<AAelorStoneBridgeCaptain> MeadowBossRevealSubject;
     TWeakObjectPtr<UNiagaraComponent> MeadowRevealDebris;
     TSet<FName> MeadowBossRevealsSeen;
-    struct FMeadowArrivalView
+    struct FChapterArrivalView
     {
         FVector Start, End, Aim;
         FText Caption;
     };
-    TArray<FMeadowArrivalView, TInlineAllocator<3>> MeadowArrivalViews;
+    TArray<FChapterArrivalView, TInlineAllocator<3>> MeadowArrivalViews;
     int32 MeadowArrivalViewIndex = INDEX_NONE;
     bool bMeadowArrivalShot = false;
     bool bPillarCrossingShot = false;
@@ -799,7 +800,7 @@ private:
     bool bMeadowRiversideTravel = false;
     bool bShowRiversideArrivalReveal = false;
     bool bRiversideArrivalShot = false;
-    TArray<FTransform, TInlineAllocator<3>> RiversideArrivalViews;
+    TArray<FChapterArrivalView, TInlineAllocator<3>> RiversideArrivalViews;
     int32 RiversideArrivalViewIndex = 0;
     bool bMeadowPillarUnlocked = false;
     TWeakObjectPtr<ULevel> MeadowLevel;

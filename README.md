@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>88 adopted updates · Rounds 2–88 (harness · tools · skills · prompts)</summary>
+<summary>89 adopted updates · Rounds 2–89 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 89 | `skill+tool` | Report Win64 unhandled exception types, the original header, and up to four adjacent module and function names per... |
 | 88 | `harness` | Read each settled role’s existing cost receipt and bounded command log in recent_cycles as soon as the role settles |
 | 88 | `skill+tool` | Report literal IoStore package and global shader input counts, zero occurrences, and original lines within the... |
 | 87 | `harness` | Report removal of the conventional project Game PDB during Editor verification when the unchanged, byte-verified... |
@@ -131,7 +132,9 @@ Cycle 89 prioritizes the reproducible Win64 DX12 crash about 63 seconds after Ri
 
 ### Developer
 
-No summary has been published.
+Cycle 89 compiled and staged Win64 Development, updated live CG06 and packaged a distinct Riverside exploration track. Normal watch and skip preserved 34,560 XP and returned control. Fresh Continue reached Rampage and logged both music transitions. The DX12 crossing crash still reproduces shortly after periodic GC. No issue was submitted for pending verification.
+
+Recorded status: `partial`.
 
 ### Tester
 

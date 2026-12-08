@@ -9,6 +9,7 @@
 #include "AudioDevice.h"
 #include "Core/AelorControls.h"
 #include "CommonButtonBase.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/ComboBoxString.h"
 #include "Components/Slider.h"
 #include "GameFramework/GameUserSettings.h"
@@ -1531,6 +1532,27 @@ void UAelorOpeningHUD::NativeTick(const FGeometry& Geometry, float Delta)
             BladeBounds += Tip;
             const FVector2D Clearance = MarkerPadding + FVector2D(12.);
             Reserved.Emplace(BladeBounds.Min - Clearance, BladeBounds.Max + Clearance);
+        }
+    }
+
+    // The stowed bow's upper limb can protrude beyond the hero and sword bounds.
+    const USkeletalMeshComponent* BowVisual = Hero ? Hero->GetBowVisual() : nullptr;
+    if (PC->IsRiverside() && BowVisual && BowVisual->IsVisible())
+    {
+        const FBox BowBounds = BowVisual->Bounds.GetBox();
+        FBox2D ProjectedBow(ForceInit);
+        for (const double X : {BowBounds.Min.X, BowBounds.Max.X})
+            for (const double Y : {BowBounds.Min.Y, BowBounds.Max.Y})
+                for (const double Z : {BowBounds.Min.Z, BowBounds.Max.Z})
+                {
+                    FVector2D Point;
+                    if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, FVector(X, Y, Z), Point, false))
+                        ProjectedBow += Point;
+                }
+        if (ProjectedBow.bIsValid)
+        {
+            const FVector2D Clearance = MarkerPadding + FVector2D(12.);
+            Reserved.Emplace(ProjectedBow.Min - Clearance, ProjectedBow.Max + Clearance);
         }
     }
 

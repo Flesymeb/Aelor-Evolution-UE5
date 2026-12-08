@@ -26,6 +26,7 @@
 #include "LevelInstance/LevelInstanceLevelStreaming.h"
 #include "Misc/PackageName.h"
 #include "TimerManager.h"
+#include "UObject/UObjectGlobals.h"
 
 const FName UChapterDirectorSubsystem::VillageId(TEXT("Ch01_Village"));
 const FName UChapterDirectorSubsystem::MeadowId(TEXT("Ch02_Meadow"));
@@ -57,10 +58,16 @@ void UChapterDirectorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
         TEXT("/Game/Chapters/Ch03_Riverside/L_Ch03_Riverside.L_Ch03_Riverside")));
     Entry.StartTag = RiversideId;
     Chapters.Add(RiversideId, Entry);
+    FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddUObject(this,
+        &UChapterDirectorSubsystem::RecordRiversideGarbageCollection, static_cast<const TCHAR*>(TEXT("gc_begin")));
+    FCoreUObjectDelegates::GarbageCollectComplete.AddUObject(this,
+        &UChapterDirectorSubsystem::RecordRiversideGarbageCollection, static_cast<const TCHAR*>(TEXT("gc_complete")));
 }
 
 void UChapterDirectorSubsystem::Deinitialize()
 {
+    FCoreUObjectDelegates::GetPreGarbageCollectDelegate().RemoveAll(this);
+    FCoreUObjectDelegates::GarbageCollectComplete.RemoveAll(this);
     ResetForWorld(nullptr);
     Super::Deinitialize();
 }
@@ -83,6 +90,9 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     ActiveStream.Reset();
     PendingStream.Reset();
     RetiringFailedStreams.Reset();
+    RetiringMeadowStream.Reset();
+    RiversideRetirementTravelId = 0;
+    MeadowRetirementStartedAt = 0.;
     if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
     RequiredArrivalPaths.Reset();
     PendingArrivalAssets.Reset();
@@ -196,6 +206,17 @@ void UChapterDirectorSubsystem::RecordPrefetchQueued(FName ChapterId)
     bPrefetchAssetsReported = false;
     PrefetchLargestFrame = 0.;
     RecordTravelStage(TEXT("prefetch_queued"), ChapterId, PrefetchTravelId, PrefetchStartedAt);
+}
+
+void UChapterDirectorSubsystem::RecordRiversideGarbageCollection(const TCHAR* Stage) const
+{
+    if (ActiveId != RiversideId || !RiversideRetirementTravelId ||
+        FPlatformTime::Seconds() - MeadowRetirementStartedAt > 150.) return;
+    const ULevelStreaming* Stream = RetiringMeadowStream.Get();
+    UE_LOG(LogTemp, Display,
+        TEXT("AelorTravel id=%llu chapter=Ch03_Riverside stage=%s now=%.6f meadow_registered=%d meadow_loaded=%d"),
+        static_cast<unsigned long long>(RiversideRetirementTravelId), Stage, FPlatformTime::Seconds(),
+        Stream && Stream->IsLevelVisible(), Stream && Stream->GetLoadedLevel());
 }
 
 void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
@@ -676,6 +697,15 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     {
         if (auto* Previous = ActiveStream.Get())
         {
+            if (ActiveId == MeadowId && TransitionId == RiversideId)
+            {
+                RetiringMeadowStream = Previous;
+                RiversideRetirementTravelId = PendingTravelId;
+                MeadowRetirementStartedAt = FPlatformTime::Seconds();
+                UE_LOG(LogTemp, Display, TEXT("AelorTravel id=%llu chapter=Ch03_Riverside stage=meadow_retire now=%.6f stream=%s"),
+                    static_cast<unsigned long long>(RiversideRetirementTravelId), MeadowRetirementStartedAt,
+                    *Previous->GetWorldAssetPackageName());
+            }
             Previous->SetShouldBeVisible(false);
             Previous->SetShouldBeLoaded(false);
             Previous->SetIsRequestingUnloadAndRemoval(true);

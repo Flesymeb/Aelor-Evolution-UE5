@@ -22,6 +22,7 @@
 #include "Components/DecalComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/AelorSwordFeedback.h"
 #include "Core/ChapterArrivalAssets.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -30,7 +31,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
 #include "NavigationSystem.h"
-#include "Particles/ParticleSystem.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Rendering/SkeletalMeshRenderData.h"
 #include "Perception/AIPerceptionComponent.h"
 #include "Perception/AISense_Hearing.h"
@@ -53,7 +56,6 @@ constexpr auto Rip = RAMPAGE_HERO TEXT("Animations/Ability_RipNToss_Rip.Ability_
 constexpr auto Effort = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Effort_Ability_E_01.Rampage_Effort_Ability_E_01");
 constexpr auto Snarl = RAMPAGE_HERO TEXT("Sounds/SoundWaves/Rampage_Ability_LMB_Engage_010.Rampage_Ability_LMB_Engage_010");
 constexpr auto RockMesh = RAMPAGE_PATH TEXT("FX/Meshes/Debris/SM_Rampage_Rock_FragA.SM_Rampage_Rock_FragA");
-constexpr auto ContactFX = RAMPAGE_PATH TEXT("FX/Particles/Abilities/Primary/FX/P_Rampage_Melee_Impact.P_Rampage_Melee_Impact");
 #define RAMPAGE_DONOR TEXT("/Game/ParagonRampage/Characters/Heroes/Rampage/")
 constexpr auto PouncePose = RAMPAGE_DONOR TEXT("Animations/Jump_Start.Jump_Start");
 constexpr auto PounceFlight = RAMPAGE_DONOR TEXT("Animations/Jump_Mid.Jump_Mid");
@@ -239,7 +241,8 @@ bool AAelorRampageBrain::RunDecision(ERampageDecision Decision)
 TArray<FSoftObjectPath> AAelorRiversideRampage::AssetPaths()
 {
     return {FSoftObjectPath(RampageMesh), FSoftObjectPath(Idle), FSoftObjectPath(Run), FSoftObjectPath(Claw),
-        FSoftObjectPath(Rip), FSoftObjectPath(Effort), FSoftObjectPath(Snarl), FSoftObjectPath(ContactFX),
+        FSoftObjectPath(Rip), FSoftObjectPath(Effort), FSoftObjectPath(Snarl),
+        FSoftObjectPath(AelorSwordAssets::Flesh), FSoftObjectPath(AelorSwordAssets::Stone),
         FSoftObjectPath(Telegraph), FSoftObjectPath(RockMesh), FSoftObjectPath(Enrage),
         FSoftObjectPath(EnrageRoar), FSoftObjectPath(Death), FSoftObjectPath(DeathVoice),
         FSoftObjectPath(PouncePose), FSoftObjectPath(QuakePose), FSoftObjectPath(PounceTell),
@@ -313,6 +316,9 @@ void AAelorRiversideRampage::BeginPlay()
 void AAelorRiversideRampage::EndPlay(EEndPlayReason::Type Reason)
 {
     CancelAttack();
+    for (const auto& Entry : ImpactEffects)
+        if (auto* Effect = Entry.Get()) Effect->DestroyComponent();
+    ImpactEffects.Reset();
     Super::EndPlay(Reason);
 }
 
@@ -405,7 +411,8 @@ void AAelorRiversideRampage::HoldForScene(bool bPhaseTwo)
         EnrageLight->SetAttenuationRadius(880.f);
         EnrageLight->SetCastShadows(false);
         EnrageLight->RegisterComponent();
-        Impact(GetActorLocation() - FVector(0, 0, HalfHeight - 15.f));
+        PlayImpact(GetActorLocation() - FVector(0, 0, HalfHeight - 15.f), FVector::UpVector,
+            AelorSwordAssets::Stone, .8f);
     }
 }
 
@@ -542,7 +549,7 @@ void AAelorRiversideRampage::ResolveAttack(APawn& Target, float DeltaSeconds)
             HasClearLine(*this, Target))
         {
             if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, bWave ? 18 : 22, !bWave))
-                Impact(Target.GetActorLocation());
+                PlayImpact(Target.GetActorLocation(), -Offset.GetSafeNormal2D(), AelorSwordAssets::Flesh, .8f);
         }
         // The defender can cancel a committed claw or rake from the contact callback.
         if (Attack == EAttack::None) return;
@@ -616,7 +623,8 @@ bool AAelorRiversideRampage::StepPounce(APawn& Target)
             const bool bReachedTarget = Contact.GetActor() == &Target && HasClearLine(*this, Target);
             auto* PC = Opening();
             const bool bDamaged = bReachedTarget && PC && PC->TakeRiversideHit(*this, 27);
-            if (bDamaged) Impact(Contact.ImpactPoint);
+            if (bDamaged)
+                PlayImpact(Contact.ImpactPoint, Contact.ImpactNormal, AelorSwordAssets::Flesh, 1.f);
             UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage pounce blocked target_contact=%d damaged=%d"),
                 bReachedTarget, bDamaged);
             return false;
@@ -670,8 +678,14 @@ void AAelorRiversideRampage::ResolveRock(APawn& Target, float DeltaSeconds)
         if (bHit)
         {
             if (Hit.GetActor() == &Target)
-                if (auto* PC = Opening()) PC->TakeRiversideHit(*this, 30);
-            Impact(Hit.ImpactPoint);
+            {
+                if (auto* PC = Opening(); PC && PC->TakeRiversideHit(*this, 30))
+                    PlayImpact(Hit.ImpactPoint, Hit.ImpactNormal, AelorSwordAssets::Flesh, 1.f);
+            }
+            else
+            {
+                PlayImpact(Hit.ImpactPoint, Hit.ImpactNormal, AelorSwordAssets::Stone, .8f);
+            }
             CancelAttack();
             return;
         }
@@ -682,11 +696,22 @@ void AAelorRiversideRampage::ResolveRock(APawn& Target, float DeltaSeconds)
     if (Elapsed > Windup + 1.65f) CancelAttack();
 }
 
-void AAelorRiversideRampage::Impact(const FVector& At)
+void AAelorRiversideRampage::PlayImpact(const FVector& At, const FVector& Normal,
+    const TCHAR* EffectPath, float Scale)
 {
-    if (auto* Effect = AelorArrivalAssets::FindLoaded<UParticleSystem>(ContactFX))
-        UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), Effect, At, FRotator::ZeroRotator,
-            FVector::OneVector, true, EPSCPoolMethod::AutoRelease);
+    auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(EffectPath);
+    if (!System) return;
+
+    ImpactEffects.RemoveAll([](const auto& Entry) { return !Entry.IsValid(); });
+    if (auto* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, At, Normal.Rotation(),
+        FVector(Scale), true, false, ENCPoolMethod::None))
+    {
+        Effect->SetSystemFixedBounds(FBox(FVector(-350.f), FVector(350.f)));
+        Effect->Activate();
+        ImpactEffects.Add(Effect);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside Rampage impact phase=%d attack=%d effect=%s"),
+            Phase(), static_cast<int32>(Attack), *System->GetName());
+    }
 }
 
 bool AAelorRiversideRampage::RecoilFromParry(const APawn& Defender)

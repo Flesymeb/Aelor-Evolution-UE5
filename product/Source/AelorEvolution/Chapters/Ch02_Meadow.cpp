@@ -1344,34 +1344,26 @@ void AAelorOpeningController::TickMeadowCinematic(float DeltaTime)
         TickFirstSwordDraw();
         return;
     }
-    if (bMeadowArrivalShot && !MeadowArrivalViews.IsEmpty())
+    if (bMeadowArrivalShot || bRiversideArrivalShot)
     {
-        const float Progress = MeadowShotElapsed / ShotDuration * MeadowArrivalViews.Num();
-        const int32 Index = FMath::Min(MeadowArrivalViews.Num() - 1, FMath::FloorToInt(Progress));
-        const auto& Shot = MeadowArrivalViews[Index];
-        const float Alpha = FMath::SmoothStep(0.f, 1.f, Progress - Index);
-        const FVector Position = FMath::Lerp(Shot.Start, Shot.End, Alpha);
-        Camera->SetActorLocationAndRotation(Position, (Shot.Aim - Position).Rotation());
-        if (Index != MeadowArrivalViewIndex)
+        const auto& Views = bRiversideArrivalShot ? RiversideArrivalViews : MeadowArrivalViews;
+        int32& CurrentView = bRiversideArrivalShot ? RiversideArrivalViewIndex : MeadowArrivalViewIndex;
+        if (!Views.IsEmpty())
         {
-            if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
-            if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(Shot.Caption);
-            MeadowArrivalViewIndex = Index;
+            const float Progress = MeadowShotElapsed / ShotDuration * Views.Num();
+            const int32 Index = FMath::Min(Views.Num() - 1, FMath::FloorToInt(Progress));
+            const FChapterArrivalView& Shot = Views[Index];
+            const float Alpha = FMath::SmoothStep(0.f, 1.f, Progress - Index);
+            const FVector Position = FMath::Lerp(Shot.Start, Shot.End, Alpha);
+            Camera->SetActorLocationAndRotation(Position, (Shot.Aim - Position).Rotation());
+            if (Index != CurrentView)
+            {
+                if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
+                if (MeadowCinematicOverlay) MeadowCinematicOverlay->SetCaption(Shot.Caption);
+                CurrentView = Index;
+            }
+            return;
         }
-        return;
-    }
-    if (bRiversideArrivalShot)
-    {
-        const int32 Index = FMath::Min(RiversideArrivalViews.Num() - 1,
-            FMath::FloorToInt(MeadowShotElapsed / ShotDuration * RiversideArrivalViews.Num()));
-        if (Index != RiversideArrivalViewIndex && RiversideArrivalViews.IsValidIndex(Index))
-        {
-            const FTransform& View = RiversideArrivalViews[Index];
-            Camera->SetActorLocationAndRotation(View.GetLocation(), View.GetRotation());
-            if (PlayerCameraManager) PlayerCameraManager->SetGameCameraCutThisFrame();
-            RiversideArrivalViewIndex = Index;
-        }
-        return;
     }
     const float T = FMath::SmoothStep(0.f, ShotDuration, MeadowShotElapsed);
     FVector Position = FMath::Lerp(MeadowCameraStart, MeadowCameraEnd, T);
