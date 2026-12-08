@@ -26,10 +26,12 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>100 adopted updates · Rounds 2–99 (harness · tools · skills · prompts)</summary>
+<summary>102 adopted updates · Rounds 2–100 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 100 | `skill` | Document a small export smoke check, positive proof of command execution and CSV data, bounded event filters, and a... |
+| 100 | `skill` | In Win64 stage file identity, settle the original read, keep completed checks, hash only the unresolved file with... |
 | 99 | `prompt` | Keep the cycle directory rule and prefer Python json for local field reads because jq may be absent |
 | 99 | `skill` | Document the exact Player observation field with an executable no-jq predicate and bound the in-callback resize... |
 | 98 | `skill+tool` | Cycle 134 already demonstrated that a standalone preflight on the launch host can identify the same missing D3D12... |
@@ -136,6 +138,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 ## Development Progress
 
 Round numbers count published progress entries, including partial reports.
+
+<details>
+<summary>Round 101</summary>
+
+
+### Planner
+
+Cycle 137's fresh-world trial still crashed in Win64 DX12 after handing control back, so it stays opt-in. Cycle 138 will compare one rendering variable on the matching build while preserving CG06 and campaign saves. No independent verdict or issue change was recorded for Cycle 137.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 100</summary>
