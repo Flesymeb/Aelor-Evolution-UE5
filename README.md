@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>94 adopted updates · Rounds 2–95 (harness · tools · skills · prompts)</summary>
+<summary>95 adopted updates · Rounds 2–96 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 96 | `prompt` | Document individual bash -n preflight for each generated wrapper and helper, keeping those files unchanged until the... |
 | 95 | `harness+skill` | The provider events were already correctly classified |
 | 94 | `harness` | Emit a fixed provider_http_401 reason in the existing settled failure summary and alert for the observed terminal... |
 | 92 | `harness+skill` | The original Cycle 89–91 verdicts use evidence and status for unresolved retests |
@@ -145,7 +146,7 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 133 failed. The same Win64 DX12 crash recurred 94.6 s after CG06 returned control with atlas 4608 set at startup. Fresh Continue restored 34,560 XP and stayed responsive for 160 s. The crash remains open. The Outpost Hound spawned and respawned, but the bow unlock remains unverified.
 
 </details>
 
