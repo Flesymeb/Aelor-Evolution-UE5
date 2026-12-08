@@ -24,10 +24,12 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>83 adopted updates · Rounds 2–85 (harness · tools · skills · prompts)</summary>
+<summary>85 adopted updates · Rounds 2–86 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 86 | `harness` | Add a provider-reported flag to the settled role summary and process-failure anomaly when the same producer recorded... |
+| 86 | `skill+tool` | Link the interactive Win64 capture procedure to the audio check at the point where roles start the route |
 | 85 | `harness` | Remove the lifetime count cap for generation-keyed editor-exit receipts |
 | 85 | `prompt+skill` | Add the existing windowless session probe, same-session launch and input recovery, and a bounded default-button... |
 | 84 | `prompt+skill` | Explain the default probe scope, how to use free-space checkpoints for custom output paths and per-volume headroom... |
@@ -130,7 +132,9 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 86 failed Riverside runtime QA. The fresh Win64 DX12 build still crashes after Pillar travel. The rebuilt Editor passed title smoke, the Ruins waypoint cleared the stowed bow at both sizes, and an isolated CG06 retry preserved the Meadow journal. The Outpost Hound was active in Win64. Player defeat interrupted the bow-unlock retest.
+
+Recorded status: `failed`.
 
 </details>
 
