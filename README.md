@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 12 | 225 | 237 |
+| 10 | 227 | 237 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -148,7 +148,7 @@ Pack sorting and Patrol Sword drag-to-equip were compiled, loaded and self-teste
 
 ### Tester
 
-No summary has been published.
+Cycle 134 is partial. Independent Meadow PIE verified Pack sorting, Patrol Sword drag-to-equip at 1080p, cancellation at 720p and fresh Continue. The Riverside DX12 diagnostic failed before title because the D3D12 debug interface was unavailable, so the existing crash remains open. The packaged Hound-to-Bow retest remains pending.
 
 </details>
 
