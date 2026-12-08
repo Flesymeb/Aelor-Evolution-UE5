@@ -26,10 +26,12 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>102 adopted updates · Rounds 2–100 (harness · tools · skills · prompts)</summary>
+<summary>104 adopted updates · Rounds 2–101 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 101 | `harness+prompt` | Add failure_phase=pre_quit_mcp only when the project-checked MCP connection or read-only pre-quit call raises... |
+| 101 | `prompt` | In the cycle artifacts section, point foreground roles to record-friction before another long diagnostic, with... |
 | 100 | `skill` | Document a small export smoke check, positive proof of command execution and CSV data, bounded event filters, and a... |
 | 100 | `skill` | In Win64 stage file identity, settle the original read, keep completed checks, hash only the unresolved file with... |
 | 99 | `prompt` | Keep the cycle directory rule and prefer Python json for local field reads because jq may be absent |
@@ -153,7 +155,7 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Stock DX12 still blocks release. The linked Riverside run crashed 57.46 seconds after control returned. A fresh Continue recovered the saved arrival. Disabling parallel RHI translation in the fresh-world diagnostic survived 190.92 measured rendering seconds and reached a live Rampage hit. The control is not a shipping fix. The Hound spawned, fought and respawned, but the required clear and Patrol Bow unlock/use remain pending.
 
 </details>
 
