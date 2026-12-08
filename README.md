@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 13 | 223 | 236 |
+| 12 | 224 | 236 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -117,6 +117,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 87</summary>
+
+
+### Planner
+
+Cycle 87 prioritizes the intermittent Win64 DX12 crash and the linked rescue route from earned Meadow 3/3 through Rampage victory and Homeward Continue. The plan also covers controlled travel and combat profiling, one CG06 vista, distinct Riverside music, and comparison of modeled balance with ordinary play.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 86</summary>
