@@ -38,7 +38,6 @@ class AAelorOutpostLandmark;
 class ATargetPoint;
 class AAelorFieldArrow;
 class USoundBase;
-class UParticleSystem;
 class UParticleSystemComponent;
 class UAnimSequence;
 class UAnimMontage;
@@ -368,9 +367,6 @@ private:
     double GameplayInputResumedAt = 0.;
     TSharedPtr<FStreamableHandle> DraughtAssets;
     UPROPERTY() TObjectPtr<USoundAttenuation> SwordAttenuation;
-    UPROPERTY() TObjectPtr<USoundBase> ContactSound;
-    UPROPERTY() TObjectPtr<USoundBase> SolidSound;
-    UPROPERTY() TObjectPtr<UParticleSystem> ContactEffect;
     TSharedPtr<FStreamableHandle> SwordAssets;
     TWeakObjectPtr<UAnimInstance> SwordActionOwner;
     UPROPERTY() TObjectPtr<UAnimMontage> SwordMontage;

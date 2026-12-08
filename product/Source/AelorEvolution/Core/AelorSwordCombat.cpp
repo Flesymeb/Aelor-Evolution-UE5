@@ -201,7 +201,7 @@ void AAelorOpeningPawn::PrimeSwordAssets()
     for (const TCHAR* Path : {GuardClip, AelorArrivalAssets::HeroHurt, AelorSwordAssets::Trail, AelorSwordAssets::TrailMaterial, AelorSwordAssets::Whoosh,
         AelorSwordAssets::FleshSound, AelorSwordAssets::MetalSound, AelorSwordAssets::StoneSound,
         AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Timber,
-        AelorSwordAssets::TimberSound, AelorSwordAssets::LegacyImpact})
+        AelorSwordAssets::TimberSound})
         Paths.Emplace(Path);
     for (const TCHAR* Path : {CleaveClip, WhirlwindClip, AelorSkillEffects::FireReleaseAudio,
         AelorSkillEffects::FireImpactAudio, AelorSkillEffects::FireBurnAudio}) Paths.Emplace(Path);
@@ -209,7 +209,7 @@ void AAelorOpeningPawn::PrimeSwordAssets()
     SwordAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(Paths),
         FStreamableDelegate::CreateWeakLambda(this, []
         {
-            for (const TCHAR* Path : {AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone})
+            for (const TCHAR* Path : {AelorSwordAssets::Flesh, AelorSwordAssets::Metal, AelorSwordAssets::Stone, AelorSwordAssets::Timber})
             {
                 auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(Path);
                 if (!System) continue;

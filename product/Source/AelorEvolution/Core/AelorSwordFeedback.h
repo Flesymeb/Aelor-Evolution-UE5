@@ -17,5 +17,4 @@ inline constexpr TCHAR Flesh[] = TEXT("/Game/Aelor/Chapters/CH01/Arrival/Depende
 inline constexpr TCHAR Metal[] = TEXT("/Game/NiagaraExamples/FX_Weapons/Impacts/NS_Impact_Metal.NS_Impact_Metal");
 inline constexpr TCHAR Timber[] = TEXT("/Game/NiagaraExamples/FX_Weapons/Impacts/NS_Impact_Wood.NS_Impact_Wood");
 inline constexpr TCHAR Stone[] = TEXT("/Game/NiagaraExamples/FX_Weapons/Impacts/NS_Impact_Concrete.NS_Impact_Concrete");
-inline constexpr TCHAR LegacyImpact[] = TEXT("/Game/Aelor/Chapters/CH01/SwordRoad/P_SwordContact217.P_SwordContact217");
 }

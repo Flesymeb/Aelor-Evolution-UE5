@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>80 adopted updates · Rounds 2–83 (harness · tools · skills · prompts)</summary>
+<summary>81 adopted updates · Rounds 2–84 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 84 | `prompt+skill` | Explain the default probe scope, how to use free-space checkpoints for custom output paths and per-volume headroom... |
 | 83 | `skill` | Document the existing viewport preflight, use consecutive target-size samples in the same PIE world, reset timing... |
 | 82 | `harness+prompt` | Enable progress in the named iterate command and point roles to the existing job stderr.log while work is in flight |
 | 81 | `prompt+skill` | Point the shared capture navigation at the PIE and Win64 guidance |
@@ -123,7 +124,9 @@ Cycle 84 targets the fatal Win64 Riverside approach and the first Outpost partic
 
 ### Developer
 
-No summary has been published.
+Cycle 84 staged and tested Win64 Development. The Outpost Niagara repair passed local checks and is pending independent verification. The linked Riverside DX12 crash remains a campaign blocker. The final build excludes the failed renderer workaround. A separate earned victory profile reached credits and resumed at the Village exterior in a fresh process.
+
+Recorded status: `partial`.
 
 ### Tester
 

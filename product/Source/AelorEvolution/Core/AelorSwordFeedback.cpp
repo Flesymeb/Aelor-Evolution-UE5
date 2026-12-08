@@ -12,7 +12,6 @@
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "Particles/ParticleSystem.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
@@ -136,13 +135,20 @@ void AAelorOpeningPawn::ClearSwordFeedback()
 
 void AAelorOpeningPawn::PlayContact(const FVector& At, bool bSolid)
 {
-    // Bow and enemy callers retain their existing presentation.
-    if (!ContactSound) ContactSound = LoadObject<USoundBase>(nullptr, AelorSwordAssets::FleshSound);
-    if (!SolidSound) SolidSound = LoadObject<USoundBase>(nullptr, AelorSwordAssets::MetalSound);
-    if (!ContactEffect) ContactEffect = LoadObject<UParticleSystem>(nullptr, AelorSwordAssets::LegacyImpact);
-    if (auto* Sound = bSolid ? SolidSound.Get() : ContactSound.Get())
-        UGameplayStatics::PlaySoundAtLocation(this, Sound, At, bSolid ? .5f : .75f);
-    if (ContactEffect)
-        UGameplayStatics::SpawnEmitterAtLocation(GetWorld(), ContactEffect, At, FRotator::ZeroRotator,
-            FVector(bSolid ? .5f : .8f), true, EPSCPoolMethod::AutoRelease);
+    // Enemy and bow contacts use the authored impact cues without sword-specific hit-stop or displacement.
+    const TCHAR* SoundPath = bSolid ? AelorSwordAssets::MetalSound : AelorSwordAssets::FleshSound;
+    const TCHAR* EffectPath = bSolid ? AelorSwordAssets::Metal : AelorSwordAssets::Flesh;
+    PlaySwordSound(LoadObject<USoundBase>(nullptr, SoundPath), At, bSolid ? .5f : .75f, 1.f);
+    if (auto* System = LoadObject<UNiagaraSystem>(nullptr, EffectPath))
+    {
+        if (auto* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, System, At,
+            FRotator::ZeroRotator, FVector(bSolid ? .5f : .8f), true, false, ENCPoolMethod::None))
+        {
+            Effect->SetSystemFixedBounds(FBox(FVector(-350.f), FVector(350.f)));
+            Effect->Activate();
+            SwordParticles.RemoveAll([](const auto& Entry) { return !Entry.IsValid(); });
+            SwordParticles.Add(Effect);
+            UE_LOG(LogTemp, Display, TEXT("Aelor: contact feedback effect=%s solid=%d"), *System->GetName(), bSolid);
+        }
+    }
 }
