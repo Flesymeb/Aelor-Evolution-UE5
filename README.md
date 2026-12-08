@@ -141,7 +141,11 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 90 failed the linked Win64 route. Default DX12 crashed around 63 seconds after two earned Riverside crossings. The same stage survived 153.08 seconds with cached mesh draw commands disabled. Direct Riverside Continue survived 219.39 seconds.
+
+CG06 Oren framing passed at 720p PIE and 1080p Win64. Watch, pause, resume, skip and arrival handback passed. PIE repeated the crossing in one session and recovered from an isolated save-write failure. Qualified Windows loopback captured exploration, boss and recovery score. The brief phase-one sample averaged 63.26 FPS. The Outpost Hound spawned and fought, with bow unlock still pending. Phase two and the linked packaged ending remain unverified.
+
+Recorded status: `failed`.
 
 </details>
 
