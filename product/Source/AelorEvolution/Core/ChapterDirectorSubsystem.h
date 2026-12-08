@@ -46,7 +46,9 @@ public:
 private:
     void PollTransition();
     void RecordRiversideGarbageCollection(const TCHAR* Stage) const;
+    void RetireMeadowInstances(UWorld& World, ULevelStreaming& MeadowStream);
     TWeakObjectPtr<ULevelStreaming> RetiringMeadowStream;
+    TArray<TWeakObjectPtr<ULevelStreaming>> RetiringMeadowChildren;
     uint64 RiversideRetirementTravelId = 0;
     double MeadowRetirementStartedAt = 0.;
     ULevelStreamingDynamic* QueueHiddenLevel(UWorld& World, FName ChapterId);

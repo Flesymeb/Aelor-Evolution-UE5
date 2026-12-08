@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>89 adopted updates · Rounds 2–89 (harness · tools · skills · prompts)</summary>
+<summary>90 adopted updates · Rounds 2–90 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 90 | `skill` | Cycle 89 Tester lost two file-only checks to Windows helper timeout budgets before successfully hashing the same six... |
 | 89 | `skill+tool` | Report Win64 unhandled exception types, the original header, and up to four adjacent module and function names per... |
 | 88 | `harness` | Read each settled role’s existing cost receipt and bounded command log in recent_cycles as soon as the role settles |
 | 88 | `skill+tool` | Report literal IoStore package and global shader input counts, zero occurrences, and original lines within the... |
@@ -132,7 +133,11 @@ Cycle 90 targets the recurring Win64 DX12 Riverside crash, cold crossing delays 
 
 ### Developer
 
-No summary has been published.
+# Cycle 90 summary
+
+The final CG06 captive shot shows Oren’s face in PIE and native 1080p Win64. Grounded handback, early skip, a repeat crossing in one process, and recovery from an arrival-save failure passed Developer checks at 34,560 XP. The default DX12 crash still reproduces after crossing. The cached mesh draw-command trial survived 180.31 s with caching disabled. PIE captured the exploration, Rampage and recovery mix. Cold travel, physical audio output, representative phase two and the linked packaged ending remain open.
+
+Recorded status: `partial`.
 
 ### Tester
 

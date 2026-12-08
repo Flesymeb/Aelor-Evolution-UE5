@@ -24,7 +24,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "LevelInstance/LevelInstanceInterface.h"
 #include "LevelInstance/LevelInstanceLevelStreaming.h"
+#include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "TimerManager.h"
 #include "UObject/UObjectGlobals.h"
 
@@ -91,6 +93,7 @@ void UChapterDirectorSubsystem::ResetForWorld(UWorld* World)
     PendingStream.Reset();
     RetiringFailedStreams.Reset();
     RetiringMeadowStream.Reset();
+    RetiringMeadowChildren.Reset();
     RiversideRetirementTravelId = 0;
     MeadowRetirementStartedAt = 0.;
     if (PendingArrivalAssets) PendingArrivalAssets->CancelHandle();
@@ -213,10 +216,23 @@ void UChapterDirectorSubsystem::RecordRiversideGarbageCollection(const TCHAR* St
     if (ActiveId != RiversideId || !RiversideRetirementTravelId ||
         FPlatformTime::Seconds() - MeadowRetirementStartedAt > 150.) return;
     const ULevelStreaming* Stream = RetiringMeadowStream.Get();
+    const UWorld* World = StreamWorld.Get();
+    int32 ListedChildren = 0, LoadedChildren = 0, VisibleChildren = 0;
+    for (const TWeakObjectPtr<ULevelStreaming>& Entry : RetiringMeadowChildren)
+    {
+        if (ULevelStreaming* Child = Entry.Get())
+        {
+            ListedChildren += World && World->GetStreamingLevels().Contains(Child);
+            LoadedChildren += Child->GetLoadedLevel() != nullptr;
+            VisibleChildren += Child->IsLevelVisible();
+        }
+    }
     UE_LOG(LogTemp, Display,
-        TEXT("AelorTravel id=%llu chapter=Ch03_Riverside stage=%s now=%.6f meadow_registered=%d meadow_loaded=%d"),
+        TEXT("AelorTravel id=%llu chapter=Ch03_Riverside stage=%s now=%.6f meadow_registered=%d meadow_loaded=%d meadow_listed=%d child_streams=%d child_listed=%d child_loaded=%d child_visible=%d"),
         static_cast<unsigned long long>(RiversideRetirementTravelId), Stage, FPlatformTime::Seconds(),
-        Stream && Stream->IsLevelVisible(), Stream && Stream->GetLoadedLevel());
+        Stream && Stream->IsLevelVisible(), Stream && Stream->GetLoadedLevel(),
+        World && Stream && World->GetStreamingLevels().Contains(RetiringMeadowStream.Get()),
+        RetiringMeadowChildren.Num(), ListedChildren, LoadedChildren, VisibleChildren);
 }
 
 void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
@@ -679,6 +695,47 @@ void UChapterDirectorSubsystem::RestoreLoadingPriority(UWorld& World)
     bRestoreLoadingPriority = false;
 }
 
+void UChapterDirectorSubsystem::RetireMeadowInstances(UWorld& World, ULevelStreaming& MeadowStream)
+{
+    RetiringMeadowChildren.Reset();
+    TArray<ILevelInstanceInterface*> Instances;
+    TArray<ULevel*> Levels;
+    TSet<ULevelStreaming*> Visited;
+    Visited.Add(&MeadowStream);
+    if (ULevel* MeadowLevel = MeadowStream.GetLoadedLevel())
+        Levels.Add(MeadowLevel);
+    for (int32 Index = 0; Index < Levels.Num(); ++Index)
+    {
+        for (AActor* Actor : Levels[Index]->Actors)
+        {
+            if (!IsValid(Actor)) continue;
+            auto* Instance = Cast<ILevelInstanceInterface>(Actor);
+            ULevelStreaming* Child = Instance ? Instance->GetLevelStreaming() : nullptr;
+            if (!Child || Visited.Contains(Child)) continue;
+            Visited.Add(Child);
+            Instances.Add(Instance);
+            RetiringMeadowChildren.Add(Child);
+            UE_LOG(LogTemp, Display,
+                TEXT("AelorTravel id=%llu stage=meadow_child_found now=%.6f stream=%s listed=%d loaded=%d visible=%d"),
+                static_cast<unsigned long long>(RiversideRetirementTravelId), FPlatformTime::Seconds(),
+                *Child->GetWorldAssetPackageName(), World.GetStreamingLevels().Contains(Child),
+                Child->GetLoadedLevel() != nullptr, Child->IsLevelVisible());
+            if (ULevel* LoadedLevel = Child->GetLoadedLevel())
+                Levels.Add(LoadedLevel);
+        }
+    }
+    const bool bParentOnly = FParse::Param(FCommandLine::Get(), TEXT("AelorMeadowParentOnly"));
+    UE_LOG(LogTemp, Display, TEXT("AelorTravel id=%llu stage=meadow_child_retire now=%.6f streams=%d parent_only=%d"),
+        static_cast<unsigned long long>(RiversideRetirementTravelId), FPlatformTime::Seconds(),
+        Instances.Num(), bParentOnly);
+    if (!bParentOnly)
+    {
+        // Request nested instances deepest-first while the owning actors still exist.
+        for (int32 Index = Instances.Num() - 1; Index >= 0; --Index)
+            Instances[Index]->UnloadLevelInstance();
+    }
+}
+
 void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
 {
     auto* World = StreamWorld.Get();
@@ -705,6 +762,7 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
                 UE_LOG(LogTemp, Display, TEXT("AelorTravel id=%llu chapter=Ch03_Riverside stage=meadow_retire now=%.6f stream=%s"),
                     static_cast<unsigned long long>(RiversideRetirementTravelId), MeadowRetirementStartedAt,
                     *Previous->GetWorldAssetPackageName());
+                RetireMeadowInstances(*World, *Previous);
             }
             Previous->SetShouldBeVisible(false);
             Previous->SetShouldBeLoaded(false);

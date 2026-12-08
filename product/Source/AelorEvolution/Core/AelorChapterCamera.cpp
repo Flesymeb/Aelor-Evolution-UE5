@@ -545,7 +545,7 @@ bool AAelorOpeningController::BeginMeadowCinematic(ULevel& Level, float FieldOfV
 
 bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera,
     double Distance, double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus,
-    TConstArrayView<FBox> VisibleObstructions, bool bHeroInFrame)
+    TConstArrayView<FBox> VisibleObstructions, bool bHeroInFrame, double MinimumFacingDot)
 {
     const FVector Forward = TowardCamera.GetSafeNormal2D();
     if (Forward.IsNearlyZero()) return false;
@@ -561,8 +561,8 @@ bool AAelorOpeningController::FrameChapterSubject(const FVector& Aim, const FVec
     const APawn* Hero = GetPawn();
     const auto ClearShot = [&](const FVector& Position)
     {
-        if (!VisibleObstructions.IsEmpty() &&
-            FVector::DotProduct((Position - Aim).GetSafeNormal2D(), Forward) < .45) return false;
+        const double FacingDot = VisibleObstructions.IsEmpty() ? MinimumFacingDot : FMath::Max(.45, MinimumFacingDot);
+        if (FVector::DotProduct((Position - Aim).GetSafeNormal2D(), Forward) < FacingDot) return false;
         if (!Clear(Aim, Position)) return false;
         for (const FVector& Focus : CastFocus)
         {
@@ -746,8 +746,18 @@ bool AAelorOpeningController::StartRiversideArrivalReveal()
     };
 
     const FVector OrenFocus = Oren->GetActorLocation() + FVector(0, 0, 20);
-    if (Frame(OrenFocus, 405., 56.))
+    // The imported Oren mesh faces local +Y. The captive pose lifts his chin.
+    const FVector OrenFront = Oren->GetActorRightVector();
+    const FVector CaptiveAim = Oren->GetActorLocation() + FVector(0, 0, 52);
+    const FVector CaptiveCoverage[] = {CaptiveAim + FVector(0, 0, 35), CaptiveAim - FVector(0, 0, 72)};
+    const bool bCaptiveFramed = FrameChapterSubject(CaptiveAim, OrenFront, 315., 115., Query,
+        CaptiveCoverage, {}, false, .72) ||
+        FrameChapterSubject(CaptiveAim, OrenFront, 270., 110., Query, CaptiveCoverage, {}, false, .52);
+    if (bCaptiveFramed)
         RiversideArrivalViews.Add(MakeCut(NSLOCTEXT("AelorRiverside", "ArrivalCaptive", "Oren is still alive.")));
+    UE_LOG(LogTemp, Display, TEXT("Aelor: CG06 captive framed=%d facing=%s camera=%s origin=%s"),
+        bCaptiveFramed, *OrenFront.ToCompactString(), *MeadowCameraStart.ToCompactString(),
+        *Oren->GetActorLocation().ToCompactString());
     if (Core)
     {
         const FVector CoreFocus = Core->GetActorLocation();

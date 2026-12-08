@@ -634,7 +634,7 @@ private:
     bool StartBridgeReveal(AAelorMeadowWyvern& Wyvern);
     bool FrameChapterSubject(const FVector& Aim, const FVector& TowardCamera, double Distance,
         double Height, FCollisionQueryParams Query, TConstArrayView<FVector> CastFocus = {},
-        TConstArrayView<FBox> VisibleObstructions = {}, bool bHeroInFrame = false);
+        TConstArrayView<FBox> VisibleObstructions = {}, bool bHeroInFrame = false, double MinimumFacingDot = -1.);
     void StartMeadowArrivalReveal();
     void UpdateMeadowScore();
     void StopMeadowScore();
