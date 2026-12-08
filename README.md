@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 10 | 229 | 239 |
+| 8 | 231 | 239 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -156,7 +156,7 @@ Cycle 140 compiled and loaded the Pack fixes. Sort feedback stays inside the fra
 
 ### Tester
 
-No summary has been published.
+Both Cycle 140 Pack fixes passed independent 1080p and 720p PIE. Sort feedback fits inside the frame, and fresh Continue restores a visible Slope chest that yields exactly one draught without rebinding the quickslot. Closure operations were recorded, but GitHub delivery is unconfirmed. The matching offline dumps narrow ISSUE-0234 to the same invalid read without establishing its cause. Win64 release remains blocked.
 
 </details>
 
