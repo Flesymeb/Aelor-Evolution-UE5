@@ -148,6 +148,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 108</summary>
+
+
+### Planner
+
+Cycle 145 targets a separate manual checkpoint and explicit load in warm PIE, preserving Auto Continue and the verified legacy beacon migration. The Riverside DX12 crash and Outpost-to-Bow retest still need a current Win64 stage.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 107</summary>
 
 
