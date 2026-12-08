@@ -38,10 +38,10 @@ bool FAelorPackDrop::Validate(const TArray<FAelorPackDrop>& Drops)
     return true;
 }
 
-bool AAelorOpeningController::CanChangePackStacks() const
+bool AAelorOpeningController::CanChangePackStacks(bool bAllowPause) const
 {
     const auto* Hero = GetPawn<AAelorOpeningPawn>();
-    return (Mode == EMode::Inventory || Mode == EMode::Playing) && State.CurrentHealth > 0 &&
+    return (Mode == EMode::Inventory || Mode == EMode::Playing || (bAllowPause && Mode == EMode::Paused)) && State.CurrentHealth > 0 &&
         IsPackChapter(ActiveChapter) && !Director()->IsPending() && Hero &&
         !bMeadowCinematic && !bFirstSwordDrawQueued &&
         State.Ending != EAelorEnding::ReunionPending && State.Ending != EAelorEnding::CreditsPending &&

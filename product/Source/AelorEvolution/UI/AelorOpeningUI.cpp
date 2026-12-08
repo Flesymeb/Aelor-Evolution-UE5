@@ -253,7 +253,11 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
         {
             const TWeakObjectPtr<UAelorOpeningMenu> Menu(this);
             return SNew(SAelorMenuFocusScope)
-                .DrawDonorFocus_Lambda([Menu] { return Menu.IsValid() && !Menu->bOptionsOpen; })
+                .DrawDonorFocus_Lambda([Menu]
+                {
+                    return Menu.IsValid() && !Menu->bOptionsOpen && (!Menu->ManualPanel || !Menu->ManualPanel->IsVisible()) &&
+                        (!Menu->ManualEntry || !Menu->ManualEntry->HasUserFocus(Menu->GetOwningPlayer()));
+                })
                 [Super::RebuildWidget()];
         }
 
@@ -356,6 +360,7 @@ TSharedRef<SWidget> UAelorOpeningMenu::RebuildWidget()
             OptionsButton = Options;
             AddButton(2, LOCTEXT("Quit", "Quit"))->OnClicked.AddDynamic(this, &ThisClass::OnQuit);
         }
+        if (!bLoading && !bEnding) AddManualCheckpointEntry(*Column);
         if (!bLoading && PC && !PC->FeedbackText().IsEmpty())
         {
             auto* Notice = Text(*WidgetTree, PC->FeedbackText(), 17.f, Gold);
@@ -378,6 +383,13 @@ bool UAelorOpeningMenu::FocusInitialButton()
 
 FReply UAelorOpeningMenu::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)
 {
+    if (ManualPanel && ManualPanel->IsVisible() &&
+        (Event.GetKey() == EKeys::Escape || (bPause && Event.GetKey() == AelorControls::GetKey(EKeys::P))))
+    {
+        if (bConfirmingManualSave) CancelManualSave();
+        else CloseManualCheckpoint();
+        return FReply::Handled();
+    }
     if (EndingRestartConfirmation && EndingRestartConfirmation->IsVisible() && Event.GetKey() == EKeys::Escape)
     {
         CancelEndingRestart();
@@ -503,6 +515,7 @@ bool UAelorOpeningMenu::BindDonorScreen()
             Notice->SetJustification(ETextJustify::Center);
             AddLine(*Column, *Fit(*WidgetTree, *Notice, 360, 0), 10, HAlign_Center);
         }
+        AddManualCheckpointEntry(*Column);
         if (!PC->FeedbackText().IsEmpty())
         {
             auto* Notice = Text(*WidgetTree, PC->FeedbackText(), 18.f, Gold);
@@ -526,6 +539,154 @@ bool UAelorOpeningMenu::BindDonorScreen()
         Secondary->SetIsInteractionEnabled(bCanContinue);
     }
     return true;
+}
+
+void UAelorOpeningMenu::AddManualCheckpointEntry(UVerticalBox& Column)
+{
+    ManualEntry = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("ManualCheckpointEntry"));
+    StyleMenuButton(*WidgetTree, *ManualEntry,
+        bPause ? LOCTEXT("ManualEntry", "Manual Checkpoint") : LOCTEXT("ManualTitleEntry", "Load Manual"));
+    ManualEntry->OnClicked.AddDynamic(this, &ThisClass::OpenManualCheckpoint);
+    AddLine(Column, *Fit(*WidgetTree, *ManualEntry, 306, 60), 8, HAlign_Center);
+}
+
+void UAelorOpeningMenu::OpenManualCheckpoint()
+{
+    if (bOptionsOpen || !PrimaryMenu || !PrimaryMenu->IsVisible()) return;
+    if (!ManualPanel)
+    {
+        auto* Overlay = WidgetTree->ConstructWidget<UOverlay>();
+        ManualPanel = Overlay;
+        auto* Frame = Overlay->AddChildToOverlay(Image(*WidgetTree, TEXT("T_MenuFrame"), true, FVector2D(500, 375)));
+        Frame->SetHorizontalAlignment(HAlign_Fill);
+        Frame->SetVerticalAlignment(VAlign_Fill);
+        auto* Column = WidgetTree->ConstructWidget<UVerticalBox>();
+        auto* ContentSlot = Overlay->AddChildToOverlay(Column);
+        ContentSlot->SetPadding(FMargin(36, 29));
+        ContentSlot->SetHorizontalAlignment(HAlign_Center);
+        ContentSlot->SetVerticalAlignment(VAlign_Center);
+        AddLine(*Column, *Text(*WidgetTree, LOCTEXT("ManualHeading", "Manual Checkpoint"), 27.f, Gold, true), 0, HAlign_Center);
+
+        auto AddText = [&](FLinearColor Tint, float Gap)
+        {
+            auto* Line = Text(*WidgetTree, FText::GetEmpty(), 18.f, Tint);
+            Line->SetAutoWrapText(true);
+            Line->SetJustification(ETextJustify::Center);
+            AddLine(*Column, *Fit(*WidgetTree, *Line, 410, 0), Gap, HAlign_Center);
+            return Line;
+        };
+        ManualDetails = AddText(Ivory, 10);
+        ManualStatus = AddText(Gold, 8);
+
+        auto AddAction = [&](UVerticalBox& Actions, FName Name, const FText& Label)
+        {
+            auto* Button = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
+            StyleMenuButton(*WidgetTree, *Button, Label);
+            AddLine(Actions, *Fit(*WidgetTree, *Button, 306, 60), 8, HAlign_Center);
+            return Button;
+        };
+        auto* Actions = WidgetTree->ConstructWidget<UVerticalBox>();
+        ManualActions = Actions;
+        AddLine(*Column, *Actions, 10, HAlign_Center);
+        if (bPause)
+        {
+            ManualSave = AddAction(*Actions, TEXT("SaveManual"), LOCTEXT("ManualSaveAction", "Save Manual"));
+            ManualSave->OnClicked.AddDynamic(this, &ThisClass::RequestManualSave);
+        }
+        ManualLoad = AddAction(*Actions, TEXT("LoadManual"), LOCTEXT("ManualLoadAction", "Load Manual"));
+        ManualLoad->OnClicked.AddDynamic(this, &ThisClass::RequestManualLoad);
+        ManualBack = AddAction(*Actions, TEXT("BackFromManual"), LOCTEXT("ManualBack", "Back"));
+        ManualBack->OnClicked.AddDynamic(this, &ThisClass::CloseManualCheckpoint);
+
+        auto* Confirm = WidgetTree->ConstructWidget<UVerticalBox>();
+        ManualConfirmation = Confirm;
+        AddLine(*Column, *Confirm, 10, HAlign_Center);
+        ManualCancel = AddAction(*Confirm, TEXT("CancelManualOverwrite"), LOCTEXT("ManualCancel", "Cancel"));
+        ManualCancel->OnClicked.AddDynamic(this, &ThisClass::CancelManualSave);
+        AddAction(*Confirm, TEXT("ConfirmManualOverwrite"), LOCTEXT("ManualReplace", "Replace Checkpoint"))
+            ->OnClicked.AddDynamic(this, &ThisClass::ConfirmManualSave);
+
+        At(*CastChecked<UCanvasPanel>(WidgetTree->RootWidget), *Overlay, FVector2D(.5), FVector2D(.5), FVector2D::ZeroVector)
+            ->SetZOrder(3);
+    }
+    PrimaryMenu->SetVisibility(ESlateVisibility::Collapsed);
+    ManualPanel->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    RefreshManualCheckpoint();
+    UButton* Target = ManualSave && ManualSave->GetIsEnabled() ? ManualSave.Get()
+        : ManualLoad->GetIsEnabled() ? ManualLoad.Get() : ManualBack.Get();
+    Target->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::RefreshManualCheckpoint(FText Status)
+{
+    auto* PC = GetOwningPlayer<AAelorOpeningController>();
+    if (!PC) return;
+    ManualDetails->SetText(PC->DescribeManualCheckpoint(PresentedManualGeneration));
+    const FText Blocked = bPause ? PC->ManualSaveBlockReason() : FText::GetEmpty();
+    if (ManualSave) ManualSave->SetIsEnabled(Blocked.IsEmpty());
+    ManualLoad->SetIsEnabled(Blocked.IsEmpty() && PresentedManualGeneration > 0);
+    if (Status.IsEmpty()) Status = Blocked;
+    ManualStatus->SetText(Status);
+    ManualStatus->SetVisibility(Status.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+    ManualConfirmation->SetVisibility(ESlateVisibility::Collapsed);
+    ManualActions->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+}
+
+void UAelorOpeningMenu::CloseManualCheckpoint()
+{
+    if (!ManualPanel || !ManualPanel->IsVisible()) return;
+    bConfirmingManualSave = false;
+    ManualPanel->SetVisibility(ESlateVisibility::Collapsed);
+    PrimaryMenu->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    ManualEntry->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::RequestManualSave()
+{
+    if (!ManualPanel || !ManualPanel->IsVisible() || bConfirmingManualSave || !ManualSave->GetIsEnabled()) return;
+    if (PresentedManualGeneration == 0)
+    {
+        if (auto* PC = GetOwningPlayer<AAelorOpeningController>())
+            RefreshManualCheckpoint(PC->SaveManualCheckpoint(0));
+        return;
+    }
+    bConfirmingManualSave = true;
+    ManualStatus->SetText(LOCTEXT("ManualOverwrite", "Replace the manual checkpoint? Your autosave stays separate."));
+    ManualStatus->SetVisibility(ESlateVisibility::HitTestInvisible);
+    ManualActions->SetVisibility(ESlateVisibility::Collapsed);
+    ManualConfirmation->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    ManualCancel->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::ConfirmManualSave()
+{
+    if (!bConfirmingManualSave || !ManualPanel->IsVisible()) return;
+    bConfirmingManualSave = false;
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>())
+        RefreshManualCheckpoint(PC->SaveManualCheckpoint(PresentedManualGeneration));
+    (ManualSave->GetIsEnabled() ? ManualSave.Get() : ManualBack.Get())->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::CancelManualSave()
+{
+    if (!bConfirmingManualSave) return;
+    bConfirmingManualSave = false;
+    RefreshManualCheckpoint();
+    (ManualSave->GetIsEnabled() ? ManualSave.Get() : ManualBack.Get())->SetUserFocus(GetOwningPlayer());
+}
+
+void UAelorOpeningMenu::RequestManualLoad()
+{
+    if (!ManualPanel || !ManualPanel->IsVisible() || bConfirmingManualSave || !ManualLoad->GetIsEnabled()) return;
+    if (auto* PC = GetOwningPlayer<AAelorOpeningController>())
+    {
+        const FText Failure = PC->LoadManualCheckpoint(PresentedManualGeneration);
+        if (!Failure.IsEmpty())
+        {
+            RefreshManualCheckpoint(Failure);
+            (ManualLoad->GetIsEnabled() ? ManualLoad.Get() : ManualBack.Get())->SetUserFocus(PC);
+        }
+    }
 }
 
 void UAelorOpeningMenu::RestoreAudioPreference(UWorld& World)

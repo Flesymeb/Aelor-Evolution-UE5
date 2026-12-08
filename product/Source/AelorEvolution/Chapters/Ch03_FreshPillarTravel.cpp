@@ -22,9 +22,7 @@ void AAelorOpeningController::TravelFromPillar(bool bReveal)
     if (bTrial && IsMeadow() && bMeadowRiversideTravel && !bMeadowEntrySeeded && HasRiversideBeaconHistory(MeadowLit))
     {
         using Chapters = UChapterDirectorSubsystem;
-        int32 Slot;
-        FOpeningState Checkpoint;
-        const UAelorOpeningSave* Source = ReadCampaignJournal(Slot, Checkpoint);
+        const auto* Source = RunCheckpoint.Get();
         if (!Source || Source->ChapterId != Chapters::MeadowId ||
             !Source->bMeadowCampaignEligible || !HasRiversideBeaconHistory(Source->LitBeaconIds))
         {
@@ -32,11 +30,7 @@ void AAelorOpeningController::TravelFromPillar(bool bReveal)
             return;
         }
 
-        auto* Intent = NewObject<UAelorOpeningSave>(Director());
-        Intent->Progress = State;
-        Intent->LitBeaconIds = MeadowLit;
-        Intent->DefeatedIds = MeadowDefeated;
-        Intent->MeadowRewardClaims = MeadowClaimed;
+        auto* Intent = MakeMeadowCheckpoint();
         const double SettledAt = PillarCrossingSettledAt > 0. ? PillarCrossingSettledAt : FPlatformTime::Seconds();
         if (!Director()->QueueFreshPillarWorld(*GetWorld(), *Intent, SettledAt, bReveal))
         {
@@ -59,6 +53,7 @@ bool AAelorOpeningController::ResumeFreshPillarWorld()
         *GetWorld(), PillarCrossingSettledAt, bShowRiversideArrivalReveal);
     if (!Intent) return false;
 
+    RunCheckpoint = Intent;
     State = Intent->Progress;
     MeadowLit = Intent->LitBeaconIds;
     MeadowDefeated = Intent->DefeatedIds;
@@ -75,6 +70,7 @@ void AAelorOpeningController::RecoverFreshPillarMeadow()
     using Chapters = UChapterDirectorSubsystem;
     UE_LOG(LogTemp, Warning, TEXT("Aelor: fresh Pillar arrival failed; requesting committed Meadow recovery"));
     bFreshPillarRollback = true;
+    ArrivalCheckpoint = RunCheckpoint;
     bContinueRequested = true;
     if (Director()->StreamToChapter(this, Chapters::MeadowId)) return;
     bFreshPillarRollback = false;

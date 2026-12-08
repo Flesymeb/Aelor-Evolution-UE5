@@ -119,6 +119,7 @@ public:
     UPROPERTY() TSet<FName> LitBeaconIds;
     UPROPERTY() TSet<FName> MeadowRewardClaims;
     UPROPERTY() int64 CampaignGeneration = 0;
+    UPROPERTY() FDateTime ManualSavedAt;
     UPROPERTY() bool bMeadowCampaignEligible = false;
     UPROPERTY() bool bRiversideLookoutSurveyed = false;
     UPROPERTY() bool bRiversideSupplyClaimed = false;
@@ -430,6 +431,10 @@ public:
     void StartNewGame();
     void ContinueGame();
     void ResumeGame();
+    FText ManualSaveBlockReason() const;
+    FText DescribeManualCheckpoint(int64& Generation) const;
+    FText SaveManualCheckpoint(int64 ExpectedGeneration);
+    FText LoadManualCheckpoint(int64 ExpectedGeneration);
     void ReturnToTitle();
     void ContinueEpilogue();
     void QuitGame();
@@ -521,10 +526,16 @@ private:
     friend class FAelorLegacyBeaconSaveTest;
 #endif
     enum class EMode { Title, Loading, Playing, Paused, Inventory, Ending, Skills };
-    bool ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal = nullptr) const;
+    bool ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal = nullptr, const UAelorOpeningSave** Snapshot = nullptr) const;
+    static UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot);
     static bool DecodeCampaignCheckpoint(const UAelorOpeningSave& Save, FOpeningState& Out);
     const UAelorOpeningSave* ReadCampaignJournal(int32& Slot, FOpeningState& Out, bool* bRejectedJournal = nullptr) const;
-    bool WriteCampaignJournal(UAelorOpeningSave& Save) const;
+    bool WriteCampaignJournal(UAelorOpeningSave& Save);
+    const UAelorOpeningSave* ReadManualJournal(int32& Slot, FOpeningState& Out, bool& bRejected) const;
+    const UAelorOpeningSave* PendingCampaignArrival(FOpeningState& Out) const;
+    void BeginManualResume(const UAelorOpeningSave& Save, FOpeningState Progress);
+    UPROPERTY(Transient) TObjectPtr<const UAelorOpeningSave> ArrivalCheckpoint;
+    UPROPERTY(Transient) TObjectPtr<const UAelorOpeningSave> RunCheckpoint;
     void EnterVillage(bool bContinue);
     void OpenMenu();
     enum class EFeedbackLane { Status, SlopeCheckpoint, Dialogue, Skill, ForestClue };
@@ -719,6 +730,9 @@ private:
     void RestoreOutpostActors();
     void RestoreOutpostCheckpoint();
     bool SaveVillageProgress();
+    UAelorOpeningSave* MakeVillageCheckpoint() const;
+    UAelorOpeningSave* MakeMeadowCheckpoint() const;
+    UAelorOpeningSave* MakeRiversideCheckpoint() const;
     bool VillageCombatUncommitted() const;
     AActor* OutpostObjective() const;
     AActor* RidgeApproachObjective() const;
@@ -753,7 +767,7 @@ private:
     bool bOutpostActorsRestored = false;
     double NextOutpostAttempt = 0.;
     bool WriteMeadowCheckpoint(bool bAllowEntry = false);
-    bool CanChangePackStacks() const;
+    bool CanChangePackStacks(bool bAllowPause = false) const;
     bool CommitPackStackChange();
     bool FindPackDropPlacement(FVector& Location) const;
     AAelorOpeningLandmark* SpawnPackDrop(const FAelorPackDrop& Drop);

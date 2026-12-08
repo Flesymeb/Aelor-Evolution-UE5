@@ -57,7 +57,9 @@ IConsoleVariable* FindUnregistrationBudget()
     return IConsoleManager::Get().FindConsoleVariable(TEXT("s.UnregisterComponentsTimeLimit"));
 }
 
-UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
+}
+
+UAelorOpeningSave* AAelorOpeningController::ReadOpeningSaveSlot(const FString& Slot)
 {
     TArray<uint8> Bytes;
     if (!UGameplayStatics::LoadDataFromSlot(Bytes, Slot, 0)) return nullptr;
@@ -76,8 +78,6 @@ UAelorOpeningSave* ReadOpeningSaveSlot(const FString& Slot)
     }
     UE_LOG(LogTemp, Warning, TEXT("Aelor: rejected invalid save container slot=%s"), *Slot);
     return nullptr;
-}
-
 }
 
 AAelorOpeningLandmark::AAelorOpeningLandmark()
@@ -527,6 +527,16 @@ void AAelorOpeningController::BeginPlay()
     if (!IsLocalController()) return;
     UAelorOpeningMenu::RestoreAudioPreference(*GetWorld());
     if (ResumeFreshPillarWorld()) return;
+    if (const auto* Manual = Director()->TakeManualLoad(*GetWorld()))
+    {
+        FOpeningState Progress;
+        if (DecodeCampaignCheckpoint(*Manual, Progress))
+        {
+            BeginManualResume(*Manual, MoveTemp(Progress));
+            return;
+        }
+        SetFeedback(LOCTEXT("ManualSessionInvalid", "The manual checkpoint could not be restored."), 0.f);
+    }
     if (!Director()->BootDirect(*this))
     {
         const double TitleStart = FPlatformTime::Seconds();
@@ -700,7 +710,7 @@ const UAelorOpeningSave* AAelorOpeningController::ReadCampaignJournal(
     return Latest;
 }
 
-bool AAelorOpeningController::WriteCampaignJournal(UAelorOpeningSave& Save) const
+bool AAelorOpeningController::WriteCampaignJournal(UAelorOpeningSave& Save)
 {
     FOpeningState Decoded;
     if (!DecodeCampaignCheckpoint(Save, Decoded)) return false;
@@ -710,14 +720,19 @@ bool AAelorOpeningController::WriteCampaignJournal(UAelorOpeningSave& Save) cons
     Save.CampaignGeneration = Latest ? Latest->CampaignGeneration + 1 : 1;
     const FString& Slot = CampaignSlots[LatestSlot == 0 ? 1 : 0];
     // Rotate writes so a failed or interrupted write leaves the last valid entry readable.
-    return UGameplayStatics::SaveGameToSlot(&Save, Slot, 0);
+    Save.ManualSavedAt = FDateTime{};
+    if (!UGameplayStatics::SaveGameToSlot(&Save, Slot, 0)) return false;
+    RunCheckpoint = &Save;
+    return true;
 }
 
-bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal) const
+bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter, bool* bRejectedJournal, const UAelorOpeningSave** Snapshot) const
 {
+    if (Snapshot) *Snapshot = nullptr;
     int32 Slot;
     if (const auto* Save = ReadCampaignJournal(Slot, Out, bRejectedJournal))
     {
+        if (Snapshot) *Snapshot = Save;
         Chapter = Save->ChapterId;
         UE_LOG(LogTemp, Verbose, TEXT("Aelor: campaign checkpoint selected slot=%d generation=%lld chapter=%s"),
             Slot, static_cast<long long>(Save->CampaignGeneration), *Chapter.ToString());
@@ -725,7 +740,9 @@ bool AAelorOpeningController::ReadCheckpoint(FOpeningState& Out, FName& Chapter,
     }
     const auto* Legacy = ReadOpeningSaveSlot(OpeningSlot);
     Chapter = UChapterDirectorSubsystem::VillageId;
-    return Legacy && DecodeCampaignCheckpoint(*Legacy, Out);
+    if (!Legacy || !DecodeCampaignCheckpoint(*Legacy, Out)) return false;
+    if (Snapshot) *Snapshot = Legacy;
+    return true;
 }
 
 bool AAelorOpeningController::HasCheckpoint() const
@@ -765,17 +782,23 @@ void AAelorOpeningController::EnterVillage(bool bContinue)
     if (bContinue)
     {
         bool bRejectedJournal = false;
-        if (!ReadCheckpoint(ArrivalProgress, Destination, &bRejectedJournal))
+        const UAelorOpeningSave* Snapshot = nullptr;
+        if (!ReadCheckpoint(ArrivalProgress, Destination, &bRejectedJournal, &Snapshot))
         {
             UE_LOG(LogTemp, Warning, TEXT("Aelor: Title Continue found no eligible checkpoint"));
             OpenMenu();
             return;
         }
+        ArrivalCheckpoint = Snapshot;
         UE_LOG(LogTemp, Display, TEXT("Aelor: Title Continue destination=%s ending=%d level=%d xp=%d rejected_journal=%d"),
             *Destination.ToString(), static_cast<int32>(ArrivalProgress.Ending), ArrivalProgress.Level,
             ArrivalProgress.XP, bRejectedJournal);
     }
-    else ArrivalProgress = FOpeningState{};
+    else
+    {
+        ArrivalProgress = FOpeningState{};
+        ArrivalCheckpoint = nullptr;
+    }
     UE_LOG(LogTemp, Display, TEXT("Aelor: Village frontend action=%s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
     CSV_EVENT_GLOBAL(TEXT("AelorVillageFrontend %s"), bContinue ? TEXT("Continue") : TEXT("NewGame"));
     bContinueRequested = bContinue;
@@ -1077,6 +1100,9 @@ void AAelorOpeningController::CompleteArrival(bool bDirect)
     const bool bPresentMeadowEntry = !bDirect && !bMeadowEntrySeeded &&
         ActiveChapter == UChapterDirectorSubsystem::VillageId &&
         ArrivalChapter == UChapterDirectorSubsystem::MeadowId;
+    if (ArrivalCheckpoint) RunCheckpoint = ArrivalCheckpoint;
+    if (bArrivalDiagnostic) RunCheckpoint = nullptr;
+    ArrivalCheckpoint = nullptr;
     State = ArrivalProgress;
     if (State.bBowChestClaimed)
         if (auto* Hero = Cast<AAelorOpeningPawn>(GetPawn())) Hero->PrimeBowAssets();
@@ -1156,6 +1182,8 @@ void AAelorOpeningController::ShowArrivalFailure()
     Mode = Mode == EMode::Loading ? ModeBeforeArrival : Mode;
     ArrivalRequestTime = 0.;
     bArrivalMoveRequested = false;
+    const bool bManualFailed = ArrivalCheckpoint && ArrivalCheckpoint->ManualSavedAt.GetTicks() > 0;
+    ArrivalCheckpoint = nullptr;
     ArrivalProgress = State;
     bMeadowRiversideTravel = false;
     bShowRiversideArrivalReveal = false;
@@ -1175,7 +1203,9 @@ void AAelorOpeningController::ShowArrivalFailure()
         SetFeedback(LOCTEXT("ArrivalRetryPlay", "The route is blocked. Try again."), 4.f);
         return;
     }
-    SetFeedback(LOCTEXT("ArrivalRetry", "The route could not open. Please try again."), 0.f);
+    SetFeedback(bManualFailed
+        ? LOCTEXT("ManualArrivalRetry", "The manual checkpoint could not open. Try again or use Continue.")
+        : LOCTEXT("ArrivalRetry", "The route could not open. Please try again."), 0.f);
     OpenMenu();
 }
 
@@ -1731,12 +1761,7 @@ bool AAelorOpeningController::SaveVillageProgress()
         return SaveVillageEpilogue(State);
     if (ActiveChapter != UChapterDirectorSubsystem::VillageId || State.Step != EOpeningStep::Checkpoint ||
         VillageCombatUncommitted() || !ValidateOutpostProgress(State)) return false;
-    auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
-    Save->Version = UAelorOpeningSave::CurrentVersion;
-    Save->ChapterId = ActiveChapter;
-    Save->CheckpointId = State.OutpostDefeats.IsEmpty() ? TEXT("Ch01_SwordCheckpoint") : TEXT("Ch01_OutpostCheckpoint");
-    Save->Progress = State;
-    const bool bSaved = WriteCampaignJournal(*Save);
+    const bool bSaved = WriteCampaignJournal(*MakeVillageCheckpoint());
     if (bSaved || !VillageRetryProgress.IsSet())
     {
         // The first safe sword checkpoint can still be used within this run

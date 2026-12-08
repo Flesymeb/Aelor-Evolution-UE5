@@ -206,9 +206,7 @@ bool AAelorOpeningController::CommitVillageReturn(const FOpeningState& Progress)
 
 bool AAelorOpeningController::SaveVillageEpilogue(const FOpeningState& Progress)
 {
-    FOpeningState PreviousProgress;
-    int32 Slot;
-    const auto* Previous = ReadCampaignJournal(Slot, PreviousProgress);
+    const auto* Previous = RunCheckpoint.Get();
     if (!Previous || Previous->ChapterId != UChapterDirectorSubsystem::VillageId ||
         Previous->CheckpointId != HomecomingCheckpoint) return false;
     auto* Save = DuplicateObject<UAelorOpeningSave>(Previous, GetTransientPackage());

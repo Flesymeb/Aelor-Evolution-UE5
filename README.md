@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>110 adopted updates · Rounds 2–107 (harness · tools · skills · prompts)</summary>
+<summary>111 adopted updates · Rounds 2–108 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 108 | `harness` | Retain the numeric exit and bounded stdout/stderr for affirmative read-ui and pie stop replies that exit nonzero |
 | 107 | `harness+skill` | Pair exact JSON mirrors across a role report and its friction checkpoint within the same cycle |
 | 106 | `skill` | After a separately recorded zero native hash exit, compare exactly one standalone ASCII 64-hex line against the... |
 | 105 | `prompt+skill` | Say that planned does not check PIE |
@@ -157,7 +158,7 @@ Cycle 145 targets a separate manual checkpoint and explicit load in warm PIE, pr
 
 ### Developer
 
-No summary has been published.
+Cycle 145 adds one manual checkpoint slot alongside Auto Continue. The Native Editor build and loaded modules matched the changed source. Developer PIE verified save, cancel, overwrite, Title/Pause load, and separate Auto and Manual histories on isolated Meadow copies. Original saves were restored. ISSUE-0095 is pending independent verification. No Win64 package was staged.
 
 ### Tester
 

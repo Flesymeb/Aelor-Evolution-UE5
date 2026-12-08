@@ -45,6 +45,8 @@ public:
     void NotePillarInteraction() const;
     bool QueueFreshPillarWorld(UWorld& World, UAelorOpeningSave& Intent, double SettledAt, bool bReveal);
     const UAelorOpeningSave* TakeFreshPillarWorld(UWorld& World, double& SettledAt, bool& bReveal);
+    bool QueueManualLoad(UWorld& World, const UAelorOpeningSave& Snapshot);
+    const UAelorOpeningSave* TakeManualLoad(UWorld& World);
     void NoteTravelMovement() const;
     void ObserveTravelFrame(bool bGameplayInputAvailable = false);
     FName GetActiveChapterId() const { return ActiveId; }
@@ -58,6 +60,8 @@ private:
     TArray<TWeakObjectPtr<ULevelStreaming>> RetiringMeadowChildren;
     // Value-only campaign snapshot. No actor, level, or stream crosses this boundary.
     UPROPERTY(Transient) TObjectPtr<UAelorOpeningSave> FreshPillarIntent;
+    UPROPERTY(Transient) TObjectPtr<const UAelorOpeningSave> ManualLoadIntent;
+    uint32 ManualSourceWorldId = 0;
     uint32 PillarSourceWorldId = 0;
     double FreshPillarSettledAt = 0.;
     bool bFreshPillarReveal = false;

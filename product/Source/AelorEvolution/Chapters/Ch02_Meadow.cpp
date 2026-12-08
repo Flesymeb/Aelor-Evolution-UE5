@@ -224,8 +224,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareMeadow(U
     const AActor* Anchor = &Start;
     if (bResume)
     {
-        int32 Slot;
-        const auto* Save = ReadCampaignJournal(Slot, Entry);
+        const auto* Save = PendingCampaignArrival(Entry);
         FName RecoveryAnchor;
         if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId ||
             !DecodeMeadowHistory(*Save, Route.Num(), &RecoveryAnchor)) return EArrivalResult::Rejected;
@@ -1618,9 +1617,8 @@ bool AAelorOpeningController::HasRiversideBeaconHistory(const TSet<FName>& Lit)
     return true;
 }
 
-bool AAelorOpeningController::WriteMeadowCheckpoint(bool bAllowEntry)
+UAelorOpeningSave* AAelorOpeningController::MakeMeadowCheckpoint() const
 {
-    if (!IsMeadow() || (!bAllowEntry && MeadowDefeated.IsEmpty() && !bMeadowRunHasCheckpoint)) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Version = UAelorOpeningSave::CurrentVersion;
     Save->ChapterId = UChapterDirectorSubsystem::MeadowId;
@@ -1633,6 +1631,13 @@ bool AAelorOpeningController::WriteMeadowCheckpoint(bool bAllowEntry)
     Save->LitBeaconIds = MeadowLit;
     Save->MeadowRewardClaims = MeadowClaimed;
     Save->bMeadowCampaignEligible = !bMeadowEntrySeeded;
+    return Save;
+}
+
+bool AAelorOpeningController::WriteMeadowCheckpoint(bool bAllowEntry)
+{
+    if (!IsMeadow() || (!bAllowEntry && MeadowDefeated.IsEmpty() && !bMeadowRunHasCheckpoint)) return false;
+    auto* Save = MakeMeadowCheckpoint();
     const bool bSaved = bMeadowEntrySeeded ? UGameplayStatics::SaveGameToSlot(Save, MeadowSlot, 0)
         : WriteCampaignJournal(*Save);
     bMeadowRunHasCheckpoint |= bSaved;
@@ -1694,16 +1699,19 @@ bool AAelorOpeningController::DecodeMeadowHistory(const UAelorOpeningSave& Save,
 bool AAelorOpeningController::ReadMeadowCheckpoint(FOpeningState& Out, TSet<FName>& Defeated, TSet<FName>& Lit,
     TSet<FName>& Claimed, FName& Anchor) const
 {
-    int32 Slot;
     auto* Diagnostic = bMeadowEntrySeeded
         ? Cast<UAelorOpeningSave>(UGameplayStatics::LoadGameFromSlot(MeadowSlot, 0)) : nullptr;
     if (Diagnostic) Diagnostic->NormalizeLegacyBeaconHistory();
-    const auto* Save = bMeadowEntrySeeded ? Diagnostic : ReadCampaignJournal(Slot, Out);
+    const UAelorOpeningSave* Save = bMeadowEntrySeeded ? Diagnostic : RunCheckpoint.Get();
     if (!Save || Save->ChapterId != UChapterDirectorSubsystem::MeadowId ||
         Save->bMeadowCampaignEligible == bMeadowEntrySeeded ||
         !DecodeMeadowHistory(*Save, MeadowEncounters.Num(), &Anchor)) return false;
-    if (bMeadowEntrySeeded && (!Save->ResolveProgress(2, Out) ||
-        Out.Inventory.Count(FAelorInventory::OldLamp) != 1 || !Out.Inventory.HasSwordEquipped())) return false;
+    if (bMeadowEntrySeeded)
+    {
+        if (!Save->ResolveProgress(2, Out) ||
+            Out.Inventory.Count(FAelorInventory::OldLamp) != 1 || !Out.Inventory.HasSwordEquipped()) return false;
+    }
+    else if (!DecodeCampaignCheckpoint(*Save, Out)) return false;
     Defeated = Save->DefeatedIds;
     Lit = Save->LitBeaconIds;
     Claimed = Save->MeadowRewardClaims;

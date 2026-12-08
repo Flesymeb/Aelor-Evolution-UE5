@@ -264,8 +264,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
     }
     else if (bFromContinue)
     {
-        int32 Slot;
-        const auto* Save = ReadCampaignJournal(Slot, Diagnostic);
+        const auto* Save = PendingCampaignArrival(Diagnostic);
         if (!Save || Save->ChapterId != UChapterDirectorSubsystem::RiversideId)
             return EArrivalResult::Rejected;
         Lit = Save->LitBeaconIds;
@@ -296,9 +295,7 @@ AAelorOpeningController::EArrivalResult AAelorOpeningController::PrepareRiversid
 
         // Campaign promotion requires the committed source checkpoint as well as
         // the live crossing. A failed landing leaves that checkpoint available.
-        int32 SourceSlot;
-        FOpeningState SourceProgress;
-        const auto* Source = ReadCampaignJournal(SourceSlot, SourceProgress);
+        const auto* Source = RunCheckpoint.Get();
         if (!Source || Source->ChapterId != UChapterDirectorSubsystem::MeadowId ||
             !Source->bMeadowCampaignEligible || !HasRiversideBeaconHistory(Source->LitBeaconIds))
         {
@@ -436,9 +433,8 @@ void AAelorOpeningController::NoteRiversideTravelControl()
     PillarCrossingSettledAt = 0.;
 }
 
-bool AAelorOpeningController::SaveRiversideProgress()
+UAelorOpeningSave* AAelorOpeningController::MakeRiversideCheckpoint() const
 {
-    if (!IsRiverside() || (!IsPlaying() && Mode != EMode::Skills && Mode != EMode::Inventory) || !bRiversideCampaign) return false;
     auto* Save = CastChecked<UAelorOpeningSave>(UGameplayStatics::CreateSaveGameObject(UAelorOpeningSave::StaticClass()));
     Save->Version = UAelorOpeningSave::CurrentVersion;
     Save->ChapterId = UChapterDirectorSubsystem::RiversideId;
@@ -452,7 +448,13 @@ bool AAelorOpeningController::SaveRiversideProgress()
     Save->bRiversideVictoryLootClaimed = bRiversideVictoryLootClaimed;
     Save->bRiversideRampageDefeated = bRiversideRampageDefeated;
     Save->bRiversideOrenRescued = bRiversideOrenRescued;
-    return WriteCampaignJournal(*Save);
+    return Save;
+}
+
+bool AAelorOpeningController::SaveRiversideProgress()
+{
+    if (!IsRiverside() || (!IsPlaying() && Mode != EMode::Skills && Mode != EMode::Inventory) || !bRiversideCampaign) return false;
+    return WriteCampaignJournal(*MakeRiversideCheckpoint());
 }
 
 void AAelorOpeningController::InspectRiversideLookout()
