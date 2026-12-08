@@ -143,6 +143,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 104</summary>
+
+
+### Planner
+
+Both Pack fixes passed independent PIE. Cycle 141 targets the missing DX12 binding and ownership evidence on one stock Win64 Pillar route. The release blocker remains open and the full campaign is deferred.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 103</summary>
 
 
