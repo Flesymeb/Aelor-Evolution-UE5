@@ -24,10 +24,12 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>86 adopted updates · Rounds 2–87 (harness · tools · skills · prompts)</summary>
+<summary>88 adopted updates · Rounds 2–88 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 88 | `harness` | Read each settled role’s existing cost receipt and bounded command log in recent_cycles as soon as the role settles |
+| 88 | `skill+tool` | Report literal IoStore package and global shader input counts, zero occurrences, and original lines within the... |
 | 87 | `harness` | Report removal of the conventional project Game PDB during Editor verification when the unchanged, byte-verified... |
 | 86 | `harness` | Add a provider-reported flag to the settled role summary and process-failure anomaly when the same producer recorded... |
 | 86 | `skill+tool` | Link the interactive Win64 capture procedure to the audio check at the point where roles start the route |
@@ -118,6 +120,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 </details>
 
 ## Development Progress
+
+<details>
+<summary>Round 89</summary>
+
+
+### Planner
+
+Cycle 89 prioritizes the reproducible Win64 DX12 crash about 63 seconds after Riverside becomes visible. It calls for matched travel and boss performance runs, a separately integrated CG06 vista and exploration and boss score, and 1× comparisons against the existing balance model.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
 
 <details>
 <summary>Round 88</summary>
