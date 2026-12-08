@@ -24,10 +24,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>85 adopted updates · Rounds 2–86 (harness · tools · skills · prompts)</summary>
+<summary>86 adopted updates · Rounds 2–87 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 87 | `harness` | Report removal of the conventional project Game PDB during Editor verification when the unchanged, byte-verified... |
 | 86 | `harness` | Add a provider-reported flag to the settled role summary and process-failure anomaly when the same producer recorded... |
 | 86 | `skill+tool` | Link the interactive Win64 capture procedure to the audio check at the point where roles start the route |
 | 85 | `harness` | Remove the lifetime count cap for generation-keyed editor-exit receipts |
@@ -132,7 +133,9 @@ No summary has been published.
 
 ### Tester
 
-No summary has been published.
+Cycle 87 failed because Win64 DX12 still crashes in Riverside. A separate fresh run restored control after 11.01 seconds and reached live Rampage phase one. Its short defensive sample averaged 64.2 FPS at 1080p High and ended in defeat. The Outpost bow unlock remained unverified after defeat. One follow-up was submitted against the existing crash blocker.
+
+Recorded status: `failed`.
 
 </details>
 
