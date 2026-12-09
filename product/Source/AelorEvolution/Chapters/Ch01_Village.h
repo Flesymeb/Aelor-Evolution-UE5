@@ -886,7 +886,6 @@ private:
     TWeakObjectPtr<AActor> RiversideOren;
     TWeakObjectPtr<AActor> RiversideBindings;
     TWeakObjectPtr<UStaticMeshComponent> RiversideOrenChains;
-    TArray<TWeakObjectPtr<UStaticMeshComponent>> RiversideCoreFlames;
     TSharedPtr<FStreamableHandle> RiversideRescueAssets;
     void PresentOrenRescue(bool bAnimate);
     void TickRiversidePurification(float Elapsed);

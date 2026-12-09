@@ -59,7 +59,7 @@ void AAelorMeadowBeacon::BeginPlay()
         Prop->SetRelativeLocation(FVector(-Bounds.GetCenter().X * Scale,
             -Bounds.GetCenter().Y * Scale, -76. - Bounds.Min.Z * Scale));
     }
-    if (auto* Flame = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCore))
+    if (auto* Flame = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::MeadowLanternFlame))
     {
         GlowingCore->SetStaticMesh(Flame);
         const FBox Bounds = Flame->GetBoundingBox();

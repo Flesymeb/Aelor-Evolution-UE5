@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>114 adopted updates · Rounds 2–111 (harness · tools · skills · prompts)</summary>
+<summary>115 adopted updates · Rounds 2–112 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 112 | `harness` | Reuse the existing client exit-conflict reporting path for a subprocess Player status response with ok=true and a... |
 | 111 | `harness+prompt` | Document the optional cold status command and preserve the distinct process, Player, and PIE observations |
 | 110 | `harness` | Expose the failed step and existing bounded recovery preview for blocked replay briefs |
 | 109 | `harness` | Make assertion-triggered PIE stop pending, positively confirmed, or unconfirmed in terminal recovery |
@@ -161,7 +162,9 @@ Cycle 149 targets the remaining Meadow freeze and Riverside delay with a smaller
 
 ### Developer
 
-No summary has been published.
+Compiled, loaded and self-tested Riverside. The final CG06 seal rendered correctly in a fresh Editor process and is pending independent verification. Real Rampage victory, purification and Continue, save rollback and retry, and distinct exploration and Boss music were observed. First-process travel and immediate cold turn still need work. Original saves were restored. Win64 was not tested.
+
+Recorded status: `partial`.
 
 ### Tester
 

@@ -25,6 +25,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "LevelInstance/LevelInstanceSubsystem.h"
 #include "NavigationSystem.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "TimerManager.h"
 #include "UI/AelorOpeningUI.h"
 
@@ -375,7 +378,6 @@ void AAelorOpeningController::LockOldRiverside()
     RiversideOren.Reset();
     RiversideBindings.Reset();
     RiversideOrenChains.Reset();
-    RiversideCoreFlames.Reset();
     RiversideRescueAssets.Reset();
     RiversideRescueAfter = 0.;
     bRiversideOrenRescued = false;
@@ -398,13 +400,19 @@ void AAelorOpeningController::LockOldRiverside()
 void AAelorOpeningController::PresentRiversideArrival(bool bDirect)
 {
     if (bRiversideArenaReady && !bRiversideRampageDefeated)
+    {
+        TArray<FSoftObjectPath> ArenaPaths = AAelorRiversideRampage::AssetPaths();
+        if (GetWorld()->WorldType == EWorldType::PIE)
+            ArenaPaths.Emplace(AelorArrivalAssets::RiversideBossScore);
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside arena assets queued now=%.6f"), FPlatformTime::Seconds());
         RiversideBossAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-            AAelorRiversideRampage::AssetPaths(), FStreamableDelegate::CreateWeakLambda(this, [this]
+            MoveTemp(ArenaPaths), FStreamableDelegate::CreateWeakLambda(this, [this]
             {
                 if (IsRiverside())
                     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside arena package load complete now=%.6f"),
                         FPlatformTime::Seconds());
             }), -5);
+    }
     TArray<FSoftObjectPath> RescuePaths;
     for (const TCHAR* Path : AelorArrivalAssets::RiversideRescue) RescuePaths.Emplace(Path);
     RescuePaths.Emplace(AelorArrivalAssets::RiversideHomewardPortal);
@@ -654,7 +662,9 @@ void AAelorOpeningController::TickRiverside()
     const double Now = GetWorld()->GetTimeSeconds();
     auto* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
     const auto* Arrival = RiversideArrival.Get();
-    if (Now < RiversideSpawnAttemptAt || !Nav || !Arrival || !AAelorRiversideRampage::AssetsReady()) return;
+    if (Now < RiversideSpawnAttemptAt || !Nav || !Arrival ||
+        (GetWorld()->WorldType == EWorldType::PIE && RiversideBossAssets && !RiversideBossAssets->HasLoadCompleted()) ||
+        !AAelorRiversideRampage::AssetsReady()) return;
     RiversideSpawnAttemptAt = Now + 1.;
     FNavLocation Home;
     if (!Nav->ProjectPointToNavigation(RiversideArenaCenter, Home, FVector(85, 85, 240))) return;
@@ -830,6 +840,7 @@ void AAelorOpeningController::OnRiversideRampageDefeated(AAelorRiversideRampage&
 
 void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(AelorBuildRiversideRescueProps);
     for (AActor* Actor : Level.Actors)
     {
         if (!IsValid(Actor)) continue;
@@ -846,8 +857,10 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
         auto* SealMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCoreSeal);
         const FBox SealBounds = SealMesh ? SealMesh->GetBounds().GetBox()
             : FBox(FVector::ZeroVector, FVector::ZeroVector);
-        const double SealRadius = FMath::Max(SealBounds.Min.Size2D(), SealBounds.Max.Size2D());
-        const double Clearance = FMath::Max(630., SealRadius + 360.);
+        // Keep the same surveyed footprint and frame anchor. Center the imported pivot
+        // from its real bounds so the stone sits on the traced bank, not below it.
+        constexpr double SealRadius = 120.;
+        constexpr double Clearance = 630.;
         FCollisionQueryParams Query(SCENE_QUERY_STAT(RiversideSealFloor), false, GetPawn());
         FVector Point = FVector::ZeroVector;
         bool bGrounded = false;
@@ -879,39 +892,38 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
             RiversideCore = Core;
             UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside seal point=%s boss_clearance_cm=%.1f radius_cm=%.1f"),
                 *Point.ToCompactString(), FVector::Dist2D(Point, RiversideArenaCenter), SealRadius);
-            constexpr double SealHeight = -112.;
-            double FlameBase = SealHeight;
-            if (SealMesh)
+            const auto AddStone = [&](FName Name, const FVector& Size, double BaseZ)
             {
-                auto* Seal = NewObject<UStaticMeshComponent>(Core);
-                Seal->SetupAttachment(Anchor);
-                Seal->SetStaticMesh(SealMesh);
-                Seal->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                Seal->SetCanEverAffectNavigation(false);
-                Seal->SetRelativeLocation(FVector(0, 0, SealHeight - SealBounds.Min.Z));
-                Seal->RegisterComponent();
-                FlameBase += SealBounds.Max.Z - SealBounds.Min.Z;
-            }
+                if (!SealMesh) return;
+                const FVector BoundsSize = SealBounds.GetSize();
+                const FVector Scale(Size.X / FMath::Max(1., BoundsSize.X),
+                    Size.Y / FMath::Max(1., BoundsSize.Y), Size.Z / FMath::Max(1., BoundsSize.Z));
+                const FVector Center = SealBounds.GetCenter();
+                auto* Stone = NewObject<UStaticMeshComponent>(Core, Name);
+                Stone->SetupAttachment(Anchor);
+                Stone->SetStaticMesh(SealMesh);
+                Stone->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Stone->SetCanEverAffectNavigation(false);
+                Stone->SetRelativeScale3D(Scale);
+                Stone->SetRelativeLocation(FVector(-Center.X * Scale.X,
+                    -Center.Y * Scale.Y, BaseZ - SealBounds.Min.Z * Scale.Z));
+                Stone->RegisterComponent();
+            };
+            AddStone(TEXT("RuinSealPlinth"), FVector(105, 208, 37), -113.);
+            AddStone(TEXT("CarvedRuinSeal"), FVector(65, 143, 194), -78.);
             if (!bRiversideOrenRescued)
             {
-                if (auto* FlameMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCore))
+                if (auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(AelorArrivalAssets::RiversideCorruption))
                 {
-                    const FBox Bounds = FlameMesh->GetBounds().GetBox();
-                    const double Scale = 150. / FMath::Max(1., Bounds.Max.Z - Bounds.Min.Z);
-                    for (const float Yaw : {-45.f, 45.f})
-                    {
-                        auto* Flame = NewObject<UStaticMeshComponent>(Core);
-                        Flame->SetupAttachment(Anchor);
-                        Flame->SetStaticMesh(FlameMesh);
-                        Flame->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-                        Flame->SetCanEverAffectNavigation(false);
-                        Flame->SetCastShadow(false);
-                        Flame->SetRelativeRotation(FRotator(0, Yaw, 0));
-                        Flame->SetRelativeScale3D(FVector(Scale));
-                        Flame->SetRelativeLocation(FVector(0, 0, FlameBase - Bounds.Min.Z * Scale));
-                        Flame->RegisterComponent();
-                        RiversideCoreFlames.Add(Flame);
-                    }
+                    auto* Effect = NewObject<UNiagaraComponent>(Core, TEXT("RuinSealCorruption"));
+                    Effect->SetupAttachment(Anchor);
+                    Effect->SetAutoActivate(false);
+                    Effect->SetAsset(System);
+                    Effect->SetRelativeLocation(FVector(26, 0, 28));
+                    Effect->SetRelativeScale3D(FVector(.38));
+                    Effect->SetSystemFixedBounds(FBox(FVector(-550.), FVector(550.)));
+                    Effect->RegisterComponent();
+                    Effect->Activate();
                 }
 
                 auto* Light = NewObject<UPointLightComponent>(Core);
@@ -1046,11 +1058,13 @@ void AAelorOpeningController::FinishRiversideRescue()
 
 void AAelorOpeningController::PresentOrenRescue(bool bAnimate)
 {
-    for (const auto& WeakFlame : RiversideCoreFlames)
-        if (auto* Flame = WeakFlame.Get()) Flame->DestroyComponent();
-    RiversideCoreFlames.Reset();
     if (auto* Core = RiversideCore.Get())
     {
+        if (auto* Effect = Core->FindComponentByClass<UNiagaraComponent>())
+        {
+            Effect->DeactivateImmediate();
+            Effect->DestroyComponent();
+        }
         Core->SetActorEnableCollision(false);
         Core->Tags.AddUnique(TEXT("CH03CorePurified"));
         if (auto* Light = Core->FindComponentByClass<UPointLightComponent>()) Light->SetVisibility(false);
@@ -1095,16 +1109,9 @@ void AAelorOpeningController::TickRiversidePurification(float Elapsed)
     const float Pulse = FMath::SmoothStep(1.8f, 4.5f, Elapsed);
     Light->SetLightColor(FMath::Lerp(CorruptionLight, PurificationLight, Pulse));
     Light->SetIntensity(FMath::Lerp(3600.f, 9500.f, Pulse));
-    for (const auto& WeakFlame : RiversideCoreFlames)
-        if (auto* Flame = WeakFlame.Get())
-        {
-            const FBox Bounds = Flame->GetStaticMesh()->GetBounds().GetBox();
-            const double OldScale = Flame->GetRelativeScale3D().Z;
-            const double NewScale = FMath::Lerp(150., 22., static_cast<double>(Pulse)) /
-                FMath::Max(1., Bounds.Max.Z - Bounds.Min.Z);
-            Flame->AddRelativeLocation(FVector(0, 0, Bounds.Min.Z * (OldScale - NewScale)));
-            Flame->SetRelativeScale3D(FVector(NewScale));
-        }
+    if (Pulse >= .9f)
+        if (auto* Effect = Core->FindComponentByClass<UNiagaraComponent>(); Effect && Effect->IsActive())
+            Effect->Deactivate();
 }
 
 #undef LOCTEXT_NAMESPACE

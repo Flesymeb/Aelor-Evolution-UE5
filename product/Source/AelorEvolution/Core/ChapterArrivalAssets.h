@@ -75,8 +75,10 @@ inline constexpr TCHAR IshaReach[] = TEXT("/Game/EchoContent/Characters/Echo/Ani
 inline constexpr TCHAR IshaLowerHand[] = TEXT("/Game/EchoContent/Characters/Echo/Animations/ReachOut_End.ReachOut_End");
 inline constexpr TCHAR IshaIdle[] = TEXT("/Game/Aelor/Chapters/CH01/SwordTraining/Resources/NPC/EchoContent/Characters/Echo/Animations/Idle.Idle");
 inline constexpr TCHAR OrenChains[] = TEXT("/Game/CustomAssets/Spike/SM_SpikeChains_01_N1.SM_SpikeChains_01_N1");
-inline constexpr TCHAR RiversideCore[] = TEXT("/Game/CustomAssets/FX/Candles_FX/SM_FlameCard_01_N1.SM_FlameCard_01_N1");
-inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/CustomAssets/BrassPlate_00/SM_BrassPlate_00_N1.SM_BrassPlate_00_N1");
+inline constexpr TCHAR MeadowLanternFlame[] = TEXT("/Game/CustomAssets/FX/Candles_FX/SM_FlameCard_01_N1.SM_FlameCard_01_N1");
+// The decorated stone is already used in the Riverside map and shares its ruin materials.
+inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/MS/3D/Medieval_ChurchRuin_Stone_02_xjuofeg/SM_Medieval__Decoration_Stone_02_xjuofeg_N1.SM_Medieval__Decoration_Stone_02_xjuofeg_N1");
+inline constexpr TCHAR RiversideCorruption[] = TEXT("/Game/FreeParticle_SoftTofu/Niagara/NS_Sparkling.NS_Sparkling");
 inline constexpr TCHAR ChapterGateSparks[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 
 inline constexpr TCHAR ChapterGateShaft[] = TEXT("/Game/ParagonMinions/FX/Meshes/Beams/SM_Recall_PlasmaBeam.SM_Recall_PlasmaBeam");
@@ -115,7 +117,7 @@ inline constexpr const TCHAR* Meadow[] = {
     MeadowShield, FlankQuery, WolfMesh, WolfIdle, WolfWalk, WolfRun, WolfBite, WolfHit, WolfDeath,
     SparrowMesh, SparrowIdle, SparrowJog, SparrowFire, SparrowHit, SparrowDeath, FieldArrow,
     WatchMesh, WatchIdle, WatchJog, WatchAttack, WatchChargeWindup, WatchDeath, WatchFlinch,
-    GuardianMesh, GuardianIdle, GuardianJog, GuardianWalk, GuardianAttack, GuardianChargeTell, GuardianDeath, GuardianFlinch, RiversideCore, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
+    GuardianMesh, GuardianIdle, GuardianJog, GuardianWalk, GuardianAttack, GuardianChargeTell, GuardianDeath, GuardianFlinch, MeadowLanternFlame, ShockWarning, HeroHurt, DraughtPickup, CaptainSweep, CaptainFlinch
 };
 
 template<class T>

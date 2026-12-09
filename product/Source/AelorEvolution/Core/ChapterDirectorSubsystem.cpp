@@ -43,12 +43,11 @@ TArray<FSoftObjectPath> RiversideRequiredArrivalPaths()
     for (const TCHAR* Path : AelorArrivalAssets::Hero) Paths.Emplace(Path);
     Paths.Emplace(AelorArrivalAssets::PatrolSword);
     Paths.Emplace(AelorArrivalAssets::DraughtPickup);
-    Paths.Emplace(AelorArrivalAssets::RiversideCore);
     Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
     return Paths;
 }
 
-TArray<FSoftObjectPath> RiversideArrivalPaths(bool bIncludeHero = true)
+TArray<FSoftObjectPath> RiversideArrivalPaths(bool bIncludeHero, bool bPIE)
 {
     TArray<FSoftObjectPath> Paths;
     if (bIncludeHero) Paths = RiversideRequiredArrivalPaths();
@@ -57,12 +56,14 @@ TArray<FSoftObjectPath> RiversideArrivalPaths(bool bIncludeHero = true)
         // Preserve the packaged hidden prefetch set. The full arrival request
         // still follows on promotion, as on the packaged fresh-world path.
         Paths.Emplace(AelorArrivalAssets::DraughtPickup);
-        Paths.Emplace(AelorArrivalAssets::RiversideCore);
         Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
     }
     for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) Paths.AddUnique(FSoftObjectPath(Path));
     Paths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
-    Paths.Emplace(AelorArrivalAssets::RiversideBossScore);
+    // The seal's masonry is required even if the optional particles fail to load.
+    Paths.Emplace(AelorArrivalAssets::RiversideCorruption);
+    // Keep stock packaged warm-up behavior. PIE loads the boss score with the arena instead.
+    if (!bPIE) Paths.Emplace(AelorArrivalAssets::RiversideBossScore);
     return Paths;
 }
 
@@ -485,7 +486,7 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     RecordPrefetchQueued(RiversideId);
     PrefetchedStream->SetPriority(-5);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-        RiversideArrivalPaths(World->WorldType == EWorldType::PIE), FStreamableDelegate(), -5);
+        RiversideArrivalPaths(World->WorldType == EWorldType::PIE, World->WorldType == EWorldType::PIE), FStreamableDelegate(), -5);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));
     CSV_EVENT_GLOBAL(TEXT("AelorRiversidePrefetchQueued"));
 }
@@ -663,7 +664,7 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
             RecordTravelStage(TEXT("arrival_handle_reused"), ChapterId, PendingTravelId, TravelStartedAt);
         }
         else
-            PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(RiversideArrivalPaths());
+            PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(RiversideArrivalPaths(true, World && World->WorldType == EWorldType::PIE));
         CSV_EVENT_GLOBAL(TEXT("AelorChapterAssetsQueued %s"), *ChapterId.ToString());
         return;
     }
