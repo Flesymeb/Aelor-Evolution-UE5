@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>115 adopted updates · Rounds 2–112 (harness · tools · skills · prompts)</summary>
+<summary>116 adopted updates · Rounds 2–113 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 113 | `skill+tool` | Explain how to verify exact package names, read plan versus staged identities, and recheck cached fallbacks in a... |
 | 112 | `harness` | Reuse the existing client exit-conflict reporting path for a subprocess Player status response with ok=true and a... |
 | 111 | `harness+prompt` | Document the optional cold status command and preserve the distinct process, Player, and PIE observations |
 | 110 | `harness` | Expose the failed step and existing bounded recovery preview for blocked replay briefs |
@@ -162,7 +163,9 @@ Cycle 150 targets the two remaining Meadow-to-Riverside streaming regressions af
 
 ### Developer
 
-No summary has been published.
+Cycle 150 reproduced the Riverside delay at 42.19 s on first-process PIE and 18.54 s on repeat. The pre-key hitch remained above one second. The parent registration interval and a named late mesh-wait batch are now separated. CG06 watch, early skip, Auto rollback and retry, and fresh Continue were exercised. No product edit or issue status change.
+
+Recorded status: `partial`.
 
 ### Tester
 
