@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>117 adopted updates · Rounds 2–114 (harness · tools · skills · prompts)</summary>
+<summary>118 adopted updates · Rounds 2–115 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 115 | `harness` | Keep the existing mismatch branch and ValueError |
 | 114 | `skill` | Add the observed windowless inline export transport, nested timeout example, and timeout evidence/process... |
 | 113 | `skill+tool` | Explain how to verify exact package names, read plan versus staged identities, and recheck cached fallbacks in a... |
 | 112 | `harness` | Reuse the existing client exit-conflict reporting path for a subprocess Player status response with ok=true and a... |
@@ -164,7 +165,9 @@ Cycle 152 prioritizes one current Win64 build for independent verification of th
 
 ### Developer
 
-No summary has been published.
+# Cycle 152 summary
+
+One current Win64 Development stage is ready for independent testing. Stock DX12 reproduced the Riverside access violation 62.38 s after an early CG06 skip, although the watched crossing and fresh Continue both reached damaging Rampage contact without a fault. Post-crash Continue restored the Riverside checkpoint and movement. The packaged Hound is live, but the full Outpost-to-Bow route remains unverified. No repair or issue status change was claimed.
 
 ### Tester
 
