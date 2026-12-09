@@ -169,7 +169,7 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 150 QA is partial. The first earned Riverside crossing took 35.79 s to return control versus 15.29 s on repeat. Native Meadow approach gaps reached 1.97 s and 1.81 s. First W worked in both watched runs, but the cold mouse sample did not turn. CG06 watch and early skip, blocked-save rollback, same-session retry, and fresh Continue passed. Original saves were restored byte-for-byte and PIE was stopped. Both streaming issues remain regressed. No issue closed. Win64 was not verified.
 
 </details>
 
