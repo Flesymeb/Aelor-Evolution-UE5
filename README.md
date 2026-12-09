@@ -154,6 +154,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 114</summary>
+
+
+### Planner
+
+Cycle 151 isolates Riverside parent registration after the first-process crossing took 35.79 seconds. Developer will test one budget change against the current build and retain it only if native control returns sooner without worse frame gaps or broken checkpoint recovery. The separate Meadow hitch remains open.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 113</summary>
 
 
