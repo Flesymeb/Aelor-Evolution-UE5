@@ -834,6 +834,11 @@ void UChapterDirectorSubsystem::RaiseLoadingPriority(UWorld& World)
 namespace
 {
 constexpr float RiversideRegistrationExtraMs = 25.f;
+#if WITH_EDITOR
+TAutoConsoleVariable<int32> RiversidePIERegistrationExtra(
+    TEXT("HoH.RiversidePIE.RegistrationExtraMs"), 25,
+    TEXT("PIE Riverside registration experiment. Select 25 (control) or 40 (trial)."));
+#endif
 IConsoleVariable* PriorityRegistrationBudget()
 {
     return IConsoleManager::Get().FindConsoleVariable(TEXT("s.PriorityLevelStreamingActorsUpdateExtraTime"));
@@ -842,19 +847,44 @@ IConsoleVariable* PriorityRegistrationBudget()
 
 void UChapterDirectorSubsystem::RaiseRiversideRegistrationBudget()
 {
-    if (auto* Budget = PriorityRegistrationBudget(); Budget && Budget->GetFloat() < RiversideRegistrationExtraMs)
+    float RequestedMs = RiversideRegistrationExtraMs;
+#if WITH_EDITOR
+    if (const UWorld* World = StreamWorld.Get(); World && World->WorldType == EWorldType::PIE &&
+        RiversidePIERegistrationExtra.GetValueOnGameThread() == 40)
+        RequestedMs = 40.f;
+#endif
+    if (IConsoleVariable* Budget = PriorityRegistrationBudget())
     {
-        PreviousRegistrationExtraMs = Budget->GetFloat();
-        Budget->SetWithCurrentPriority(RiversideRegistrationExtraMs);
-        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside registration priority extra %.1f ms"), Budget->GetFloat());
+        const float BeforeMs = Budget->GetFloat();
+        if (!PreviousRegistrationExtraMs.IsSet() && BeforeMs < RequestedMs)
+        {
+            PreviousRegistrationExtraMs = BeforeMs;
+            Budget->SetWithCurrentPriority(RequestedMs);
+            AppliedRegistrationExtraMs = Budget->GetFloat();
+        }
+        const auto Read = [](const TCHAR* Name)
+        {
+            const IConsoleVariable* Var = IConsoleManager::Get().FindConsoleVariable(Name);
+            return Var ? Var->GetFloat() : -1.f;
+        };
+        const UWorld* World = StreamWorld.Get();
+        const AWorldSettings* Settings = World ? World->GetWorldSettings() : nullptr;
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside registration priority extra %.1f ms requested=%.1f prior=%.1f base=%.1f adaptive=%.0f high_local=%d"),
+            Budget->GetFloat(), RequestedMs, BeforeMs, Read(TEXT("s.LevelStreamingActorsUpdateTimeLimit")),
+            Read(TEXT("s.AdaptiveAddToWorld.Enabled")), Settings && Settings->bHighPriorityLoadingLocal);
     }
 }
 
 void UChapterDirectorSubsystem::RestoreRiversideRegistrationBudget()
 {
     if (!PreviousRegistrationExtraMs.IsSet()) return;
-    if (auto* Budget = PriorityRegistrationBudget(); Budget && Budget->GetFloat() == RiversideRegistrationExtraMs)
-        Budget->SetWithCurrentPriority(PreviousRegistrationExtraMs.GetValue());
+    if (IConsoleVariable* Budget = PriorityRegistrationBudget())
+    {
+        const bool bStillOwned = Budget->GetFloat() == AppliedRegistrationExtraMs;
+        if (bStillOwned) Budget->SetWithCurrentPriority(PreviousRegistrationExtraMs.GetValue());
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside registration scope ended owned=%d effective=%.1f original=%.1f"),
+            bStillOwned, Budget->GetFloat(), PreviousRegistrationExtraMs.GetValue());
+    }
     PreviousRegistrationExtraMs.Reset();
 }
 

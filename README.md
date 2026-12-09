@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>116 adopted updates · Rounds 2–113 (harness · tools · skills · prompts)</summary>
+<summary>117 adopted updates · Rounds 2–114 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 114 | `skill` | Add the observed windowless inline export transport, nested timeout example, and timeout evidence/process... |
 | 113 | `skill+tool` | Explain how to verify exact package names, read plan versus staged identities, and recheck cached fallbacks in a... |
 | 112 | `harness` | Reuse the existing client exit-conflict reporting path for a subprocess Player status response with ok=true and a... |
 | 111 | `harness+prompt` | Document the optional cold status command and preserve the distinct process, Player, and PIE observations |
@@ -163,7 +164,7 @@ Cycle 151 isolates Riverside parent registration after the first-process crossin
 
 ### Developer
 
-No summary has been published.
+Recorded status: `failed`.
 
 ### Tester
 

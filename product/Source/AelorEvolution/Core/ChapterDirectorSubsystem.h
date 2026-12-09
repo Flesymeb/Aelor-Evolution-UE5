@@ -96,6 +96,7 @@ private:
     void RaiseRiversideRegistrationBudget();
     void RestoreRiversideRegistrationBudget();
     TOptional<float> PreviousRegistrationExtraMs;
+    float AppliedRegistrationExtraMs = 0.f;
     bool bRestoreLoadingPriority = false;
     bool bPreviousLoadingPriority = false;
     void Finish(bool bSuccess, const TCHAR* Diagnostic);
