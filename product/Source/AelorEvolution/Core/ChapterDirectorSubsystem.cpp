@@ -35,6 +35,49 @@ const FName UChapterDirectorSubsystem::VillageId(TEXT("Ch01_Village"));
 const FName UChapterDirectorSubsystem::MeadowId(TEXT("Ch02_Meadow"));
 const FName UChapterDirectorSubsystem::RiversideId(TEXT("Ch03_Riverside"));
 
+namespace
+{
+TArray<FSoftObjectPath> RiversideRequiredArrivalPaths()
+{
+    TArray<FSoftObjectPath> Paths;
+    for (const TCHAR* Path : AelorArrivalAssets::Hero) Paths.Emplace(Path);
+    Paths.Emplace(AelorArrivalAssets::PatrolSword);
+    Paths.Emplace(AelorArrivalAssets::DraughtPickup);
+    Paths.Emplace(AelorArrivalAssets::RiversideCore);
+    Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
+    return Paths;
+}
+
+TArray<FSoftObjectPath> RiversideArrivalPaths(bool bIncludeHero = true)
+{
+    TArray<FSoftObjectPath> Paths;
+    if (bIncludeHero) Paths = RiversideRequiredArrivalPaths();
+    else
+    {
+        // Preserve the packaged hidden prefetch set. The full arrival request
+        // still follows on promotion, as on the packaged fresh-world path.
+        Paths.Emplace(AelorArrivalAssets::DraughtPickup);
+        Paths.Emplace(AelorArrivalAssets::RiversideCore);
+        Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
+    }
+    for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) Paths.AddUnique(FSoftObjectPath(Path));
+    Paths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
+    Paths.Emplace(AelorArrivalAssets::RiversideBossScore);
+    return Paths;
+}
+
+#if WITH_EDITOR
+// Mode 1 preserves Unreal's synchronous safety wait for navigation and collision
+// meshes. Only the wait for decorative meshes is omitted during the lookahead.
+TAutoConsoleVariable<bool> RiversidePIEAsyncDecoration(TEXT("HoH.RiversidePIE.AsyncDecoration"), true,
+    TEXT("Allow decorative static mesh jobs to finish asynchronously during hidden Riverside PIE lookahead."));
+IConsoleVariable* RiversidePIEMeshWaitMode()
+{
+    return IConsoleManager::Get().FindConsoleVariable(TEXT("Editor.AsyncStaticMeshPlayInEditorMode"));
+}
+#endif
+}
+
 static FAutoConsoleCommandWithWorldAndArgs AelorLoadChapter(
     TEXT("HoH.LoadChapter"), TEXT("HoH.LoadChapter <ChapterId> [stream]"),
     FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
@@ -179,8 +222,33 @@ void UChapterDirectorSubsystem::SetTravelTickExemption(bool bEnable)
 }
 #endif
 
+void UChapterDirectorSubsystem::SetRiversideLookaheadMeshPolicy(bool bEnable)
+{
+#if WITH_EDITOR
+    IConsoleVariable* Mode = RiversidePIEMeshWaitMode();
+    if (bEnable)
+    {
+        if (!bRiversideLookaheadMeshPolicy && Mode && Mode->GetInt() == 0 &&
+            RiversidePIEAsyncDecoration.GetValueOnGameThread())
+        {
+            Mode->SetWithCurrentPriority(1);
+            bRiversideLookaheadMeshPolicy = Mode->GetInt() == 1;
+            if (bRiversideLookaheadMeshPolicy)
+                UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside PIE static mesh wait mode 1 (collision/navigation)"));
+        }
+    }
+    else if (bRiversideLookaheadMeshPolicy)
+    {
+        if (Mode && Mode->GetInt() == 1) Mode->SetWithCurrentPriority(0);
+        bRiversideLookaheadMeshPolicy = false;
+        UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside PIE static mesh wait mode restored"));
+    }
+#endif
+}
+
 void UChapterDirectorSubsystem::ClearPrefetch()
 {
+    SetRiversideLookaheadMeshPolicy(false);
 #if WITH_EDITOR
     SetTravelTickExemption(false);
 #endif
@@ -338,7 +406,10 @@ void UChapterDirectorSubsystem::ObserveTravelFrame(bool bGameplayInputAvailable)
     if (bTravelTickExempt && !IsPending() && (!PrefetchedStream.IsValid() ||
         (bPrefetchReported && (!PrefetchedArrivalAssets || bPrefetchAssetsReported) &&
             FAssetCompilingManager::Get().GetNumRemainingAssets() == 0)))
+    {
         SetTravelTickExemption(false);
+        SetRiversideLookaheadMeshPolicy(false);
+    }
 #endif
 }
 
@@ -405,19 +476,16 @@ void UChapterDirectorSubsystem::PrefetchRiverside()
     if (!PrefetchedStream.IsValid()) return;
     PrefetchedId = RiversideId;
 #if WITH_EDITOR
-    if (World->WorldType == EWorldType::PIE) SetTravelTickExemption(true);
+    if (World->WorldType == EWorldType::PIE)
+    {
+        SetTravelTickExemption(true);
+        SetRiversideLookaheadMeshPolicy(true);
+    }
 #endif
     RecordPrefetchQueued(RiversideId);
     PrefetchedStream->SetPriority(-5);
-    TArray<FSoftObjectPath> Paths;
-    for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) Paths.Emplace(Path);
-    Paths.Emplace(AelorArrivalAssets::RiversideCore);
-    Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
-    Paths.Emplace(AelorArrivalAssets::DraughtPickup);
-    Paths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
-    Paths.Emplace(AelorArrivalAssets::RiversideBossScore);
     PrefetchedArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(
-        MoveTemp(Paths), FStreamableDelegate(), -5);
+        RiversideArrivalPaths(World->WorldType == EWorldType::PIE), FStreamableDelegate(), -5);
     UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside map prefetch queued (hidden)"));
     CSV_EVENT_GLOBAL(TEXT("AelorRiversidePrefetchQueued"));
 }
@@ -473,10 +541,19 @@ const UAelorOpeningSave* UChapterDirectorSubsystem::TakeFreshPillarWorld(
     return Intent;
 }
 
-void UChapterDirectorSubsystem::NotePillarInteraction() const
+void UChapterDirectorSubsystem::NotePillarInteraction()
 {
-    if (PrefetchedId == RiversideId)
-        RecordTravelStage(TEXT("pillar_interact"), RiversideId, PrefetchTravelId, PrefetchStartedAt);
+    if (PrefetchedId != RiversideId) return;
+    ObserveTravelFrame();
+    RecordTravelStage(TEXT("pillar_interact"), RiversideId, PrefetchTravelId, PrefetchStartedAt);
+    UE_LOG(LogTemp, Display, TEXT("AelorTravel Riverside prekey_prefetch_peak_ms=%.1f"), PrefetchLargestFrame * 1000.);
+#if WITH_EDITOR
+    if (const UWorld* World = StreamWorld.Get(); World && World->WorldType == EWorldType::PIE)
+    {
+        if (auto* Stream = PrefetchedStream.Get())
+            Stream->SetPriority(20); // Reorder the hidden stream without showing the level through CG06.
+    }
+#endif
 }
 
 void UChapterDirectorSubsystem::NoteTravelMovement() const
@@ -574,26 +651,46 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
     TRACE_CPUPROFILER_EVENT_SCOPE(AelorChapterQueueArrivalAssets);
     bArrivalAssetsChecked = false;
     RequiredArrivalPaths.Reset();
+    if (ChapterId == RiversideId)
+    {
+        RequiredArrivalPaths = RiversideRequiredArrivalPaths();
+        // A promoted lookahead already owns exactly this dependency set.
+        const UWorld* World = StreamWorld.Get();
+        if (World && World->WorldType == EWorldType::PIE &&
+            PendingLookaheadAssets && !PendingLookaheadAssets->WasCanceled())
+        {
+            PendingArrivalAssets = MoveTemp(PendingLookaheadAssets);
+            RecordTravelStage(TEXT("arrival_handle_reused"), ChapterId, PendingTravelId, TravelStartedAt);
+        }
+        else
+            PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(RiversideArrivalPaths());
+        CSV_EVENT_GLOBAL(TEXT("AelorChapterAssetsQueued %s"), *ChapterId.ToString());
+        return;
+    }
     if (ChapterId == MeadowId)
         for (const TCHAR* Path : AelorArrivalAssets::Meadow) RequiredArrivalPaths.Emplace(Path);
     else
     {
         for (const TCHAR* Path : AelorArrivalAssets::Hero) RequiredArrivalPaths.Emplace(Path);
-        if (bNeedsSword || ChapterId == RiversideId)
+        if (bNeedsSword)
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::PatrolSword);
         if (ChapterId == VillageId && !bNeedsReunion)
             RequiredArrivalPaths.Emplace(AelorArrivalAssets::FirstSwordDraw);
         if (ChapterId == VillageId && bNeedsReunion)
             for (const TCHAR* Path : AelorArrivalAssets::VillageReunion) RequiredArrivalPaths.Emplace(Path);
-        if (ChapterId == RiversideId)
-        {
-            RequiredArrivalPaths.Emplace(AelorArrivalAssets::DraughtPickup);
-            RequiredArrivalPaths.Emplace(AelorArrivalAssets::RiversideCore);
-            RequiredArrivalPaths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
-        }
     }
     // Only the requested destination and equipment are required at handback.
     TArray<FSoftObjectPath> ArrivalPaths = RequiredArrivalPaths;
+    if (ChapterId == MeadowId)
+        if (const UWorld* World = StreamWorld.Get(); World && World->WorldType == EWorldType::PIE)
+            if (const auto* Controller = Cast<AAelorOpeningController>(World->GetFirstPlayerController());
+                Controller && Controller->NeedsRidgeSwordForMeadowArrival())
+            {
+                // Let the earned weapon build in parallel with Meadow registration, not
+                // when the reconstructed pawn first renders after input unlock.
+                ArrivalPaths.Emplace(AelorArrivalAssets::RidgeSword);
+                RecordTravelStage(TEXT("ridgewarden_mesh_queued"), ChapterId, PendingTravelId, TravelStartedAt);
+            }
     if (ChapterId == VillageId)
         for (const TCHAR* Path : AelorArrivalAssets::VillageCivilians) ArrivalPaths.Emplace(Path);
     if (ChapterId == VillageId && !bNeedsReunion)
@@ -606,12 +703,6 @@ void UChapterDirectorSubsystem::QueueArrivalAssets(FName ChapterId, bool bNeedsS
             AelorArrivalAssets::QuartermasterMesh, AelorArrivalAssets::QuartermasterIdle,
             AelorArrivalAssets::QuartermasterGreeting, AelorArrivalAssets::SparrowMesh, AelorArrivalAssets::SparrowIdle})
             ArrivalPaths.AddUnique(FSoftObjectPath(Path));
-    if (ChapterId == RiversideId)
-    {
-        for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) ArrivalPaths.AddUnique(FSoftObjectPath(Path));
-        ArrivalPaths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
-        ArrivalPaths.Emplace(AelorArrivalAssets::RiversideBossScore);
-    }
     PendingArrivalAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(MoveTemp(ArrivalPaths));
     CSV_EVENT_GLOBAL(TEXT("AelorChapterAssetsQueued %s"), *ChapterId.ToString());
     if (ChapterId == MeadowId) CSV_EVENT_GLOBAL(TEXT("AelorMeadowAssetsQueued"));
@@ -681,7 +772,12 @@ void UChapterDirectorSubsystem::PollTransition()
                     Config ? *Config->NavigationSystemClass.ToString() : TEXT("none"));
             }
             // Title Continue waits on the same Riverside component registration as the Pillar.
-            if (PendingId == RiversideId) RaiseRiversideRegistrationBudget();
+            if (PendingId == RiversideId)
+            {
+                // Use the engine's complete visual-mesh wait again before the first reveal.
+                SetRiversideLookaheadMeshPolicy(false);
+                RaiseRiversideRegistrationBudget();
+            }
             Stream->SetShouldBeVisible(true);
             RecordTravelStage(TEXT("registration_requested"), PendingId, PendingTravelId, TravelStartedAt);
             UE_LOG(LogTemp, Display, TEXT("Aelor: chapter registration requested id=%s ms=%.1f"),
@@ -834,6 +930,7 @@ void UChapterDirectorSubsystem::Finish(bool bSuccess, const TCHAR* Diagnostic)
     auto* World = StreamWorld.Get();
     if (!World) return;
     World->GetTimerManager().ClearTimer(TransitionTimer);
+    SetRiversideLookaheadMeshPolicy(false);
 #if WITH_EDITOR
     SetTravelTickExemption(false);
 #endif

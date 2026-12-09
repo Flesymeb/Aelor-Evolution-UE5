@@ -42,7 +42,7 @@ public:
     void ScheduleRiversidePrefetch();
     void PrefetchRiverside();
     void PrefetchVillageHomecoming();
-    void NotePillarInteraction() const;
+    void NotePillarInteraction();
     bool QueueFreshPillarWorld(UWorld& World, UAelorOpeningSave& Intent, double SettledAt, bool bReveal);
     const UAelorOpeningSave* TakeFreshPillarWorld(UWorld& World, double& SettledAt, bool& bReveal);
     bool QueueManualLoad(UWorld& World, const UAelorOpeningSave& Snapshot);
@@ -82,9 +82,11 @@ private:
     ULevelStreamingDynamic* QueueHiddenLevel(UWorld& World, FName ChapterId);
     void PrefetchMeadow();
     void ClearPrefetch();
+    void SetRiversideLookaheadMeshPolicy(bool bEnable);
 #if WITH_EDITOR
     void SetTravelTickExemption(bool bEnable);
     bool bTravelTickExempt = false;
+    bool bRiversideLookaheadMeshPolicy = false;
 #endif
     void RecordTravelStage(const TCHAR* Stage, FName ChapterId, uint64 TravelId, double Began) const;
     void RecordPrefetchQueued(FName ChapterId);

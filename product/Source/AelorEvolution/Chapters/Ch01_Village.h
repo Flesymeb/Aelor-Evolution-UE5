@@ -472,6 +472,11 @@ public:
     FText LoadingText() const;
     bool NeedsSwordForVillageArrival() const
         { return (bContinueRequested || bReturnToVillage) && ArrivalProgress.Inventory.HasSwordEquipped(); }
+    bool NeedsRidgeSwordForMeadowArrival() const
+    {
+        return (bContinueRequested ? ArrivalProgress : State).Inventory.InSlot(EAelorEquipmentSlot::Melee)
+            == FAelorInventory::RidgeSword;
+    }
     bool NeedsVillageReunionAssets() const { return ArrivalProgress.Ending != EAelorEnding::None; }
     enum class EArrivalResult { Waiting, Rejected, Ready };
     EArrivalResult PrepareChapter(FName ChapterId, ULevel* Level, const APlayerStart& Start);

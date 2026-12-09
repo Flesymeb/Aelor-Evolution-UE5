@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>113 adopted updates · Rounds 2–110 (harness · tools · skills · prompts)</summary>
+<summary>114 adopted updates · Rounds 2–111 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 111 | `harness+prompt` | Document the optional cold status command and preserve the distinct process, Player, and PIE observations |
 | 110 | `harness` | Expose the failed step and existing bounded recovery preview for blocked replay briefs |
 | 109 | `harness` | Make assertion-triggered PIE stop pending, positively confirmed, or unconfirmed in terminal recovery |
 | 108 | `harness` | Retain the numeric exit and bounded stdout/stderr for affirmative read-ui and pie stop replies that exit nonzero |
@@ -160,7 +161,13 @@ Cycle 148 targets both the Meadow approach freeze and the first Riverside crossi
 
 ### Developer
 
-No summary has been published.
+# Cycle 148
+
+The rebuilt candidate returned Riverside control after 38.34 seconds on the first crossing versus 41.05 seconds on unchanged source. The same-process repeat took 14.42 seconds. The first-process Meadow gap still reached 3.38 seconds. Neither performance issue was submitted for verification.
+
+CG06 watch and skip, failed-save rollback and retry, and fresh Title Continue were self-checked in PIE. The original saves were restored byte-for-byte. Win64 was not tested.
+
+Recorded status: `partial`.
 
 ### Tester
 
