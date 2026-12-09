@@ -157,6 +157,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 117</summary>
+
+
+### Planner
+
+Cycle 154 prioritizes the stock Win64 DX12 crash that raw Tester logs captured after both watched and skipped CG06. The plan keeps the packaged quest HUD, seal and Outpost bow route in independent verification without treating the unfinished Tester turn as a verdict.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 116</summary>
 
 
