@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 234 | 245 |
+| 11 | 235 | 246 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -168,7 +168,7 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 149 is partial. The Riverside seal replacement passed independent PIE verification and its closure was submitted. A separate close-up seam was filed. First-process handback still took 39.85 s, and the repeat still froze for 3.04 s before Pillar interaction. CG06 watch/skip, save rollback/retry, fresh Continue, the real Rampage rescue and post-victory purification persisted. Recorded audio confirmed separate exploration and Boss music and exploration after Continue. The original saves were restored. No Win64 or 1080p High acceptance.
 
 </details>
 
