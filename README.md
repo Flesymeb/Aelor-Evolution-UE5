@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 11 | 235 | 246 |
+| 12 | 235 | 247 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -171,7 +171,7 @@ One current Win64 Development stage is ready for independent testing. Stock DX12
 
 ### Tester
 
-No summary has been published.
+Cycle 152 failed the stock-DX12 Riverside stability check. Early CG06 skip returned movement but the packaged client crashed 61.99 seconds after handback. Natural play and fresh Continue reached real Rampage combat and exited normally after about three minutes. The packaged Hound attacked and was defeated. The linked bow gate remains pending. A packaged debug overlay obscures quest text.
 
 </details>
 
