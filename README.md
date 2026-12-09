@@ -153,6 +153,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 113</summary>
+
+
+### Planner
+
+Cycle 150 targets the two remaining Meadow-to-Riverside streaming regressions after a 39.85-second first crossing and a 3.04-second warm approach freeze. The plan preserves CG06, the independently verified seal replacement and checkpoint recovery, with Win64 verification tracked separately.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 112</summary>
 
 
