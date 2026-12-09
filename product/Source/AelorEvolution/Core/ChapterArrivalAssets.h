@@ -78,6 +78,7 @@ inline constexpr TCHAR OrenChains[] = TEXT("/Game/CustomAssets/Spike/SM_SpikeCha
 inline constexpr TCHAR MeadowLanternFlame[] = TEXT("/Game/CustomAssets/FX/Candles_FX/SM_FlameCard_01_N1.SM_FlameCard_01_N1");
 // The decorated stone is already used in the Riverside map and shares its ruin materials.
 inline constexpr TCHAR RiversideCoreSeal[] = TEXT("/Game/MS/3D/Medieval_ChurchRuin_Stone_02_xjuofeg/SM_Medieval__Decoration_Stone_02_xjuofeg_N1.SM_Medieval__Decoration_Stone_02_xjuofeg_N1");
+inline constexpr TCHAR RiversideSealBacking[] = TEXT("/Game/MS/3D/Medieval_Churchruin_Slab_Stone_Fine_16_xjvtdhu/SM_Medieval_Slab_Stone_Fine_16_xjvtdhu_01_N1.SM_Medieval_Slab_Stone_Fine_16_xjvtdhu_01_N1");
 inline constexpr TCHAR RiversideCorruption[] = TEXT("/Game/FreeParticle_SoftTofu/Niagara/NS_Sparkling.NS_Sparkling");
 inline constexpr TCHAR ChapterGateSparks[] = TEXT("/Game/Effects/Particles/Environmental/NS_WallPortal.NS_WallPortal");
 

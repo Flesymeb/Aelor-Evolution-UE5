@@ -26,10 +26,11 @@ See [Issues](https://github.com/Flesymeb/Aelor-Evolution-UE5/issues) for details
 Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, and harness code (never game source).
 
 <details>
-<summary>118 adopted updates · Rounds 2–115 (harness · tools · skills · prompts)</summary>
+<summary>119 adopted updates · Rounds 2–116 (harness · tools · skills · prompts)</summary>
 
 | Round | Scope | Summary |
 | :---: | :---: | --- |
+| 116 | `harness+skill` | Document actual game identity in an original native receipt, distinguish the bridge wrapper PID from the game PID... |
 | 115 | `harness` | Keep the existing mismatch branch and ValueError |
 | 114 | `skill` | Add the observed windowless inline export transport, nested timeout example, and timeout evidence/process... |
 | 113 | `skill+tool` | Explain how to verify exact package names, read plan versus staged identities, and recheck cached fallbacks in a... |
@@ -165,7 +166,7 @@ Cycle 153 prioritizes the reproduced stock DX12 crash after early CG06 skip. The
 
 ### Developer
 
-No summary has been published.
+Cycle 153 delivered the compiled S153E Win64 Development stage. The packaged quest overlay and CG06 seal edge fixes passed Developer smoke checks and await independent verification. Stock DX12 still crashed about 62 seconds after early skip handed back control. Fresh Continue recovered the Riverside checkpoint and reached damaging Rampage combat. The full Outpost bow route remains unverified.
 
 ### Tester
 

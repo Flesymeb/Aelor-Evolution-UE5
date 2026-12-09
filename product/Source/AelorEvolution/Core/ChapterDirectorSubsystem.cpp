@@ -58,6 +58,7 @@ TArray<FSoftObjectPath> RiversideArrivalPaths(bool bIncludeHero, bool bPIE)
         Paths.Emplace(AelorArrivalAssets::DraughtPickup);
         Paths.Emplace(AelorArrivalAssets::RiversideCoreSeal);
     }
+    Paths.Emplace(AelorArrivalAssets::RiversideSealBacking);
     for (const TCHAR* Path : AelorArrivalAssets::RiversideArrivalCast) Paths.AddUnique(FSoftObjectPath(Path));
     Paths.Emplace(AelorArrivalAssets::RiversideExplorationScore);
     // The seal's masonry is required even if the optional particles fail to load.

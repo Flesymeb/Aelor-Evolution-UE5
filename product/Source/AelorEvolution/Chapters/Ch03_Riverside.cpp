@@ -855,8 +855,6 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
     if (!RiversideCore.IsValid() && bRiversideArenaReady)
     {
         auto* SealMesh = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideCoreSeal);
-        const FBox SealBounds = SealMesh ? SealMesh->GetBounds().GetBox()
-            : FBox(FVector::ZeroVector, FVector::ZeroVector);
         // Keep the same surveyed footprint and frame anchor. Center the imported pivot
         // from its real bounds so the stone sits on the traced bank, not below it.
         constexpr double SealRadius = 120.;
@@ -892,25 +890,42 @@ void AAelorOpeningController::BuildRiversideRescueProps(ULevel& Level)
             RiversideCore = Core;
             UE_LOG(LogTemp, Display, TEXT("Aelor: Riverside seal point=%s boss_clearance_cm=%.1f radius_cm=%.1f"),
                 *Point.ToCompactString(), FVector::Dist2D(Point, RiversideArenaCenter), SealRadius);
-            const auto AddStone = [&](FName Name, const FVector& Size, double BaseZ)
+            const auto AddStone = [&](FName Name, UStaticMesh* Mesh, const FVector& Size,
+                const FVector& Center, const FQuat& Orientation)
             {
-                if (!SealMesh) return;
-                const FVector BoundsSize = SealBounds.GetSize();
-                const FVector Scale(Size.X / FMath::Max(1., BoundsSize.X),
-                    Size.Y / FMath::Max(1., BoundsSize.Y), Size.Z / FMath::Max(1., BoundsSize.Z));
-                const FVector Center = SealBounds.GetCenter();
+                if (!Mesh) return;
+                const FBox Bounds = Mesh->GetBounds().GetBox();
+                const FVector MeshSize = Bounds.GetSize().ComponentMax(FVector(1.));
+                // Orientation maps the asset dimensions to the seal's local axes.
+                const FVector Target = Orientation.UnrotateVector(Size).GetAbs();
+                const FVector Scale = Target / MeshSize;
                 auto* Stone = NewObject<UStaticMeshComponent>(Core, Name);
                 Stone->SetupAttachment(Anchor);
-                Stone->SetStaticMesh(SealMesh);
+                Stone->SetStaticMesh(Mesh);
                 Stone->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Stone->SetCanEverAffectNavigation(false);
-                Stone->SetRelativeScale3D(Scale);
-                Stone->SetRelativeLocation(FVector(-Center.X * Scale.X,
-                    -Center.Y * Scale.Y, BaseZ - SealBounds.Min.Z * Scale.Z));
+                Stone->SetRelativeTransform(FTransform(Orientation,
+                    Center - Orientation.RotateVector(Bounds.GetCenter() * Scale), Scale));
                 Stone->RegisterComponent();
             };
-            AddStone(TEXT("RuinSealPlinth"), FVector(105, 208, 37), -113.);
-            AddStone(TEXT("CarvedRuinSeal"), FVector(65, 143, 194), -78.);
+            AddStone(TEXT("RuinSealPlinth"), SealMesh, FVector(105, 208, 37),
+                FVector(0, 0, -94.5), FQuat::Identity);
+            AddStone(TEXT("CarvedRuinSeal"), SealMesh, FVector(65, 143, 194),
+                FVector(0, 0, 19), FQuat::Identity);
+            // Fit Dark Ruins masonry inside the open edge without moving the facade or plinth.
+            if (auto* Backing = AelorArrivalAssets::FindLoaded<UStaticMesh>(AelorArrivalAssets::RiversideSealBacking))
+            {
+                const FVector Dimensions = Backing->GetBounds().BoxExtent;
+                FQuat Upright = FQuat::Identity;
+                if (Dimensions.Z <= FMath::Min(Dimensions.X, Dimensions.Y))
+                    Upright = FQuat(FVector::RightVector, HALF_PI);
+                else if (Dimensions.Y < Dimensions.X)
+                    Upright = FQuat(FVector::UpVector, HALF_PI);
+                // CG06 looks along the bank-facing axis. In that view the open edge
+                // is on local -Y. Close only that return, preserving the broken crest.
+                AddStone(TEXT("RuinSealBacking"), Backing, FVector(63, 29, 168),
+                    FVector(0, -59, 5), Upright);
+            }
             if (!bRiversideOrenRescued)
             {
                 if (auto* System = AelorArrivalAssets::FindLoaded<UNiagaraSystem>(AelorArrivalAssets::RiversideCorruption))
