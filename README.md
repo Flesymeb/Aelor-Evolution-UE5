@@ -168,7 +168,7 @@ Recorded status: `failed`.
 
 ### Tester
 
-No summary has been published.
+Cycle 151 is partial. Keep the 25 ms default. Raising it to 40 ms saved 0.80 s on first-process PIE and 0.11 s on repeat, but both first runs still missed the first W press. Warm traces showed longer registration frames at 40 ms. CG06 watch and skip, failed-save rollback, one-time checkpoint commit and fresh Continue passed. Aborting registration restored the engine budget. No tickets closed. Win64 Hound verification remains pending.
 
 </details>
 
