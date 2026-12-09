@@ -155,6 +155,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 115</summary>
+
+
+### Planner
+
+Cycle 152 prioritizes one current Win64 build for independent verification of the Outpost bow gate and the stock DX12 Riverside crossing. Cycle 151’s 40 ms trial is rejected and the 25 ms default stays. No product fixes or QA closures are claimed.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 114</summary>
 
 
