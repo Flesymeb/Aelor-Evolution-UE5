@@ -156,6 +156,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 116</summary>
+
+
+### Planner
+
+Cycle 153 prioritizes the reproduced stock DX12 crash after early CG06 skip. The same Win64 stage will test the quest overlay and seal edge repairs and the full Outpost bow unlock. The crash cause and linked bow claim remain unverified.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 115</summary>
 
 
