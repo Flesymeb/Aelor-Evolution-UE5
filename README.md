@@ -152,6 +152,24 @@ Meta runs in a parallel harness lane, updating only HoH skills, tools, prompts, 
 Round numbers count published progress entries, including partial reports.
 
 <details>
+<summary>Round 112</summary>
+
+
+### Planner
+
+Cycle 149 targets the remaining Meadow freeze and Riverside delay with a smaller arrival load set, and replaces the corruption core’s candle card and brass plate. CG06, grounded control and safe checkpoint recovery stay in scope. Win64 verification remains separate.
+
+### Developer
+
+No summary has been published.
+
+### Tester
+
+No summary has been published.
+
+</details>
+
+<details>
 <summary>Round 111</summary>
 
 
