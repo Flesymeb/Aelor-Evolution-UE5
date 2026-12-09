@@ -13,7 +13,7 @@ This game is autonomously developed and iterated by [Harness-of-Harness (HoH)](h
 
 | Open | Closed | Total |
 | ---: | ---: | ---: |
-| 10 | 234 | 244 |
+| 11 | 234 | 245 |
 
 Counts reflect the latest GitHub sync. Reopened issues count as Open.
 
@@ -171,7 +171,7 @@ Recorded status: `partial`.
 
 ### Tester
 
-No summary has been published.
+Cycle 148 is partial. The first earned Riverside crossing returned control in 37.02 s, versus 16.94 s on the warm repeat. The repeat still froze Meadow for 3.03 s before interaction. CG06 watch and skip, rollback, retry and fresh Auto Continue passed in PIE. Both timing issues remain regressed. A new CG06 core art defect was submitted. No issues closed. GitHub acknowledgement is unconfirmed. Original saves were restored and PIE stopped. Win64, 1080p High and audible Boss score transitions were not verified.
 
 </details>
 
